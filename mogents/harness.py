@@ -23,6 +23,7 @@ from .schemas import (
     TurnOutcome,
     UtteranceState,
 )
+from .systems.action_requests import match_player_action_request
 from .systems.anti_deconstruct import AntiDeconstructDirector
 from .systems.divination import DivinationCompiler
 from .systems.ghost_pen import GhostPenEngine
@@ -146,6 +147,46 @@ class MogentsHarness:
                 state_deltas=state_deltas,
                 latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
             )
+
+        if channel == "public" and not bb.objective.tablemate_active:
+            act_match = match_player_action_request(player_text, bb)
+            if act_match is not None:
+                req_dir = act_match.to_plan_directive()
+                u_act = UtteranceState(
+                    targets=["寞寞"],
+                    speech_acts=["request_action"],
+                    requested_action=act_match.spec.plan_id,
+                    sincerity=2,
+                )
+                act_lines: list[CharacterLine] = []
+                if act_match.momo_line is not None:
+                    diag = self.linter.clean_line(act_match.momo_line.text, actor_name="寞寞")
+                    if diag.violations:
+                        linter_rewrites.extend(f"寞寞:{v}" for v in diag.violations)
+                    if diag.cleaned:
+                        cl = CharacterLine(speaker="寞寞", text=diag.cleaned, channel="public")
+                        self.arbiter.post_process_line(cl, bb)
+                        act_lines.append(cl)
+                ghosts = self.ghost_pen.generate(bb, use_llm=False).candidates if refresh_ghost_pen else []
+                state_deltas.append(f"requested_action:{act_match.spec.code}:{act_match.variant}")
+                return TurnOutcome(
+                    turn_id=bb.turn_id,
+                    matched_node_id="system:player_action_request",
+                    matched_bucket=act_match.spec.plan_id,
+                    confluence_action="soft_absorb",
+                    utterance=u_act,
+                    lines=act_lines,
+                    momo_legacy_action=MotionBridge.to_momo_legacy(act_match.embodied),
+                    motions_v2_plan=MotionBridge.to_motions_v2(
+                        act_match.embodied,
+                        preempt_reason=f"player_request_{act_match.spec.code.lower()}",
+                        requested_action=req_dir,
+                    ),
+                    ghost_suggestions=ghosts,
+                    linter_rewrites=linter_rewrites,
+                    state_deltas=state_deltas,
+                    latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
+                )
 
         pre_hits = self.prechecker.scan(player_text)
         live_hit = False
