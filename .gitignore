@@ -1,0 +1,23 @@
+# Secrets & runtime credentials (NEVER commit)
+config/secrets.toml
+.env
+.env.*
+*.key
+*.pem
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Runtime state & raw session traces
+state/
+experiments/raw_traces/
