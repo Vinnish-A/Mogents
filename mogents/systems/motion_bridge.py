@@ -1,8 +1,8 @@
-"""Dual-Protocol Embodied Motion Bridge (`Momo v5 vocab` <-> `Motions PR #5 v2 DSL`).
+"""Dual-Protocol Embodied Motion Bridge (`Momo v5 vocab` <-> `Motions v2 Parallel Breakdown DSL`).
 
-Allows Mogents to drive Momo's current `main` (`2b9c07e` legacy `vocab.json` actions) immediately today,
-while simultaneously compiling continuous `flow` step plans, `triggerSignal` preemptions, and all 64
-full-body / seated `requested_action` plans (`M01`–`M64`) for Motions (`requested-actions-catalog.js`).
+Allows Mogents to drive Momo's legacy `vocab.json` fields while simultaneously compiling continuous
+`flow` step plans, `triggerSignal` preemptions, all 84 verified `requested_action` plans (`M01`–`M84`),
+and dynamic small-model 5-channel parallel `decomposed_action` plans for Motions (`mogents-bridge.js`).
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ GESTURE_TO_CLIP: dict[str, str] = {
 
 
 class MotionBridge:
-    """Compiles abstract `EmbodiedIntent` into both legacy Momo v5 fields and Motions v2 continuous DSL."""
+    """Compiles abstract `EmbodiedIntent` into both legacy Momo v5 fields and Motions v2 continuous/parallel DSL."""
 
     @staticmethod
     def to_momo_legacy(intent: EmbodiedIntent) -> dict[str, Any]:
@@ -55,8 +55,9 @@ class MotionBridge:
         tip_pen_holder: bool = False,
         curtain_anomaly_level: int = 0,
         requested_action: dict[str, Any] | None = None,
+        decomposed_action: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Compiles a Motions PR #5 `version: 2` continuous `flow` plan + `eye-state.js` directive."""
+        """Compiles a Motions `version: 2` plan supporting catalog `requested_action` & small-model `decomposed_action`."""
         steps: list[str] = []
 
         # Micro-desync horror effect: pen freezes while eyes lock onto camera first
@@ -79,11 +80,16 @@ class MotionBridge:
         steps.append("resume_activity")
         steps.append("write(0.8)")
 
-        fixture = "study_room" if (requested_action and requested_action.get("leave_chair")) else "desk_stream"
+        has_special_action = bool(requested_action or decomposed_action)
+        leaves_chair = bool(
+            (requested_action and requested_action.get("leave_chair"))
+            or (decomposed_action and decomposed_action.get("leave_chair", True))
+        )
+        fixture = "study_room" if leaves_chair else "desk_stream"
         plan: dict[str, Any] = {
             "version": 2,
             "fixture": fixture,
-            "flow": not bool(requested_action),
+            "flow": not has_special_action,
             "overlap": 0.22,
             "eye_state": intent.eye_state,
             "face": {"preset": intent.face, "weight": intent.face_weight},
@@ -92,6 +98,8 @@ class MotionBridge:
         }
         if requested_action:
             plan["requested_action"] = dict(requested_action)
+        if decomposed_action:
+            plan["decomposed_action"] = dict(decomposed_action)
         if preempt_reason:
             plan["trigger_signal"] = {
                 "signal": preempt_reason,

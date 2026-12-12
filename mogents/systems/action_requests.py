@@ -42,6 +42,14 @@ class RequestedActionSpec:
     legacy_uncanny: str = "none"
     high_frequency: bool = False
     is_default_fallback: bool = False
+    parallel_channels: int = 1
+    breakdown_steps: tuple[str, ...] = ()
+
+    def resolved_breakdown_steps(self) -> list[str]:
+        if self.breakdown_steps:
+            return list(self.breakdown_steps)
+        base = self.zh.split("/")[0].strip()[:8]
+        return [f"① {base}·起势中割", f"② {base}·发力中割", f"③ {base}·收势归位"]
 
 
 # Complete 64-Action Canonical Catalog (1-to-1 with `Motions/site/plans/requested-actions-catalog.js`)
@@ -514,7 +522,7 @@ ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
     RequestedActionSpec(
         "M63", "m63_fallback_awkward_attempt", "fallback_awkward_attempt", "看屏后笨拙比划半拍放弃", "fallback",
         True, True,
-        ("托马斯全旋", "铁板桥", "鲤鱼打挺", "单手大风车", "街舞头转"),
+        ("铁板桥", "鲤鱼打挺", "街舞头转", "左脚踩右脚上天", "缩骨功"),
         (),
         "啊这个太难了吧 我看眼屏幕试半下", "看了一遍还是不会 差点没站稳",
     ),
@@ -582,9 +590,140 @@ ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
         legacy_react="smile", legacy_face="gentle_smile",
         high_frequency=True,
     ),
+
+    # ---- Category 10: 街舞大招与网友高频必点经典舞蹈类（先中割分解 -> 看副屏认读 -> 多通道并行执行，M71-M84） ----
+    RequestedActionSpec(
+        "M71", "m71_bboy_thomas_flare", "bboy_thomas_flare_core", "街舞托马斯大回旋", "street_popular_dance",
+        True, True,
+        ("托马斯大回旋", "托马斯全旋", "托马斯回旋", "街舞托马斯", "地板托马斯", "thomasflare"),
+        ("来个托马斯", "做个大回旋"),
+        "等一下 我先看眼副屏把托马斯拆成三拍中割再试", "转完了 地有点凉",
+        parallel_channels=2,
+        breakdown_steps=("① 摇滚步拧身下潜左掌撑地", "② 双掌交替撑地分腿圆周回旋", "③ 推地收腿起身B-girl抱臂定格"),
+    ),
+    RequestedActionSpec(
+        "M72", "m72_bboy_windmill_freeze", "bboy_windmill_freeze_core", "街舞大风车接单手定格Freeze", "street_popular_dance",
+        True, True,
+        ("街舞大风车", "大风车定格", "单手大风车", "地板大风车", "街舞风车", "nikefreeze", "babyfreeze", "单手定格", "街舞freeze"),
+        ("来个大风车", "做个freeze", "街舞定格"),
+        "我看眼副屏拆好的风车和定格步骤马上做", "撑住了 你看稳不稳",
+        parallel_channels=2,
+        breakdown_steps=("① 旋身下潜螺旋风车扫腿", "② 单手撑地空中斜踢Nike定格", "③ 推地弹起收势站稳"),
+    ),
+    RequestedActionSpec(
+        "M73", "m73_bboy_toprock_6step", "bboy_toprock_6step_core", "街舞摇滚步接地板六步", "street_popular_dance",
+        True, True,
+        ("摇滚步", "地板六步", "街舞六步", "toprock", "6step", "sixstep", "bboy地板动作", "breaking地板步"),
+        ("跳段breaking", "来段bboy", "跳个街舞地板"),
+        "先看眼副屏把摇滚步和地板六步拆开认一下", "六步踩完了",
+        parallel_channels=2,
+        breakdown_steps=("① 左右交叉摇滚步开胸甩腕", "② 下潜换手撑地环绕地板六步", "③ 弹起起身指镜头Battle定格"),
+    ),
+    RequestedActionSpec(
+        "M74", "m74_hiphop_locking_point", "chan_lower_body", "街舞Locking锁舞指人", "street_popular_dance",
+        True, True,
+        ("锁舞", "locking", "锁舞指人", "绕腕锁舞", "街舞locking"),
+        ("跳段街舞", "来段hiphop", "跳个街舞"),
+        "我看眼副屏把绕腕和锁肩指人拆开同时做", "指到你了 别走神",
+        parallel_channels=5,
+        breakdown_steps=("① 律动弹膝+双腕高举绕环Twirl", "② 阔步沉胯+耸肩架肘急停Lock", "③ 左叉腰+右食指卡点暴指镜头Point"),
+    ),
+    RequestedActionSpec(
+        "M75", "m75_street_waacking_vogue", "chan_lower_body", "街舞Waacking甩手接Vogue画框", "street_popular_dance",
+        True, True,
+        ("甩手舞", "waacking", "voguing", "vogue画框", "脸部画框舞", "超模折手舞", "折手舞"),
+        ("跳个vogue", "甩手画框"),
+        "等一下 我看眼副屏分解的手部画框角度", "框住我的脸了吗",
+        parallel_channels=5,
+        breakdown_steps=("① 拧腰摆胯+双臂高速过顶甩手Waack", "② 顶胯急停+上下错层Vogue脸部画框"),
+    ),
+    RequestedActionSpec(
+        "M76", "m76_hiphop_dab_groove", "chan_lower_body", "街舞律动接经典Dab定格", "street_popular_dance",
+        True, True,
+        ("dab定格", "街舞dab", "做个dab", "比个dab", "斜指掩面dab"),
+        ("来个dab", "摆个dab"),
+        "我看眼副屏把弓步和斜指动作对准一起做", "低头挡住了",
+        parallel_channels=5,
+        breakdown_steps=("① 街舞交叉踏步摇摆蓄势", "② 深弓步沉身+斜射苍穹经典Dab定格"),
+    ),
+    RequestedActionSpec(
+        "M77", "m77_kpop_body_wave_groove", "chan_lower_body", "韩舞女团S型BodyWave波浪", "street_popular_dance",
+        True, True,
+        ("bodywave", "胸腹波浪", "身体波浪舞", "韩舞女团舞", "女团扭胯舞", "s型bodywave", "kpop女团舞"),
+        ("跳段女团舞", "跳个韩舞", "扭个波浪"),
+        "先看眼副屏怎么把胸口和腰胯拆开顺下来", "跳完了 别笑我",
+        legacy_react="shy", legacy_face="shy_blush",
+        parallel_channels=5,
+        breakdown_steps=("① 胸腔前顶向骨盆传导S型BodyWave", "② 侧顶胯叉腰+单手比耶营业定格"),
+    ),
+    RequestedActionSpec(
+        "M78", "m78_ballet_pirouette_swan", "chan_lower_body", "芭蕾天鹅臂踮脚旋转与四小天鹅", "street_popular_dance",
+        True, True,
+        ("四小天鹅", "天鹅湖芭蕾", "芭蕾转圈", "芭蕾舞步", "踮脚芭蕾", "天鹅臂芭蕾"),
+        ("跳段芭蕾", "跳个天鹅湖", "来个芭蕾"),
+        "我看眼副屏分解的花冠手位和吸腿转圈", "转完一圈站稳了",
+        parallel_channels=5,
+        breakdown_steps=("① 踮脚尖五位碎步+头顶花冠天鹅臂", "② 右足吸腿原地360度芭蕾旋转", "③ 双臂如天鹅羽翼轻颤展开致礼"),
+    ),
+    RequestedActionSpec(
+        "M79", "m79_latin_tango_rose_pose", "chan_lower_body", "拉丁扭胯接探戈甩头定格", "street_popular_dance",
+        True, True,
+        ("拉丁舞", "探戈甩头", "伦巴扭胯", "探戈舞步", "恰恰扭胯", "拉丁探戈"),
+        ("跳段探戈", "跳个拉丁", "来段恰恰"),
+        "等我瞄一眼副屏拆开的扭胯和甩头节拍", "甩头那一下看清了吗",
+        parallel_channels=5,
+        breakdown_steps=("① 拉丁8字扭胯+单臂高扬绕花", "② 探戈大弓步反弓+戏剧性甩头定格"),
+    ),
+    RequestedActionSpec(
+        "M80", "m80_xinjiang_neck_slide", "chan_lower_body", "新疆舞锁肩移颈与翻腕托盘手", "street_popular_dance",
+        True, True,
+        ("新疆舞", "新疆移颈", "动脖子舞", "维吾尔族舞", "歪脖子新疆舞", "移颈翻腕"),
+        ("动一下脖子", "表演动脖子", "移个脖子"),
+        "肩膀不能动 我先看眼副屏怎么单独移脖子", "脖子动起来了 肩没晃吧",
+        parallel_channels=5,
+        breakdown_steps=("① 双肩锁平+头颈左右卡点移颈+翻腕托盘手", "② 托腕轻快旋转一周定格移颈微笑"),
+    ),
+    RequestedActionSpec(
+        "M81", "m81_dunhuang_flying_pipa", "chan_lower_body", "敦煌飞天三道弯反弹琵琶", "street_popular_dance",
+        True, True,
+        ("反弹琵琶", "敦煌飞天", "敦煌舞", "三道弯飞天", "飞天琵琶舞"),
+        ("跳段古典舞", "来个敦煌", "跳个飞天"),
+        "我看眼副屏拆好的三道弯和肩后兰花指", "背在后面也能弹",
+        parallel_channels=5,
+        breakdown_steps=("① 双手兰花指胸前旋腕起势", "② 单腿后勾三道弯S曲线+肩后反弹琵琶"),
+    ),
+    RequestedActionSpec(
+        "M82", "m82_social_shake_laser_rain", "chan_lower_body", "社会摇与激光雨高频卡点", "street_popular_dance",
+        True, True,
+        ("社会摇", "激光雨", "精神小伙摇", "卡点社会摇", "激光雨摇摆"),
+        ("摇一段社会摇", "来段激光雨"),
+        "这个手脚节奏好密 我看眼副屏拆拍再摇", "摇完了 胳膊好酸",
+        parallel_channels=5,
+        breakdown_steps=("① 高频摆胯+双臂斜向交替切拍激光雨", "② 花手收拍+指镜头卡点收尾"),
+    ),
+    RequestedActionSpec(
+        "M83", "m83_jile_jingtu_butterfly_step", "chan_lower_body", "极乐净土蝴蝶步与花魁扇手", "street_popular_dance",
+        True, True,
+        ("极乐净土", "极乐净土蝴蝶步", "花魁蝴蝶步", "宅舞极乐净土", "血洗b站宅舞"),
+        ("跳个宅舞", "来段极乐净土"),
+        "蝴蝶步配翻手腕挺绕的 我先看眼副屏分解", "脚步没乱吧",
+        legacy_react="shy", legacy_face="shy_blush",
+        parallel_channels=5,
+        breakdown_steps=("① 左右交替内扣蝴蝶步+花魁双腕翻扇", "② 旋身360度兰花指绽放定格"),
+    ),
+    RequestedActionSpec(
+        "M84", "m84_zombie_thriller_dance", "chan_lower_body", "迈克尔僵尸舞Thriller", "street_popular_dance",
+        True, True,
+        ("僵尸舞", "迈克尔僵尸舞", "thriller舞", "战栗僵尸舞", "植物大战僵尸舞"),
+        ("学个僵尸跳", "跳个僵尸"),
+        "我看眼副屏怎么一边耸肩举爪子一边僵着跳", "像不像",
+        parallel_channels=5,
+        breakdown_steps=("① 耸肩弓背双举僵爪+向左僵直重踏横移", "② 双爪卡点抽动+向右僵直重踏横移逼近"),
+    ),
 )
 
 ACTION_CATALOG_70 = ACTION_CATALOG_64
+ACTION_CATALOG_84 = ACTION_CATALOG_64
 DEFAULT_FALLBACK_ACTION_ID = "m65_nailoong_belly_laugh"
 
 
@@ -612,7 +751,7 @@ CHINESE_NUM_MAP = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5}
 
 # Explicit demand for an unmapped performance / dance / pose / trick -> falls back to M65 `m65_nailoong_belly_laugh`!
 GENERIC_UNMAPPED_ACTION_DEMAND_RE = re.compile(
-    r"(整一个|整点活|整活|表演|来一段|来段|跳个|跳支|跳段|做个|摆个|演个|演一段|学个|模仿个)"
+    r"(整一个|整点活|整活|表演|来一段|来段|来一个|跳一段|跳一支|跳一套|跳个|跳支|跳段|做一段|做个|摆个|演个|演一段|学个|模仿个)"
     r"[^，。？！]{0,10}"
     r"(活|舞|才艺|动作|pose|姿势|小品|表情包|杂技|绝活|科目[四五六七八九十4-9])"
     r"|(表演个|表演一下|整一个新活|随便跳一下|随便演一下)",
@@ -638,6 +777,8 @@ class ActionRequestMatch:
             "learn_first": self.spec.learn_first,
             "high_frequency": self.spec.high_frequency,
             "is_fallback": self.is_fallback,
+            "parallel_channels": self.spec.parallel_channels,
+            "breakdown_steps": self.spec.resolved_breakdown_steps(),
             "variant": self.variant,
             "args": dict(self.extra_args),
         }
@@ -692,11 +833,21 @@ def _extract_extra_args(spec: RequestedActionSpec, norm_text: str, raw_text: str
     return args, override_reply
 
 
+def is_unmapped_action_demand(player_text: str) -> bool:
+    raw = (player_text or "").strip()
+    if not raw or len(raw) > 72 or LORE_OR_MEME_GUARD_RE.search(raw):
+        return False
+    if GENERIC_UNMAPPED_ACTION_DEMAND_RE.search(raw):
+        return True
+    return bool(REQUEST_CUE_RE.search(raw) and re.search(r"(一边.+一边|同时|左手.+右手|右手.+左手|先.+再)", raw))
+
+
 def match_player_action_request(
     player_text: str,
     blackboard: Blackboard | None = None,
     *,
     explicit_id: str | None = None,
+    allow_generic_fallback: bool = True,
 ) -> ActionRequestMatch | None:
     """Deterministically matches a player chat message (or explicit action ID) to one of the 64 verified plans."""
     raw = (player_text or "").strip()
@@ -728,7 +879,7 @@ def match_player_action_request(
         if best_spec is None and GOODBYE_TABOO_RE.search(raw) and ("挥手" in raw or "挥个手" in raw):
             best_spec = REQUESTED_ACTIONS_BY_ID["M38"]
 
-        if best_spec is None and GENERIC_UNMAPPED_ACTION_DEMAND_RE.search(raw):
+        if allow_generic_fallback and best_spec is None and GENERIC_UNMAPPED_ACTION_DEMAND_RE.search(raw):
             best_spec = REQUESTED_ACTIONS_BY_ID[DEFAULT_FALLBACK_ACTION_ID]
             is_fallback = True
 
