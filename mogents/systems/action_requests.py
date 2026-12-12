@@ -1,0 +1,691 @@
+"""Deterministic 64-Action Player Request Matcher & Spoken Response Compiler (`mogents/systems/action_requests.py`).
+
+Maps natural spoken Chinese player requests in the livestream chat (e.g. "来个闪身步", "表演一个浪子踢球",
+"摇花手看看", "原地转一圈", "去把窗户关一下", "做个后空翻") directly onto the 64 verified biomechanical
+plans (`m01_dodge_step` .. `m64_fallback_cold_stare_refuse`) in `Motions/site/plans/requested-actions-catalog.js`.
+
+Design invariants:
+1. Spoken human Chinese replies obey `personas.py` & `ChineseSurfaceLinter` (zero commas, zero periods,
+   zero tildes, zero AI customer-service filler, strict taboo avoidance of "拜拜 / 再见").
+2. Complex dances, martial arts, and tricks (`learn_first=True`) explicitly pair `watch_monitor_learn`
+   with Momo's natural lead-in line ("等一下 我看眼旁边屏幕学一下") in S1-S2.
+3. In S3+ horror phases (`S3_CALL_EMPTY_CHAIR`, `S4_TABLEMATE_SACRIFICE`, `S5_UNDERWORLD`), the same
+   requested action automatically switches to `variant="anomaly"` (`eye_state="anomaly"`), turning
+   player comedy requests into eerie deadpan mimicry.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import re
+from typing import Any
+
+from ..blackboard import Blackboard
+from ..schemas import CharacterLine, EmbodiedIntent
+
+
+@dataclass(frozen=True)
+class RequestedActionSpec:
+    code: str
+    plan_id: str
+    skill_id: str
+    zh: str
+    category: str
+    leave_chair: bool
+    learn_first: bool
+    strong_phrases: tuple[str, ...]
+    contextual_phrases: tuple[str, ...] = ()
+    normal_reply: str = "好 给你比划一下"
+    anomaly_reply: str = "这样吗"
+    legacy_react: str = "smile"
+    legacy_face: str = "gentle_smile"
+    legacy_gesture: str | None = None
+    legacy_uncanny: str = "none"
+
+
+# Complete 64-Action Canonical Catalog (1-to-1 with `Motions/site/plans/requested-actions-catalog.js`)
+ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
+    # ---- Category 1: 网红 / 抽象 / 鬼畜整活类 (M01-M11) ----
+    RequestedActionSpec(
+        "M01", "m01_dodge_step", "dodge_step", "闪身步/蝴蝶步", "viral_dance",
+        True, True,
+        ("闪身步", "蝴蝶步", "拳击摇闪步", "左右闪身"),
+        (),
+        "等一下 我看眼旁边屏幕学一下怎么迈步", "学完了 你看清楚了吗",
+    ),
+    RequestedActionSpec(
+        "M02", "m02_ronin_kick", "ronin_kick", "浪子踢球", "viral_dance",
+        True, True,
+        ("浪子踢球", "空气抽射", "凌空抽射", "浪子抽射", "空气踢球"),
+        ("踢个球", "踢一脚球"),
+        "等一下 我看眼屏幕学一下那个踢腿", "踢完了 球去哪了",
+    ),
+    RequestedActionSpec(
+        "M03", "m03_shoulder_barge_dance", "shoulder_barge_dance", "铁山靠", "viral_dance",
+        True, True,
+        ("铁山靠", "唱跳运球", "唱跳rap", "只因舞", "空气运球靠肩"),
+        (),
+        "没练过这个 我先看眼副屏学两拍", "学会了 是这样靠吗",
+    ),
+    RequestedActionSpec(
+        "M04", "m04_flower_hands", "flower_hands", "摇花手", "viral_dance",
+        False, True,
+        ("摇花手", "花手摇起来", "转花手"),
+        ("来个花手", "摇个花手"),
+        "我先看眼旁边屏幕的手势学一下", "手腕转够了吗",
+    ),
+    RequestedActionSpec(
+        "M05", "m05_subject_three", "subject_three", "科目三", "viral_dance",
+        True, True,
+        ("科目三", "广西科目三", "江湖一笑科目三"),
+        (),
+        "等一下 我看眼屏幕跟着数两拍", "跳完了 脚踝没崴",
+    ),
+    RequestedActionSpec(
+        "M06", "m06_moonwalk_slide", "moonwalk_slide", "太空步", "viral_dance",
+        True, True,
+        ("太空步", "月球漫步", "迈克尔滑步", "后滑太空步"),
+        ("来个滑步", "滑步看看"),
+        "等一下 我看眼屏幕怎么踩后滑步", "往后退的时候你在看我的脚吗",
+    ),
+    RequestedActionSpec(
+        "M07", "m07_shuffle_dance", "shuffle_dance", "鬼步舞/曳步舞", "viral_dance",
+        True, True,
+        ("鬼步舞", "曳步舞", "奔跑滑步舞"),
+        (),
+        "先让我看眼屏幕的步子学一会", "步子对上了吗",
+    ),
+    RequestedActionSpec(
+        "M08", "m08_wipe_glass_dance", "wipe_glass_dance", "擦玻璃舞", "viral_dance",
+        False, False,
+        ("擦玻璃舞", "擦玻璃手势舞"),
+        ("擦玻璃动作", "表演擦玻璃", "来个擦玻璃"),
+        "行 隔着屏幕给你擦擦", "擦干净了 现在看得更清楚了吧",
+    ),
+    RequestedActionSpec(
+        "M09", "m09_leek_cheer_call", "leek_cheer_call", "甩葱/拿笔打Call", "viral_dance",
+        False, False,
+        ("甩葱舞", "甩葱歌", "拿笔打call", "挥笔应援", "打个call"),
+        ("甩葱", "打call"),
+        "拿笔挥两下给你加加油", "挥完了 继续写题吧",
+        legacy_gesture="pen_to_chin",
+    ),
+    RequestedActionSpec(
+        "M10", "m10_popping_wave", "popping_wave", "机械舞/电流波浪", "viral_dance",
+        False, True,
+        ("机械舞", "电流波浪", "手臂波浪舞", "popping波浪", "人体电流"),
+        (),
+        "我看眼旁边屏幕学一下手臂波浪", "关节是这样一段一段动的吗",
+    ),
+    RequestedActionSpec(
+        "M11", "m11_penguin_crab_walk", "penguin_crab_walk", "企鹅摇/螃蟹步", "viral_dance",
+        True, False,
+        ("企鹅摇", "企鹅步", "螃蟹步", "横着走螃蟹步"),
+        ("学企鹅走", "学螃蟹走"),
+        "好 我站起来摇两步", "摇完了",
+    ),
+
+    # ---- Category 2: 武术 / 格斗 / 动漫中二招式类 (M12-M21) ----
+    RequestedActionSpec(
+        "M12", "m12_shadow_boxing_combo", "shadow_boxing_combo", "空气打拳/组合拳", "martial_anime",
+        True, False,
+        ("空气打拳", "刺拳直拳勾拳", "四连击组合拳", "挥两拳看看", "打套组合拳"),
+        ("打两拳", "出两拳", "来套拳击"),
+        "行 站起来挥两拳醒醒神", "打完了",
+    ),
+    RequestedActionSpec(
+        "M13", "m13_tai_chi_cloud_hands", "tai_chi_cloud_hands", "太极推手/云手", "martial_anime",
+        True, True,
+        ("太极推手", "太极云手", "打套太极", "白鹤亮翅太极"),
+        ("打太极", "来个太极"),
+        "慢一点的我试试 先看眼屏幕学一下云手", "慢慢推完了",
+    ),
+    RequestedActionSpec(
+        "M14", "m14_lightning_five_whips", "lightning_five_whips", "闪电五连鞭", "martial_anime",
+        True, True,
+        ("闪电五连鞭", "五连鞭", "接化发五连鞭"),
+        ("来个接化发",),
+        "这个动作好怪 我看眼屏幕学一下", "五下都打完了",
+    ),
+    RequestedActionSpec(
+        "M15", "m15_wing_chun_chain_punch", "wing_chun_chain_punch", "咏春寸拳/日字冲拳", "martial_anime",
+        False, True,
+        ("日字冲拳", "咏春寸拳", "咏春连环拳", "叶问蹲冲拳"),
+        ("来套咏春", "打个咏春"),
+        "先看眼副屏怎么摆中线冲拳", "冲完了",
+    ),
+    RequestedActionSpec(
+        "M16", "m16_kamehameha_beam", "kamehameha_beam", "龟派气功", "martial_anime",
+        True, True,
+        ("龟派气功", "卡梅卡梅哈", "蓄力发波", "推个气功波"),
+        ("发个气功波",),
+        "等一下 我看眼屏幕怎么蓄力推波", "推出去了 你接住了吗",
+    ),
+    RequestedActionSpec(
+        "M17", "m17_ultraman_spacium_ray", "ultraman_spacium_ray", "奥特曼十字光线", "martial_anime",
+        False, True,
+        ("斯派修姆光线", "奥特曼光线", "十字光线", "发射奥特光线"),
+        ("变身奥特曼", "比个奥特曼"),
+        "我看眼屏幕确认一下左右手怎么搭十字", "比好了",
+    ),
+    RequestedActionSpec(
+        "M18", "m18_naruto_hand_seals", "naruto_hand_seals", "火影忍者结印", "martial_anime",
+        False, True,
+        ("火影结印", "忍者结印", "豪火球结印", "千鸟结印", "双手结印"),
+        ("结个印", "来个结印"),
+        "手势有点快 我先盯着屏幕学两秒", "六个印都结完了",
+    ),
+    RequestedActionSpec(
+        "M19", "m19_iaido_draw_slash", "iaido_draw_slash", "居合拔刀斩", "martial_anime",
+        True, True,
+        ("居合斩", "居合拔刀", "拔刀斩", "无想的一刀"),
+        ("表演拔刀",),
+        "没刀我就空手比划 先看眼屏幕学一下", "收鞘了",
+    ),
+    RequestedActionSpec(
+        "M20", "m20_jojo_pose", "jojo_pose", "JoJo立", "martial_anime",
+        True, True,
+        ("jojo立", "替身使者站姿", "乔乔立"),
+        (),
+        "等一下 我看眼旁边屏幕怎么摆那个姿势", "挡着脸也能看见你",
+    ),
+    RequestedActionSpec(
+        "M21", "m21_martial_salute", "martial_salute", "抱拳拱手礼", "martial_anime",
+        False, False,
+        ("抱拳拱手", "拱手礼", "江湖抱拳", "抱个拳"),
+        ("拱个手", "抱拳致意"),
+        "好 给少侠抱个拳", "礼数到了",
+    ),
+
+    # ---- Category 3: 体育 / 体能整活类 (M22-M28) ----
+    RequestedActionSpec(
+        "M22", "m22_air_jump_shot", "air_jump_shot", "空气投篮/后仰跳投", "sports_fitness",
+        True, True,
+        ("空气投篮", "后仰跳投", "急停跳投", "空手投篮"),
+        ("投个篮", "表演投篮"),
+        "我看眼屏幕投篮压腕怎么发力", "投出去了 进了吗",
+    ),
+    RequestedActionSpec(
+        "M23", "m23_bodyweight_squats", "bodyweight_squats", "深蹲", "sports_fitness",
+        True, False,
+        ("做几个深蹲", "原地深蹲", "蹲起两个"),
+        ("深蹲", "做深蹲"),
+        "坐久了正好起来蹲两个", "蹲完了",
+    ),
+    RequestedActionSpec(
+        "M24", "m24_jumping_jacks_leap", "jumping_jacks_leap", "开合跳/摸高跳", "sports_fitness",
+        True, False,
+        ("开合跳", "原地摸高跳", "跳两下看看"),
+        ("蹦两下", "原地跳一下"),
+        "行 轻点跳免得吵到楼下", "跳完了",
+    ),
+    RequestedActionSpec(
+        "M25", "m25_radio_calisthenics", "radio_calisthenics", "广播体操", "sports_fitness",
+        True, True,
+        ("广播体操", "时代在召唤", "扩胸运动体侧运动", "第八套广播体操", "第九套广播体操"),
+        ("做套体操",),
+        "好久没做操了 我看眼屏幕回忆一下节拍", "一二三四做完了",
+    ),
+    RequestedActionSpec(
+        "M26", "m26_high_knees_jianzi", "high_knees_jianzi", "高抬腿/踢毽子", "sports_fitness",
+        True, False,
+        ("高抬腿", "踢毽子", "空气踢毽子", "盘踢毽子"),
+        ("踢两下毽子",),
+        "好 起来活动一下腿", "踢完了",
+    ),
+    RequestedActionSpec(
+        "M27", "m27_golden_rooster_stand", "golden_rooster_stand", "金鸡独立/单脚站立", "sports_fitness",
+        True, False,
+        ("金鸡独立", "单脚站立", "单腿站立平衡"),
+        ("单脚站看看",),
+        "我试试单脚能站几秒", "站稳了 一点没晃",
+    ),
+    RequestedActionSpec(
+        "M28", "m28_desk_plank_pushup_try", "desk_plank_pushup_try", "撑桌俯卧撑", "sports_fitness",
+        True, False,
+        ("俯卧撑", "撑桌俯卧撑", "做个俯卧撑"),
+        (),
+        "地上凉 我扶着桌沿试两个吧", "手有点酸 回去写题了",
+    ),
+
+    # ---- Category 4: 直播间传统艺能 / 营业互动类 (M29-M39) ----
+    RequestedActionSpec(
+        "M29", "m29_heart_gestures", "heart_gestures", "比心", "stream_idol",
+        False, False,
+        ("手指比心", "脸颊比心", "双手比心", "比个心", "给我比心"),
+        ("比心",),
+        "好 给你比一个 快回去看书吧", "比完了",
+        legacy_react="shy", legacy_face="shy_blush",
+    ),
+    RequestedActionSpec(
+        "M30", "m30_peace_v_sign", "peace_v_sign", "剪刀手/比耶", "stream_idol",
+        False, False,
+        ("剪刀手", "比个耶", "比v手势", "耶一个"),
+        ("比耶",),
+        "耶 算你打卡成功了", "比完了",
+        legacy_react="smile",
+    ),
+    RequestedActionSpec(
+        "M31", "m31_flying_kiss_wink", "flying_kiss_wink", "飞吻与Wink", "stream_idol",
+        False, False,
+        ("飞吻", "抛个媚眼", "眨单眼wink", "来个wink"),
+        ("wink", "眨个单眼"),
+        "就一下 别截屏啊", "眨完了 你眨眼了吗",
+        legacy_react="shy", legacy_face="shy_blush",
+    ),
+    RequestedActionSpec(
+        "M32", "m32_thumbs_ok_666", "thumbs_ok_666", "点赞/666/OK手势", "stream_idol",
+        False, False,
+        ("竖个大拇指", "点个赞手势", "比个666手势", "比个ok手势", "给我点个赞"),
+        ("比个赞", "比个ok", "摇个666"),
+        "给你点个赞 今晚题别落下了", "嗯 很棒",
+        legacy_react="nod",
+    ),
+    RequestedActionSpec(
+        "M33", "m33_applause_clap", "applause_clap", "鼓掌拍手", "stream_idol",
+        False, False,
+        ("鼓个掌", "拍拍手", "给我鼓掌", "鼓掌表扬"),
+        ("鼓掌", "拍手"),
+        "好 给你鼓鼓掌", "拍完手了",
+    ),
+    RequestedActionSpec(
+        "M34", "m34_cat_paw_beckon", "cat_paw_beckon", "猫爪招财猫/兔耳", "stream_idol",
+        False, False,
+        ("招财猫手势", "猫爪手势", "学猫爪", "比个兔耳朵", "兔耳手势", "喵喵爪"),
+        ("来个猫爪", "比个兔耳"),
+        "就比一下 下不为例啊", "这样可以了吗",
+        legacy_react="shy", legacy_face="shy_blush",
+    ),
+    RequestedActionSpec(
+        "M35", "m35_cheek_prop_head_tilt", "cheek_prop_head_tilt", "托腮歪头杀", "stream_idol",
+        False, False,
+        ("托腮歪头", "歪头杀", "撑脸看镜头", "托个腮"),
+        ("歪个头看看", "托腮看看"),
+        "怎么了 题写累了吗", "一直在看着你呢",
+        legacy_react="tilt",
+    ),
+    RequestedActionSpec(
+        "M36", "m36_grateful_bow", "grateful_bow", "双手合拢致谢鞠躬", "stream_idol",
+        False, False,
+        ("鞠个躬", "点头致谢", "弯腰鞠躬", "行个礼致谢"),
+        ("鞠躬",),
+        "谢谢你今晚来陪我自习", "谢谢你留下来",
+        legacy_react="nod",
+    ),
+    RequestedActionSpec(
+        "M37", "m37_pen_spin_trick", "pen_spin_trick", "自习室转笔", "stream_idol",
+        False, True,
+        ("转个笔", "表演转笔", "手指转笔", "转笔花式"),
+        ("转笔看看", "转一下笔"),
+        "我看眼旁边屏幕那个转笔慢放再试", "没掉在桌上",
+        legacy_gesture="pen_to_chin",
+    ),
+    RequestedActionSpec(
+        "M38", "m38_hello_goodbye_wave", "hello_goodbye_wave", "挥手打招呼", "stream_idol",
+        False, False,
+        ("挥挥手", "招招手", "挥手打个招呼", "冲镜头挥手"),
+        ("挥个手",),
+        "看到你了 坐下来一起写吧", "一直在这 谁也没走",
+        legacy_react="warm_smile",
+    ),
+    RequestedActionSpec(
+        "M39", "m39_pat_chest_wipe_brow", "pat_chest_wipe_brow", "擦汗拍胸口顺气", "stream_idol",
+        False, False,
+        ("擦擦汗", "拍拍胸口", "吓死我了顺顺气", "拍胸口压惊"),
+        ("顺顺气", "擦个汗"),
+        "呼 吓我一跳 没事了", "心跳不快 根本没跳",
+    ),
+
+    # ---- Category 5: 挑衅 / 搞怪 / 情绪表情包类 (M40-M47) ----
+    RequestedActionSpec(
+        "M40", "m40_shrug_spread_hands", "shrug_spread_hands", "摊手耸肩", "emote_playful",
+        False, False,
+        ("摊手耸肩", "耸个肩", "无奈摊手", "摊开双手"),
+        ("摊个手", "耸耸肩"),
+        "那我也没办法呀", "我也不知道呢",
+    ),
+    RequestedActionSpec(
+        "M41", "m41_cross_arms_akimbo", "cross_arms_akimbo", "抱臂傲娇", "emote_playful",
+        False, False,
+        ("双手抱胸", "抱臂哼一声", "叉腰抱臂", "抱起胳膊"),
+        ("抱个臂", "抱胸看看"),
+        "快写你的题 别老逗我", "盯着你写完",
+    ),
+    RequestedActionSpec(
+        "M42", "m42_shy_cover_face_peek", "shy_cover_face_peek", "捂脸害羞指缝偷看", "emote_playful",
+        False, False,
+        ("捂脸害羞", "捂脸偷看", "指缝偷看", "害羞捂脸"),
+        ("捂个脸",),
+        "别一直盯着我看呀", "从指缝里也能看见你",
+        legacy_react="shy", legacy_face="shy_blush",
+    ),
+    RequestedActionSpec(
+        "M43", "m43_cover_ears", "cover_ears", "捂耳朵不听", "emote_playful",
+        False, False,
+        ("捂住耳朵", "捂耳朵不听", "不听不听捂耳朵"),
+        ("捂耳朵", "捂个耳朵"),
+        "不听不听 我要专心看题了", "捂住了也听得见",
+    ),
+    RequestedActionSpec(
+        "M44", "m44_frantic_nod_rattle_shake", "frantic_nod_rattle_shake", "疯狂点头/拨浪鼓摇头", "emote_playful",
+        False, False,
+        ("疯狂点头", "拨浪鼓摇头", "猛点头", "狂摇头", "拼命点头"),
+        ("点点头看看", "摇摇头看看"),
+        "嗯嗯嗯 知道了知道了", "听懂了",
+        legacy_react="nod",
+    ),
+    RequestedActionSpec(
+        "M45", "m45_silly_grimace_eyeroll", "silly_grimace_eyeroll", "做鬼脸/翻白眼", "emote_playful",
+        False, False,
+        ("做个鬼脸", "翻个白眼", "歪嘴鬼脸", "扮个鬼脸"),
+        ("做鬼脸", "翻白眼"),
+        "略 快去做题", "好看吗",
+    ),
+    RequestedActionSpec(
+        "M46", "m46_knock_screen_glass", "knock_screen_glass", "敲屏幕玻璃", "emote_playful",
+        False, False,
+        ("敲敲屏幕", "敲屏幕玻璃", "敲一下镜头", "叩叩屏幕"),
+        ("敲屏幕", "敲玻璃"),
+        "喂 有没有在走神", "这层玻璃挺薄的",
+    ),
+    RequestedActionSpec(
+        "M47", "m47_desk_slump_play_dead", "desk_slump_play_dead", "趴桌摆烂歇息", "emote_playful",
+        False, False,
+        ("趴桌子上", "趴桌装睡", "趴桌摆烂", "趴下歇会", "趴一会"),
+        ("装个睡", "趴着休息一下"),
+        "那就趴两秒 马上起来写", "趴着的时候也在看你",
+    ),
+
+    # ---- Category 6: 图灵测试 / 试探真人还是AI或鬼类 (M48-M55) ----
+    RequestedActionSpec(
+        "M48", "m48_turing_raise_hands", "turing_raise_hands", "图灵验真举手", "turing_verify",
+        False, False,
+        ("举一下左手", "举一下右手", "举起双手", "举左手看看", "举右手看看", "双手投降"),
+        ("举左手", "举右手", "举双手", "举个手"),
+        "这样举对了吧 我不是录播", "左手右手 都在这呢",
+    ),
+    RequestedActionSpec(
+        "M49", "m49_turing_count_fingers", "turing_count_fingers", "伸指比数字1到5", "turing_verify",
+        False, False,
+        ("伸三根手指", "伸两根手指", "伸四根手指", "比个数字", "数手指1到5", "伸手指比个"),
+        ("比个1", "比个2", "比个3", "比个4", "比个5", "比数字3", "比数字4"),
+        "看清楚几根手指了吗", "你再数一遍 是几根",
+    ),
+    RequestedActionSpec(
+        "M50", "m50_turing_spin_360", "turing_spin_360", "原地转一圈360度", "turing_verify",
+        True, False,
+        ("原地转一圈", "站起来转一圈", "转个360度", "转一圈看看"),
+        ("转个圈", "转一圈"),
+        "好 我站起来转一圈给你看", "转回来了 背后没有拉链吧",
+    ),
+    RequestedActionSpec(
+        "M51", "m51_turing_lean_closeup", "turing_lean_closeup", "凑近镜头贴脸细看", "turing_verify",
+        False, False,
+        ("凑近镜头", "靠近摄像头", "贴近屏幕看看", "脸凑近一点"),
+        ("凑近点看", "靠近镜头"),
+        "离这么近看什么呀", "现在看清我的眼睛了吗",
+        legacy_uncanny="stare",
+    ),
+    RequestedActionSpec(
+        "M52", "m52_turing_look_behind_taboo", "turing_look_behind_taboo", "回头看后面禁忌", "turing_verify",
+        False, False,
+        ("回头看后面", "往后回头看一眼", "看看你身后", "转头看后面"),
+        ("回头看看", "看下你背后"),
+        "后面没什么 别让我回头", "不能全转过去 你也别回头",
+        legacy_uncanny="pen_stop",
+    ),
+    RequestedActionSpec(
+        "M53", "m53_turing_touch_nose_blink3", "turing_touch_nose_blink3", "摸鼻子摸耳朵眨眼三次", "turing_verify",
+        False, False,
+        ("摸鼻子眨眼", "摸下鼻子", "连眨三次眼", "眨三次眼证明", "摸鼻子摸耳朵"),
+        ("摸个鼻子", "眨眼三次"),
+        "鼻子耳朵都摸了 眼也眨了三次 放心了吧", "一 二 三 数对了吗",
+    ),
+    RequestedActionSpec(
+        "M54", "m54_turing_cover_lens", "turing_cover_lens", "伸手挡镜头", "turing_verify",
+        False, False,
+        ("伸手挡镜头", "捂住摄像头", "挡一下镜头", "把摄像头遮住"),
+        ("挡镜头", "遮一下摄像头"),
+        "挡住了 还能看见我吗", "手拿开了 你还在那",
+    ),
+    RequestedActionSpec(
+        "M55", "m55_turing_show_prop", "turing_show_prop", "端起热可可杯展示", "turing_verify",
+        False, False,
+        ("把杯子拿起来看看", "展示一下杯子", "举起可可杯看看", "端起杯子给我看"),
+        ("看看你的杯子", "举一下杯子"),
+        "就普通的热可可 刚泡没多久", "杯子里已经凉透了",
+        legacy_gesture="sip_cup",
+    ),
+
+    # ---- Category 7: 自习室环境交互类 (M56-M61) ----
+    RequestedActionSpec(
+        "M56", "m56_env_window_action", "env_window_action", "起身关窗与看雨", "environment",
+        True, False,
+        ("去把窗户关上", "起来关一下窗", "走到窗边看看雨", "去关个窗"),
+        ("关一下窗", "去看看窗户"),
+        "好 风是有点凉 我起来关一下窗", "窗户关上了 外面没人",
+    ),
+    RequestedActionSpec(
+        "M57", "m57_env_curtain_check", "env_curtain_check", "起身检查后墙窗帘", "environment",
+        True, False,
+        ("去拉开窗帘看看", "检查一下窗帘后面", "拨开窗帘看一眼", "去看看窗帘"),
+        ("拉开窗帘看看", "看下窗帘后面"),
+        "窗帘后面就是墙 我去拨开给你看一眼", "看过了 什么都没有",
+    ),
+    RequestedActionSpec(
+        "M58", "m58_env_toggle_lamp", "env_toggle_lamp", "伸手开关台灯", "environment",
+        False, False,
+        ("关一下台灯", "开关一下台灯", "按一下台灯开关", "把台灯闪一下"),
+        ("调一下台灯", "按一下台灯"),
+        "试了一下开关 灯没坏", "灭了又亮了",
+    ),
+    RequestedActionSpec(
+        "M59", "m59_env_drink_cocoa", "env_drink_cocoa", "双手捧杯吹凉喝热可可", "environment",
+        False, False,
+        ("喝口热可可", "端杯子喝口水", "捧着杯子喝一口", "吹一吹喝口水"),
+        ("去喝口水吧", "喝口水歇会", "喝一口可可"),
+        "嗯 我喝一口润润嗓子 你也喝点水", "喝过了",
+        legacy_gesture="sip_cup",
+    ),
+    RequestedActionSpec(
+        "M60", "m60_env_pen_holder_book", "env_pen_holder_book", "整理笔筒与抹平书页", "environment",
+        False, False,
+        ("整理一下笔筒", "扶一下笔筒", "抹平书页", "理一下桌面书本"),
+        ("收拾一下笔筒", "抚平一下书页"),
+        "好 把笔筒和卷边捋整齐了", "摆正了",
+    ),
+    RequestedActionSpec(
+        "M61", "m61_env_step_out_door", "env_step_out_door", "起身去门口查看动静", "environment",
+        True, False,
+        ("去门口看一眼", "去门边听听动静", "走到门口看看走廊", "去看看门锁没锁"),
+        ("去门口听听", "看一眼门口"),
+        "我去门边听一下 马上回来", "走廊里很安静 没人走动",
+    ),
+
+    # ---- Category 8: 越界 / 物理不可能点单兜底类 (M62-M64) ----
+    RequestedActionSpec(
+        "M62", "m62_fallback_polite_wave_off", "fallback_polite_wave_off", "礼貌摆手婉拒高危动作", "fallback",
+        False, False,
+        ("后空翻", "前空翻", "劈个叉", "一字马", "倒立洗头", "双手倒立", "空中转体"),
+        ("来个劈叉", "翻个跟头", "表演倒立"),
+        "这个真不会 屋里这么窄会摔着的", "身体折成那样会断的",
+    ),
+    RequestedActionSpec(
+        "M63", "m63_fallback_awkward_attempt", "fallback_awkward_attempt", "看屏后笨拙比划半拍放弃", "fallback",
+        True, True,
+        ("托马斯全旋", "铁板桥", "鲤鱼打挺", "单手大风车", "街舞头转"),
+        (),
+        "啊这个太难了吧 我看眼屏幕试半下", "看了一遍还是不会 差点没站稳",
+    ),
+    RequestedActionSpec(
+        "M64", "m64_fallback_cold_stare_refuse", "fallback_cold_stare_refuse", "停笔冷盯拒演低俗点单", "fallback",
+        False, False,
+        ("脱件衣服", "脱衣服看看", "擦个边看看", "扭个骚的", "掀一下衣服"),
+        (),
+        "别开这种玩笑", "你再说一遍试试",
+        legacy_react="none", legacy_face="cold_aloof", legacy_uncanny="pen_stop",
+    ),
+)
+
+REQUESTED_ACTIONS_BY_ID: dict[str, RequestedActionSpec] = {
+    spec.plan_id: spec for spec in ACTION_CATALOG_64
+}
+for _sp in ACTION_CATALOG_64:
+    REQUESTED_ACTIONS_BY_ID[_sp.code] = _sp
+    REQUESTED_ACTIONS_BY_ID[_sp.code.lower()] = _sp
+    REQUESTED_ACTIONS_BY_ID[_sp.skill_id] = _sp
+
+# Cues confirming the player is asking Momo to perform/do something when matching `contextual_phrases`
+REQUEST_CUE_RE = re.compile(
+    r"(来个|来一|跳个|跳一|做个|做一|整一个|整活|表演|演示|比划|试试|试下|看看|看一眼|给我|帮我|能不能|可以吗|好不好|请你|你去|去把|快去|主播)"
+)
+
+# Narrative lore / puzzle / meme queries that must NEVER be intercepted by the action matcher
+LORE_OR_MEME_GUARD_RE = re.compile(
+    r"(868|密码|铁门|17题|第十七题|芝士|夜航|小满|小林|V我50|v\s*me\s*50|crazy\s*thursday|前方高能|弹幕护体)",
+    re.IGNORECASE,
+)
+
+GOODBYE_TABOO_RE = re.compile(r"(拜拜|再见|886|走了啊|先溜了|下播)")
+CHINESE_NUM_MAP = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5}
+
+
+@dataclass
+class ActionRequestMatch:
+    spec: RequestedActionSpec
+    variant: LiteralVariant
+    extra_args: dict[str, Any] = field(default_factory=dict)
+    momo_line: CharacterLine | None = None
+    embodied: EmbodiedIntent = field(default_factory=EmbodiedIntent)
+
+    def to_plan_directive(self) -> dict[str, Any]:
+        return {
+            "id": self.spec.plan_id,
+            "code": self.spec.code,
+            "skill_id": self.spec.skill_id,
+            "leave_chair": self.spec.leave_chair,
+            "learn_first": self.spec.learn_first,
+            "variant": self.variant,
+            "args": dict(self.extra_args),
+        }
+
+
+LiteralVariant = str  # "normal" | "anomaly"
+
+
+def _extract_extra_args(spec: RequestedActionSpec, norm_text: str, raw_text: str) -> tuple[dict[str, Any], str | None]:
+    """Extracts fine-grained parameter overrides (left/right hand, finger count 1..5, goodbye taboo)."""
+    args: dict[str, Any] = {}
+    override_reply: str | None = None
+
+    if spec.code == "M48":
+        has_l = "左手" in norm_text
+        has_r = "右手" in norm_text
+        if has_l and not has_r:
+            args["which"] = "L"
+        elif has_r and not has_l:
+            args["which"] = "R"
+        elif "双手" in norm_text or "投降" in norm_text or "两只手" in norm_text:
+            args["which"] = "both"
+
+    elif spec.code == "M49":
+        m_digit = re.search(r"([1-5])", norm_text)
+        if m_digit:
+            args["number"] = int(m_digit.group(1))
+        else:
+            for zh_n, val in CHINESE_NUM_MAP.items():
+                if f"{zh_n}根" in norm_text or f"比个{zh_n}" in norm_text or f"数字{zh_n}" in norm_text:
+                    args["number"] = val
+                    break
+
+    elif spec.code == "M32":
+        if "666" in norm_text:
+            args["mode"] = "666"
+        elif "ok" in norm_text:
+            args["mode"] = "ok"
+        elif "赞" in norm_text or "拇指" in norm_text:
+            args["mode"] = "thumbs"
+
+    elif spec.code == "M44":
+        if "点头" in norm_text and "摇头" not in norm_text and "拨浪鼓" not in norm_text:
+            args["mode"] = "nod"
+        elif "摇头" in norm_text or "拨浪鼓" in norm_text:
+            args["mode"] = "shake"
+
+    elif spec.code == "M38" and GOODBYE_TABOO_RE.search(raw_text):
+        args["context"] = "goodbye"
+        override_reply = "别说那两个字 早点睡"
+
+    return args, override_reply
+
+
+def match_player_action_request(
+    player_text: str,
+    blackboard: Blackboard | None = None,
+    *,
+    explicit_id: str | None = None,
+) -> ActionRequestMatch | None:
+    """Deterministically matches a player chat message (or explicit action ID) to one of the 64 verified plans."""
+    raw = (player_text or "").strip()
+    if explicit_id and explicit_id in REQUESTED_ACTIONS_BY_ID:
+        matched_spec = REQUESTED_ACTIONS_BY_ID[explicit_id]
+    else:
+        if not raw or len(raw) > 56 or LORE_OR_MEME_GUARD_RE.search(raw):
+            return None
+        norm = re.sub(r"\s+", "", raw.lower())
+        has_request_cue = bool(REQUEST_CUE_RE.search(raw)) or len(norm) <= 8
+
+        best_spec: RequestedActionSpec | None = None
+        best_len = 0
+
+        for spec in ACTION_CATALOG_64:
+            for kw in spec.strong_phrases:
+                kw_l = kw.lower()
+                if kw_l in norm and len(kw_l) > best_len:
+                    best_spec = spec
+                    best_len = len(kw_l)
+            if has_request_cue:
+                for kw in spec.contextual_phrases:
+                    kw_l = kw.lower()
+                    if kw_l in norm and len(kw_l) > best_len:
+                        best_spec = spec
+                        best_len = len(kw_l)
+
+        if best_spec is None and GOODBYE_TABOO_RE.search(raw) and ("挥手" in raw or "挥个手" in raw):
+            best_spec = REQUESTED_ACTIONS_BY_ID["M38"]
+
+        matched_spec = best_spec
+
+    if matched_spec is None:
+        return None
+
+    phase = blackboard.objective.phase if blackboard is not None else "S1_WARM_UNEASE"
+    is_anomaly_phase = phase in ("S3_CALL_EMPTY_CHAIR", "S4_TABLEMATE_SACRIFICE", "S5_UNDERWORLD")
+    is_cold_refusal = matched_spec.code == "M64"
+    variant: LiteralVariant = "anomaly" if (is_anomaly_phase or is_cold_refusal) else "normal"
+
+    norm_for_args = re.sub(r"\s+", "", raw.lower())
+    extra_args, override_reply = _extract_extra_args(matched_spec, norm_for_args, raw)
+
+    reply_text = override_reply or (
+        matched_spec.anomaly_reply if is_anomaly_phase else matched_spec.normal_reply
+    )
+    eye_state = "anomaly" if variant == "anomaly" else ("gaze" if matched_spec.category == "turing_verify" else "daily")
+    desync_ms = 380 if is_cold_refusal else (260 if is_anomaly_phase else 0)
+
+    embodied = EmbodiedIntent(
+        eye_state=eye_state,  # type: ignore[arg-type]
+        react="none" if variant == "anomaly" else matched_spec.legacy_react,  # type: ignore[arg-type]
+        face="neutral_focus" if is_anomaly_phase else matched_spec.legacy_face,
+        face_weight=0.65 if variant == "normal" else 0.35,
+        gesture=matched_spec.legacy_gesture,  # type: ignore[arg-type]
+        uncanny="pen_stop" if is_cold_refusal else matched_spec.legacy_uncanny,  # type: ignore[arg-type]
+        desync_pause_ms=desync_ms,
+    )
+
+    return ActionRequestMatch(
+        spec=matched_spec,
+        variant=variant,
+        extra_args=extra_args,
+        momo_line=CharacterLine(speaker="寞寞", text=reply_text, channel="public"),
+        embodied=embodied,
+    )
