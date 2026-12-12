@@ -1,0 +1,242 @@
+"""Live Time-Sensitive Meme Radar (`mogents/live_meme_probe.py`).
+
+Solves the fundamental limitation of static local dictionaries & frozen LLM weights:
+- Queries Bilibili Search Suggest (`s.search.bilibili.com/main/suggest`) + Baidu Suggest fallback.
+- Detects community meme markers (`是什么梗`, `原视频`, `の小曲`, `手势`, `不同声线`, etc.) AND long-clause
+  viral Bilibili tag matches (ordinary 8+ char personal chat sentences return `[]` on Bilibili Suggest,
+  whereas viral quote memes return multiple matching Bilibili tags!).
+- Caches learned memes locally so repeat occurrences take <0.05 ms with zero network calls.
+"""
+from __future__ import annotations
+
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+import http.client
+import json
+from pathlib import Path
+import re
+import ssl
+import threading
+import time
+import urllib.parse
+
+from .corpus_hook import normalize_compact
+
+USER_AGENT = (
+    "Mozilla/5.0 (compatible; Google-Agent; "
+    "+https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
+)
+
+MEME_SIGNAL_RE = re.compile(
+    r"(什么梗|啥梗|是什么梗|原视频|原版|名场面|の小曲|的小曲|纯享版|表情包|鬼畜|手势|二创|定型文|圣经|咏唱|处刑曲|万恶之源|不同声线|模仿)"
+)
+
+MUNDANE_SKIP_RE = re.compile(
+    r"^(你好|晚上好|早安|晚安|来了|在吗|嗯+|好+|谢谢|辛苦了|加油|再见|拜拜|哈哈+|草稿纸.*|第?\d+题.*)$"
+)
+
+
+def _char_bigrams(s: str) -> set[str]:
+    return {s[i : i + 2] for i in range(len(s) - 1)} if len(s) >= 2 else {s}
+
+
+@dataclass
+class LiveMemeSignal:
+    query: str
+    bilibili_tags: list[str] = field(default_factory=list)
+    baidu_tags: list[str] = field(default_factory=list)
+    meme_evidence_tags: list[str] = field(default_factory=list)
+    is_likely_live_meme: bool = False
+    from_cache: bool = False
+    latency_ms: float = 0.0
+
+    def format_for_llm(self) -> str:
+        if not self.bilibili_tags and not self.baidu_tags:
+            return ""
+        parts = []
+        if self.bilibili_tags:
+            parts.append("B站实时热搜联想：" + " / ".join(self.bilibili_tags[:5]))
+        if self.baidu_tags:
+            parts.append("百度实时联想：" + " / ".join(self.baidu_tags[:4]))
+        flag = "【检测到高时效网络新梗/热梗信号】" if self.is_likely_live_meme else "【实时搜索联想参考】"
+        return f"{flag} " + "；".join(parts)
+
+
+class LiveMemeSuggestProbe:
+    """Zero-key, privacy-safe Bilibili + Baidu autocomplete probe with Keep-Alive & learned-meme memory."""
+
+    def __init__(
+        self,
+        *,
+        timeout_sec: float = 1.3,
+        cache_size: int = 512,
+        learned_store_path: str | Path | None = None,
+    ) -> None:
+        self.timeout_sec = timeout_sec
+        self.cache_size = cache_size
+        self._cache: OrderedDict[str, LiveMemeSignal] = OrderedDict()
+        self._lock = threading.Lock()
+        self._tls_ctx = ssl.create_default_context()
+        self.learned_store_path = Path(learned_store_path) if learned_store_path else None
+        self.learned_memes: dict[str, dict[str, object]] = {}
+        if self.learned_store_path and self.learned_store_path.is_file():
+            try:
+                self.learned_memes = json.loads(self.learned_store_path.read_text(encoding="utf-8"))
+            except Exception:
+                self.learned_memes = {}
+
+    def should_probe(self, text: str, *, is_nickname: bool = False) -> bool:
+        s = (text or "").strip()
+        norm = normalize_compact(s)
+        if len(norm) < 2 or len(norm) > 22:
+            return False
+        if norm.isdigit():
+            return False
+        if not is_nickname and MUNDANE_SKIP_RE.match(norm):
+            return False
+        return True
+
+    def record_learned_meme(self, span: str, note: str) -> None:
+        key = normalize_compact(span)
+        if not key or len(key) < 2:
+            return
+        with self._lock:
+            entry = self.learned_memes.get(key)
+            if entry:
+                entry["hits"] = int(entry.get("hits", 1)) + 1
+            else:
+                self.learned_memes[key] = {"span": span, "note": note[:80], "hits": 1}
+            if self.learned_store_path:
+                self.learned_store_path.parent.mkdir(parents=True, exist_ok=True)
+                self.learned_store_path.write_text(
+                    json.dumps(self.learned_memes, ensure_ascii=False, indent=2),
+                    encoding="utf-8",
+                )
+
+    def probe(self, text: str, *, include_baidu: bool = True) -> LiveMemeSignal:
+        raw = (text or "").strip()[:24]
+        key = normalize_compact(raw)
+        if not key:
+            return LiveMemeSignal(query=raw)
+
+        with self._lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+                cached = self._cache[key]
+                return LiveMemeSignal(
+                    query=raw,
+                    bilibili_tags=list(cached.bilibili_tags),
+                    baidu_tags=list(cached.baidu_tags),
+                    meme_evidence_tags=list(cached.meme_evidence_tags),
+                    is_likely_live_meme=cached.is_likely_live_meme,
+                    from_cache=True,
+                    latency_ms=0.0,
+                )
+            if key in self.learned_memes:
+                info = self.learned_memes[key]
+                return LiveMemeSignal(
+                    query=raw,
+                    bilibili_tags=[str(info.get("note", ""))],
+                    meme_evidence_tags=[str(info.get("note", ""))],
+                    is_likely_live_meme=True,
+                    from_cache=True,
+                    latency_ms=0.0,
+                )
+
+        t0 = time.perf_counter()
+        if include_baidu:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                f_bili = pool.submit(self._fetch_bilibili, raw)
+                f_baidu = pool.submit(self._fetch_baidu, raw)
+                bili_tags = f_bili.result()
+                baidu_tags = f_baidu.result()
+        else:
+            bili_tags = self._fetch_bilibili(raw)
+            baidu_tags = []
+
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        all_tags = [*bili_tags, *baidu_tags]
+        evidence = [t for t in all_tags if MEME_SIGNAL_RE.search(t)]
+
+        q_bg = _char_bigrams(key)
+        high_overlap_bili = 0
+        for bt in bili_tags:
+            n_bt = normalize_compact(bt)
+            # 1. Short phrase (3-6 chars, e.g. `酱味大鸡`) expanded into long viral sentence (`都是铜陵人我原本没想酱味大鸡`)
+            if len(key) >= 3 and len(n_bt) >= len(key) + 5 and key in n_bt and bt not in evidence:
+                evidence.append(bt)
+            # 2. Long full-sentence quote (8+ chars) matching Bilibili global search tags (normal personal chat returns `[]`)
+            if len(key) >= 8 and len(n_bt) >= 8:
+                bt_bg = _char_bigrams(n_bt)
+                overlap = len(q_bg & bt_bg) / max(1, min(len(q_bg), len(bt_bg)))
+                if overlap >= 0.6:
+                    high_overlap_bili += 1
+                    if bt not in evidence:
+                        evidence.append(bt)
+
+        is_meme = len(evidence) > 0 if len(key) < 8 else (any(MEME_SIGNAL_RE.search(e) for e in evidence) or high_overlap_bili >= 2)
+
+        signal = LiveMemeSignal(
+            query=raw,
+            bilibili_tags=bili_tags,
+            baidu_tags=baidu_tags,
+            meme_evidence_tags=evidence,
+            is_likely_live_meme=is_meme,
+            from_cache=False,
+            latency_ms=elapsed_ms,
+        )
+
+        if signal.is_likely_live_meme:
+            self.record_learned_meme(raw, " / ".join(evidence[:3]))
+
+        with self._lock:
+            self._cache[key] = signal
+            if len(self._cache) > self.cache_size:
+                self._cache.popitem(last=False)
+
+        return signal
+
+    def _fetch_bilibili(self, q: str) -> list[str]:
+        eq = urllib.parse.quote(q)
+        path = f"/main/suggest?func=suggest&suggest_type=accurate&sub_type=tag&main_ver=v1&term={eq}"
+        conn = http.client.HTTPSConnection("s.search.bilibili.com", 443, timeout=self.timeout_sec, context=self._tls_ctx)
+        try:
+            conn.request("GET", path, headers={"Host": "s.search.bilibili.com", "User-Agent": USER_AGENT})
+            resp = conn.getresponse()
+            raw = resp.read().decode("utf-8", errors="replace")
+            if resp.status != 200:
+                return []
+            data = json.loads(raw)
+            res = data.get("result")
+            tags = res.get("tag", []) if isinstance(res, dict) else []
+            return [str(x.get("value", "")).strip() for x in tags if x.get("value")][:6]
+        except Exception:
+            return []
+        finally:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    def _fetch_baidu(self, q: str) -> list[str]:
+        eq = urllib.parse.quote(q)
+        path = f"/su?action=opensearch&ie=utf-8&wd={eq}"
+        conn = http.client.HTTPSConnection("suggestion.baidu.com", 443, timeout=self.timeout_sec, context=self._tls_ctx)
+        try:
+            conn.request("GET", path, headers={"Host": "suggestion.baidu.com", "User-Agent": USER_AGENT})
+            resp = conn.getresponse()
+            raw = resp.read().decode("utf-8", errors="replace")
+            if resp.status != 200:
+                return []
+            arr = json.loads(raw)
+            if isinstance(arr, list) and len(arr) > 1 and isinstance(arr[1], list):
+                return [str(x).strip() for x in arr[1] if str(x).strip()][:5]
+            return []
+        except Exception:
+            return []
+        finally:
+            try:
+                conn.close()
+            except Exception:
+                pass

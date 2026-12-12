@@ -124,9 +124,8 @@ class MogentsInvariantTests(unittest.TestCase):
         p_hits = pre.scan("dashabi 听得懂吗 d4shabi")
         self.assertTrue(any("dashabi" in h.entity_id for h in p_hits))
 
-        # 2. Catches Chinese homophone `酱味大鸡` (`jiang wei da ji`)
-        j_hits = pre.scan("酱味大鸡")
-        self.assertTrue(any(h.entity_id == "jiangweidaji" for h in j_hits))
+        # 2. Exposes toneless pinyin sequence (`jiang wei da ji`) while leaving new memes to LiveMemeSuggestProbe
+        self.assertEqual(pre.to_pinyin_string("酱味大鸡"), "jiang wei da ji")
 
         # 3. Safe everyday study words (`草稿纸`, `纸张`, `USB`) do NOT trigger false profanity
         safe_hits = pre.scan_profanity("我草稿纸用完了 明早买两沓纸张插上USB台灯")

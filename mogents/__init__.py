@@ -5,6 +5,7 @@ from .corpus_hook import CorpusPrechecker, LexicalCandidate
 from .harness import MogentsHarness
 from .judge import SemanticJudge
 from .linter import ChineseSurfaceLinter, audit_chinese_naturalness
+from .live_meme_probe import LiveMemeSignal, LiveMemeSuggestProbe
 from .llm_client import MinimalLLMClient
 from .nickname import NicknameGatekeeper, NicknameReviewResult, NicknameSessionState
 from .schemas import EmbodiedIntent, TurnOutcome, UtteranceState
@@ -19,6 +20,8 @@ __all__ = [
     "load_llm_config",
     "CorpusPrechecker",
     "LexicalCandidate",
+    "LiveMemeSignal",
+    "LiveMemeSuggestProbe",
     "MinimalLLMClient",
     "SemanticJudge",
     "NicknameGatekeeper",

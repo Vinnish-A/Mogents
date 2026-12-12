@@ -1,23 +1,17 @@
-"""Minimal Non-Coding Narrative Harness (`MogentsHarness`).
-
-Connects:
-- `CorpusPrechecker` + `SemanticJudge` (zero-embedding local recall + contextual LLM disambiguation)
-- `NicknameGatekeeper` (unified phonetic/semantic nickname vetting + bleeding-eye escalation)
-- `AntiDeconstructDirector` (psychological pierce, literalized room/UI omens, parroting, & 4-tier abuse kick ladder)
-- `Blackboard` + `ConfluenceRouter` + `DivinationCompiler` + `GhostPenEngine` + `MotionBridge`
-"""
+"""Minimal Non-Coding Narrative Harness (`MogentsHarness`) with Live Time-Sensitive Meme Radar."""
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 import json
 import time
-from typing import Literal
+from typing import Any, Literal
 
 from .blackboard import Blackboard
 from .corpus_hook import CorpusPrechecker
 from .judge import SemanticJudge
 from .linter import ChineseSurfaceLinter
+from .live_meme_probe import LiveMemeSuggestProbe
 from .llm_client import MinimalLLMClient
 from .nickname import NicknameGatekeeper, NicknameReviewResult, NicknameSessionState
 from .personas import COMMON_HUMAN_CHINESE_RULES, PERSONAS, build_character_system_prompt
@@ -74,7 +68,7 @@ FAST_MERGED_SYSTEM_PROMPT = f"""你是《寞寞的自习室》的极简合并推
 
 
 class MogentsHarness:
-    """Minimal orchestration runtime connecting Judge, Nickname Gatekeeper, Anti-Deconstruct Omens, and Blackboard."""
+    """Minimal orchestration runtime connecting Live Meme Radar, Judge, Nickname Gate, Anti-Deconstruct, and Blackboard."""
 
     def __init__(
         self,
@@ -82,12 +76,15 @@ class MogentsHarness:
         *,
         blackboard: Blackboard | None = None,
         router: ConfluenceRouter | None = None,
+        enable_live_probe: bool = True,
     ) -> None:
         self.llm = llm
         self.blackboard = blackboard or Blackboard()
         self.prechecker = CorpusPrechecker()
-        self.judge = SemanticJudge(llm, self.prechecker)
-        self.nickname_gate = NicknameGatekeeper(llm, self.prechecker)
+        self.live_probe = LiveMemeSuggestProbe()
+        self.enable_live_probe = enable_live_probe
+        self.judge = SemanticJudge(llm, self.prechecker, self.live_probe, enable_live_probe=enable_live_probe)
+        self.nickname_gate = NicknameGatekeeper(llm, self.prechecker, self.live_probe, enable_live_probe=enable_live_probe)
         self.nickname_session = NicknameSessionState()
         self.anti_deconstruct = AntiDeconstructDirector(llm)
         self.linter = ChineseSurfaceLinter()
@@ -97,7 +94,6 @@ class MogentsHarness:
         self.router = router or ConfluenceRouter()
 
     def review_nickname(self, nickname: str) -> NicknameReviewResult:
-        """Reviews a player's proposed nickname through the shared phonetic + LLM pipeline."""
         return self.nickname_gate.review(nickname, self.nickname_session)
 
     def step(
@@ -108,7 +104,6 @@ class MogentsHarness:
         mode: Literal["auto", "fast_merged", "two_stage"] = "auto",
         refresh_ghost_pen: bool = False,
     ) -> TurnOutcome:
-        """Executes a single bounded player-turn cycle without unbounded autonomous loops."""
         t0 = time.perf_counter()
         bb = self.blackboard
         bb.turn_id += 1
@@ -117,7 +112,6 @@ class MogentsHarness:
         state_deltas: list[str] = []
         linter_rewrites: list[str] = []
 
-        # Hard deterministic gate 0: Total silence during empty chair
         if channel == "public" and self.arbiter.should_total_silence(bb):
             empty_u = UtteranceState(targets=["寞寞"], speech_acts=["chat_daily"])
             ghost = self.ghost_pen.generate(bb, use_llm=False).candidates if refresh_ghost_pen else []
@@ -130,7 +124,6 @@ class MogentsHarness:
                 latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
             )
 
-        # Route 1: Dedicated Q-box Ouija Divination pipeline
         if channel == "qbox":
             utterance, _ = self.judge.evaluate(player_text, bb, channel="qbox")
             self._apply_global_inferred_updates(utterance, state_deltas)
@@ -154,13 +147,20 @@ class MogentsHarness:
                 latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
             )
 
-        # Decide execution mode: fast 1-call merge ONLY when zero lexical/phonetic/story hits exist
         pre_hits = self.prechecker.scan(player_text)
+        live_hit = False
+        if not pre_hits and self.enable_live_probe and self.live_probe.should_probe(player_text):
+            sig = self.live_probe.probe(player_text, include_baidu=False)
+            if sig.is_likely_live_meme:
+                live_hit = True
+                state_deltas.append(f"live_radar:{sig.meme_evidence_tags[0][:22]}")
+
         use_fast = mode == "fast_merged" or (
             mode == "auto"
             and channel == "public"
             and not bb.objective.tablemate_active
             and not pre_hits
+            and not live_hit
             and len(player_text) < 22
             and not any(k in player_text for k in ("芝士", "27", "夜航", "小满", "小林", "密码", "铁门", "下楼", "17题"))
         )
@@ -171,11 +171,11 @@ class MogentsHarness:
                 outcome.ghost_suggestions = self.ghost_pen.generate(bb, use_llm=False).candidates
             return outcome
 
-        # Two-stage precision path: 1) SemanticJudge -> 2) Anti-Deconstruct / Abuse Ladder OR Story Event Router
-        utterance, _ = self.judge.evaluate(player_text, bb, channel=channel)
+        utterance, _, live_sig = self.judge.evaluate_with_signal(player_text, bb, channel=channel)
+        if live_sig and live_sig.is_likely_live_meme and not any(d.startswith("live_radar:") for d in state_deltas):
+            state_deltas.append(f"live_radar:{live_sig.meme_evidence_tags[0][:22]}")
         self._apply_global_inferred_updates(utterance, state_deltas)
 
-        # Intercept 1: Hostile insults, profanity, or sexual harassment -> 4-tier counterattack & kick ladder!
         if utterance.meme_usage == "hostile_abuse" or (
             "troll_harass" in utterance.speech_acts and utterance.sincerity == 0 and utterance.meme_usage not in ("disruptive_meme", "horror_shield")
         ):
@@ -203,10 +203,8 @@ class MogentsHarness:
                 latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
             )
 
-        # Route through story EventNode contracts first (so compound 'warn Cheese + horror meme' triggers both systems!)
         node, bucket = self.router.route(utterance, bb)
 
-        # Intercept 2: Pure meme / copypasta / '弹幕护体' deconstruction (when NOT already handled by a specific story node like warning Cheese)
         is_pure_deconstruct = utterance.meme_usage in ("horror_shield", "disruptive_meme") and (
             bucket is None or node is None or node.node_id == "ANY_disruptive_meme_guard"
         )
@@ -238,7 +236,6 @@ class MogentsHarness:
                 latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
             )
 
-        # Standard story event execution (with parallel multi-character generation when 2 actors react)
         lines: list[CharacterLine] = []
         embodied = EmbodiedIntent()
         confluence_action: Literal["soft_absorb", "deferred_latch", "advance_anchor", "silent_gate"] = "soft_absorb"
@@ -346,7 +343,6 @@ class MogentsHarness:
             if speaker == "寞寞":
                 embodied = prop_p.embodied
 
-        # Also check if compound speech act (e.g. warning Cheese + horror meme) warrants a subtle background room omen!
         scheduled_eff: list[dict[str, Any]] = []
         if utterance.meme_usage in ("horror_shield", "disruptive_meme") and bb.objective.opening_horror_unlocked:
             ad_side = self.anti_deconstruct.handle_meme_deconstruction(
