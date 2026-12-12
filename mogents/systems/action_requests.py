@@ -40,6 +40,8 @@ class RequestedActionSpec:
     legacy_face: str = "gentle_smile"
     legacy_gesture: str | None = None
     legacy_uncanny: str = "none"
+    high_frequency: bool = False
+    is_default_fallback: bool = False
 
 
 # Complete 64-Action Canonical Catalog (1-to-1 with `Motions/site/plans/requested-actions-catalog.js`)
@@ -524,7 +526,67 @@ ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
         "别开这种玩笑", "你再说一遍试试",
         legacy_react="none", legacy_face="cold_aloof", legacy_uncanny="pen_stop",
     ),
+
+    # ---- Category 9: 奶龙高频标志性 Pose 与捧腹大笑通用兜底系列 (M65-M70) ----
+    RequestedActionSpec(
+        "M65", "m65_nailoong_belly_laugh", "nailoong_belly_laugh", "奶龙捧腹大笑", "nailoong_meme",
+        True, False,
+        ("奶龙捧腹大笑", "捧腹大笑", "奶龙大笑", "奶龙狂笑", "拍肚大笑", "笑到拍肚子", "仰天大笑", "哄堂大笑"),
+        ("大笑一个", "狂笑一个", "笑一个大的", "奶龙笑"),
+        "哈哈哈 肚子都要笑疼了", "好笑吗 我也在笑",
+        legacy_react="laugh", legacy_face="gentle_smile",
+        high_frequency=True, is_default_fallback=True,
+    ),
+    RequestedActionSpec(
+        "M66", "m66_nailoong_im_nailoong_akimbo", "nailoong_im_nailoong_akimbo", "我是奶龙挺肚叉腰", "nailoong_meme",
+        True, False,
+        ("我是奶龙", "我才是奶龙", "奶龙叉腰", "奶龙挺肚", "奶龙得意", "变身奶龙"),
+        ("学个奶龙", "模仿奶龙", "摆个奶龙pose"),
+        "我是奶龙 我才是奶龙", "你猜我是谁",
+        legacy_react="smile", legacy_face="gentle_smile",
+        high_frequency=True,
+    ),
+    RequestedActionSpec(
+        "M67", "m67_nailoong_starlight_butt_wiggle", "nailoong_starlight_butt_wiggle", "今夜星光闪闪奶龙扭屁股", "nailoong_meme",
+        True, False,
+        ("今夜星光闪闪", "我爱你的心满满", "奶龙扭屁股", "奶龙摇摆舞", "奶龙跳舞", "星光闪闪舞"),
+        ("扭屁股舞", "扭个屁股", "奶龙摇"),
+        "就跳两拍 别录屏啊", "跳完了 你还想看吗",
+        legacy_react="shy", legacy_face="shy_blush",
+        high_frequency=True,
+    ),
+    RequestedActionSpec(
+        "M68", "m68_nailoong_pout_poke_fingers", "nailoong_pout_poke_fingers", "奶龙委屈巴巴鼓腮对手指", "nailoong_meme",
+        False, False,
+        ("奶龙委屈", "委屈巴巴对手指", "鼓腮对手指", "委屈对手指"),
+        ("对手指", "委屈巴巴", "装个委屈", "戳手指"),
+        "我又没写错题 别凶我", "你不喜欢我这样吗",
+        legacy_react="shy", legacy_face="shy_blush",
+        high_frequency=True,
+    ),
+    RequestedActionSpec(
+        "M69", "m69_nailoong_fire_breath_roar", "nailoong_fire_breath_roar", "奶龙奶凶鼓腮亮爪喷火", "nailoong_meme",
+        True, False,
+        ("奶龙喷火", "恶龙咆哮", "嗷呜喷火", "奶凶咆哮", "小恐龙喷火", "奶龙亮爪"),
+        ("嗷呜一口", "喷个火看看", "亮爪吓唬"),
+        "嗷呜 吓到你没有", "嗷呜",
+        legacy_react="smile", legacy_face="gentle_smile",
+        high_frequency=True,
+    ),
+    RequestedActionSpec(
+        "M70", "m70_nailoong_pat_tummy_greedy", "nailoong_pat_tummy_greedy", "奶龙摸圆肚拍肚皮打嗝", "nailoong_meme",
+        False, False,
+        ("奶龙拍肚皮", "奶龙摸肚子", "拍拍圆肚子", "吃饱摸肚子", "干饭奶龙", "摸肚子打嗝"),
+        ("拍拍肚皮", "摸摸肚子"),
+        "宵夜还没吃呢 肚子都是空的", "已经吃饱了",
+        legacy_react="smile", legacy_face="gentle_smile",
+        high_frequency=True,
+    ),
 )
+
+ACTION_CATALOG_70 = ACTION_CATALOG_64
+DEFAULT_FALLBACK_ACTION_ID = "m65_nailoong_belly_laugh"
+
 
 REQUESTED_ACTIONS_BY_ID: dict[str, RequestedActionSpec] = {
     spec.plan_id: spec for spec in ACTION_CATALOG_64
@@ -548,6 +610,15 @@ LORE_OR_MEME_GUARD_RE = re.compile(
 GOODBYE_TABOO_RE = re.compile(r"(拜拜|再见|886|走了啊|先溜了|下播)")
 CHINESE_NUM_MAP = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5}
 
+# Explicit demand for an unmapped performance / dance / pose / trick -> falls back to M65 `m65_nailoong_belly_laugh`!
+GENERIC_UNMAPPED_ACTION_DEMAND_RE = re.compile(
+    r"(整一个|整点活|整活|表演|来一段|来段|跳个|跳支|跳段|做个|摆个|演个|演一段|学个|模仿个)"
+    r"[^，。？！]{0,10}"
+    r"(活|舞|才艺|动作|pose|姿势|小品|表情包|杂技|绝活|科目[四五六七八九十4-9])"
+    r"|(表演个|表演一下|整一个新活|随便跳一下|随便演一下)",
+    re.IGNORECASE,
+)
+
 
 @dataclass
 class ActionRequestMatch:
@@ -556,6 +627,7 @@ class ActionRequestMatch:
     extra_args: dict[str, Any] = field(default_factory=dict)
     momo_line: CharacterLine | None = None
     embodied: EmbodiedIntent = field(default_factory=EmbodiedIntent)
+    is_fallback: bool = False
 
     def to_plan_directive(self) -> dict[str, Any]:
         return {
@@ -564,6 +636,8 @@ class ActionRequestMatch:
             "skill_id": self.spec.skill_id,
             "leave_chair": self.spec.leave_chair,
             "learn_first": self.spec.learn_first,
+            "high_frequency": self.spec.high_frequency,
+            "is_fallback": self.is_fallback,
             "variant": self.variant,
             "args": dict(self.extra_args),
         }
@@ -650,25 +724,61 @@ def match_player_action_request(
                         best_spec = spec
                         best_len = len(kw_l)
 
+        is_fallback = False
         if best_spec is None and GOODBYE_TABOO_RE.search(raw) and ("挥手" in raw or "挥个手" in raw):
             best_spec = REQUESTED_ACTIONS_BY_ID["M38"]
 
+        if best_spec is None and GENERIC_UNMAPPED_ACTION_DEMAND_RE.search(raw):
+            best_spec = REQUESTED_ACTIONS_BY_ID[DEFAULT_FALLBACK_ACTION_ID]
+            is_fallback = True
+
         matched_spec = best_spec
+    if explicit_id:
+        is_fallback = False
 
     if matched_spec is None:
         return None
 
+    return _build_match_outcome(matched_spec, raw, blackboard, is_fallback=is_fallback)
+
+
+def resolve_action_or_belly_laugh_fallback(
+    requested_action_hint: str | None,
+    player_text: str,
+    blackboard: Blackboard | None = None,
+) -> ActionRequestMatch:
+    """Resolves an LLM-detected `request_action` hint or player text to M01-M70, falling back to M65 `nailoong_belly_laugh`."""
+    hint = (requested_action_hint or "").strip()
+    if hint and hint in REQUESTED_ACTIONS_BY_ID:
+        return _build_match_outcome(REQUESTED_ACTIONS_BY_ID[hint], player_text, blackboard, is_fallback=False)
+    direct = match_player_action_request(player_text or hint, blackboard)
+    if direct is not None:
+        return direct
+    fb_spec = REQUESTED_ACTIONS_BY_ID[DEFAULT_FALLBACK_ACTION_ID]
+    return _build_match_outcome(fb_spec, player_text, blackboard, is_fallback=True)
+
+
+def _build_match_outcome(
+    matched_spec: RequestedActionSpec,
+    raw: str,
+    blackboard: Blackboard | None,
+    *,
+    is_fallback: bool = False,
+) -> ActionRequestMatch:
     phase = blackboard.objective.phase if blackboard is not None else "S1_WARM_UNEASE"
     is_anomaly_phase = phase in ("S3_CALL_EMPTY_CHAIR", "S4_TABLEMATE_SACRIFICE", "S5_UNDERWORLD")
     is_cold_refusal = matched_spec.code == "M64"
     variant: LiteralVariant = "anomaly" if (is_anomaly_phase or is_cold_refusal) else "normal"
 
-    norm_for_args = re.sub(r"\s+", "", raw.lower())
-    extra_args, override_reply = _extract_extra_args(matched_spec, norm_for_args, raw)
+    norm_for_args = re.sub(r"\s+", "", (raw or "").lower())
+    extra_args, override_reply = _extract_extra_args(matched_spec, norm_for_args, raw or "")
 
-    reply_text = override_reply or (
-        matched_spec.anomaly_reply if is_anomaly_phase else matched_spec.normal_reply
-    )
+    if is_fallback and matched_spec.code == "M65":
+        reply_text = "那个不会 我笑给你看" if is_anomaly_phase else "那个我不会 给你学个奶龙捧腹大笑吧"
+    else:
+        reply_text = override_reply or (
+            matched_spec.anomaly_reply if is_anomaly_phase else matched_spec.normal_reply
+        )
     eye_state = "anomaly" if variant == "anomaly" else ("gaze" if matched_spec.category == "turing_verify" else "daily")
     desync_ms = 380 if is_cold_refusal else (260 if is_anomaly_phase else 0)
 
@@ -688,4 +798,5 @@ def match_player_action_request(
         extra_args=extra_args,
         momo_line=CharacterLine(speaker="寞寞", text=reply_text, channel="public"),
         embodied=embodied,
+        is_fallback=is_fallback,
     )
