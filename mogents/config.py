@@ -16,7 +16,7 @@ class LLMConfig:
 
 
 def load_llm_config(secrets_path: str | os.PathLike[str] | None = None) -> LLMConfig:
-    """Load LLM configuration from env vars first, then `config/secrets.toml`."""
+    """Load LLM configuration from env vars first, then `config/secrets.toml` (standalone or as Momo submodule)."""
     env_base = os.environ.get("MOMO_LLM_BASE_URL")
     env_key = os.environ.get("MOMO_LLM_API_KEY")
     env_model = os.environ.get("MOMO_LLM_MODEL")
@@ -35,6 +35,8 @@ def load_llm_config(secrets_path: str | os.PathLike[str] | None = None) -> LLMCo
 
     repo_root = Path(__file__).resolve().parent.parent
     candidates.append(repo_root / "config" / "secrets.toml")
+    # Support Mogents mounted as a submodule inside `Momo/Mogents` as well as sibling `../Momo`
+    candidates.append(repo_root.parent / "config" / "secrets.toml")
     candidates.append(repo_root.parent / "Momo" / "config" / "secrets.toml")
 
     for path in candidates:

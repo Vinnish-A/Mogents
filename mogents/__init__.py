@@ -1,5 +1,6 @@
 """Mogents: Minimal State-Driven Narrative Agent Harness & Orchestration Kernel for Momo v5."""
 from .blackboard import Blackboard, InferredLedger, ObjectiveLedger, WorldSecrets
+from .bridge import MogentsSessionEntry, MogentsSessionManager, MomoProtocolAdapter, safety_prepass
 from .config import LLMConfig, load_llm_config
 from .corpus_hook import CorpusPrechecker, LexicalCandidate
 from .harness import MogentsHarness
@@ -11,7 +12,10 @@ from .nickname import NicknameGatekeeper, NicknameReviewResult, NicknameSessionS
 from .schemas import EmbodiedIntent, TurnOutcome, UtteranceState
 from .templates import BucketDirective, ConfluenceRouter, EventNodeContract
 
+__version__ = "0.2.0"
+
 __all__ = [
+    "__version__",
     "Blackboard",
     "ObjectiveLedger",
     "InferredLedger",
@@ -36,4 +40,8 @@ __all__ = [
     "EventNodeContract",
     "ConfluenceRouter",
     "MogentsHarness",
+    "MomoProtocolAdapter",
+    "MogentsSessionEntry",
+    "MogentsSessionManager",
+    "safety_prepass",
 ]
