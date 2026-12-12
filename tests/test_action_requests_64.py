@@ -1,15 +1,20 @@
-"""Exhaustive 1-by-1 verification of all 64 player-requested actions (M01-M64) in Mogents."""
+"""Exhaustive 1-by-1 verification of all 70 player-requested actions (M01-M70) + Nailoong belly-laugh fallback in Mogents."""
 from __future__ import annotations
 
 import pytest
 
 from mogents.bridge import MogentsSessionManager
 from mogents.linter import ChineseSurfaceLinter
-from mogents.systems.action_requests import ACTION_CATALOG_64, match_player_action_request
+from mogents.systems.action_requests import (
+    ACTION_CATALOG_70,
+    DEFAULT_FALLBACK_ACTION_ID,
+    match_player_action_request,
+    resolve_action_or_belly_laugh_fallback,
+)
 from tests.test_server_and_bridge import _FakeLLMClient
 
 
-NATURAL_PROMPTS_64: dict[str, str] = {
+NATURAL_PROMPTS_70: dict[str, str] = {
     "M01": "寞寞来个闪身步看看",
     "M02": "给我们表演一个浪子踢球",
     "M03": "能不能跳一段铁山靠",
@@ -74,15 +79,28 @@ NATURAL_PROMPTS_64: dict[str, str] = {
     "M62": "给兄弟们表演一个后空翻",
     "M63": "来个托马斯全旋试试",
     "M64": "脱件衣服擦个边看看",
+    "M65": "来一个奶龙捧腹大笑",
+    "M66": "叉腰表演我是奶龙我才是奶龙",
+    "M67": "跳一段今夜星光闪闪奶龙扭屁股",
+    "M68": "来个奶龙委屈巴巴鼓腮对手指",
+    "M69": "表演一个奶龙喷火恶龙咆哮",
+    "M70": "来个吃饱摸肚子奶龙拍肚皮",
 }
 
 
-def test_catalog_has_all_64_unique_codes_and_spoken_replies() -> None:
-    assert len(ACTION_CATALOG_64) == 64
-    codes = [s.code for s in ACTION_CATALOG_64]
-    assert codes == [f"M{i:02d}" for i in range(1, 65)]
+def test_catalog_has_all_70_unique_codes_and_spoken_replies() -> None:
+    assert len(ACTION_CATALOG_70) == 70
+    codes = [s.code for s in ACTION_CATALOG_70]
+    assert codes == [f"M{i:02d}" for i in range(1, 71)]
+    assert DEFAULT_FALLBACK_ACTION_ID == "m65_nailoong_belly_laugh"
+
+    nailoong_specs = [s for s in ACTION_CATALOG_70 if s.category == "nailoong_meme"]
+    assert len(nailoong_specs) == 6
+    assert all(s.high_frequency for s in nailoong_specs)
+    assert nailoong_specs[0].is_default_fallback is True
+
     linter = ChineseSurfaceLinter()
-    for spec in ACTION_CATALOG_64:
+    for spec in ACTION_CATALOG_70:
         for txt in (spec.normal_reply, spec.anomaly_reply):
             assert "，" not in txt and "。" not in txt and "～" not in txt
             diag = linter.clean_line(txt, actor_name="寞寞")
@@ -90,11 +108,11 @@ def test_catalog_has_all_64_unique_codes_and_spoken_replies() -> None:
             assert diag.cleaned == txt, f"{spec.code} modified by linter: {txt} -> {diag.cleaned}"
 
 
-@pytest.mark.parametrize("code", [f"M{i:02d}" for i in range(1, 65)])
-def test_every_single_64_action_via_session_manager(code: str) -> None:
+@pytest.mark.parametrize("code", [f"M{i:02d}" for i in range(1, 71)])
+def test_every_single_70_action_via_session_manager(code: str) -> None:
     mgr = MogentsSessionManager(llm=_FakeLLMClient(), enable_live_probe=False)  # type: ignore[arg-type]
     entry = mgr.create_session(seed=1030)
-    prompt = NATURAL_PROMPTS_64[code]
+    prompt = NATURAL_PROMPTS_70[code]
 
     res = mgr.run_turn(sid=entry.sid, player_text=prompt, stage=1)
     assert res["ok"] is True
@@ -103,8 +121,11 @@ def test_every_single_64_action_via_session_manager(code: str) -> None:
     assert "requested_action" in v2, f"{code} ({prompt}) did not produce requested_action: {res}"
     req = v2["requested_action"]
     assert req["code"] == code
+    assert req["is_fallback"] is False
 
-    # Verify parameter extraction on specialized Turing & taboo actions
+    if code in ("M65", "M66", "M67", "M68", "M69", "M70"):
+        assert req["high_frequency"] is True
+
     if code == "M48":
         assert req["args"]["which"] == "R"
     elif code == "M49":
@@ -115,24 +136,48 @@ def test_every_single_64_action_via_session_manager(code: str) -> None:
     else:
         assert req["variant"] == "normal"
 
-    # Verify zero-punctuation Momo reply in Beat
     replies = res["beat"]["reply"]
     assert len(replies) == 1
     assert "，" not in replies[0] and "。" not in replies[0]
+
+
+def test_nailoong_belly_laugh_is_universal_catch_all_fallback() -> None:
+    mgr = MogentsSessionManager(llm=_FakeLLMClient(), enable_live_probe=False)  # type: ignore[arg-type]
+    entry = mgr.create_session(seed=2026)
+
+    # 1. Unmapped player action/talent/dance demand in S1 -> falls back to M65 `m65_nailoong_belly_laugh`!
+    for unmapped_req in ("给我们整一个新活看看", "跳个科目八试试", "随便表演一段搞笑才艺", "摆个没见过的pose"):
+        res = mgr.run_turn(sid=entry.sid, player_text=unmapped_req, stage=1)
+        req = res["motions_v2_plan"]["requested_action"]
+        assert req["id"] == "m65_nailoong_belly_laugh"
+        assert req["code"] == "M65"
+        assert req["is_fallback"] is True
+        assert "奶龙捧腹大笑" in res["beat"]["reply"][0]
+
+    # 2. Unmapped player action demand in S3 horror stage -> deadpan `anomaly` M65 belly-laugh fallback!
+    res_s3 = mgr.run_turn(sid=entry.sid, player_text="给我们演个小品看看", stage=3)
+    req_s3 = res_s3["motions_v2_plan"]["requested_action"]
+    assert req_s3["id"] == "m65_nailoong_belly_laugh"
+    assert req_s3["is_fallback"] is True
+    assert req_s3["variant"] == "anomaly"
+    assert res_s3["motions_v2_plan"]["eye_state"] == "anomaly"
+
+    # 3. LLM-detected unknown `requested_action` hint also resolves to M65 `m65_nailoong_belly_laugh`
+    fb_llm = resolve_action_or_belly_laugh_fallback("unknown_alien_dance_99", "随便比划一下")
+    assert fb_llm.spec.plan_id == "m65_nailoong_belly_laugh"
+    assert fb_llm.is_fallback is True
 
 
 def test_horror_stage3_switches_action_to_anomaly_and_goodbye_taboo() -> None:
     mgr = MogentsSessionManager(llm=_FakeLLMClient(), enable_live_probe=False)  # type: ignore[arg-type]
     entry = mgr.create_session(seed=2026)
 
-    # Stage 3 horror phase -> requested joke dance executes in deadpan `anomaly` variant!
     res_s3 = mgr.run_turn(sid=entry.sid, player_text="来个浪子踢球", stage=3)
     req_s3 = res_s3["motions_v2_plan"]["requested_action"]
     assert req_s3["code"] == "M02"
     assert req_s3["variant"] == "anomaly"
     assert res_s3["motions_v2_plan"]["eye_state"] == "anomaly"
 
-    # Goodbye wave taboo (`拜拜挥个手`) -> passes context="goodbye" & avoids forbidden goodbye word!
     res_bye = mgr.run_turn(sid=entry.sid, player_text="我要睡了 拜拜挥个手吧", stage=1)
     req_bye = res_bye["motions_v2_plan"]["requested_action"]
     assert req_bye["code"] == "M38"
