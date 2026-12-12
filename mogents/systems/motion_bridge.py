@@ -1,8 +1,8 @@
 """Dual-Protocol Embodied Motion Bridge (`Momo v5 vocab` <-> `Motions PR #5 v2 DSL`).
 
 Allows Mogents to drive Momo's current `main` (`2b9c07e` legacy `vocab.json` actions) immediately today,
-while simultaneously compiling continuous `flow` step plans & `triggerSignal` preemptions for
-Motions `2647ff4` (`studio-director-skills.js` + `eye-state.js`).
+while simultaneously compiling continuous `flow` step plans, `triggerSignal` preemptions, and all 64
+full-body / seated `requested_action` plans (`M01`–`M64`) for Motions (`requested-actions-catalog.js`).
 """
 from __future__ import annotations
 
@@ -54,6 +54,7 @@ class MotionBridge:
         preempt_reason: str | None = None,
         tip_pen_holder: bool = False,
         curtain_anomaly_level: int = 0,
+        requested_action: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Compiles a Motions PR #5 `version: 2` continuous `flow` plan + `eye-state.js` directive."""
         steps: list[str] = []
@@ -78,16 +79,19 @@ class MotionBridge:
         steps.append("resume_activity")
         steps.append("write(0.8)")
 
+        fixture = "study_room" if (requested_action and requested_action.get("leave_chair")) else "desk_stream"
         plan: dict[str, Any] = {
             "version": 2,
-            "fixture": "desk_stream",
-            "flow": True,
+            "fixture": fixture,
+            "flow": not bool(requested_action),
             "overlap": 0.22,
             "eye_state": intent.eye_state,
             "face": {"preset": intent.face, "weight": intent.face_weight},
             "desync_pause_ms": intent.desync_pause_ms,
             "steps": steps,
         }
+        if requested_action:
+            plan["requested_action"] = dict(requested_action)
         if preempt_reason:
             plan["trigger_signal"] = {
                 "signal": preempt_reason,
