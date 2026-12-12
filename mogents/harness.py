@@ -23,7 +23,7 @@ from .schemas import (
     TurnOutcome,
     UtteranceState,
 )
-from .systems.action_requests import match_player_action_request
+from .systems.action_requests import match_player_action_request, resolve_action_or_belly_laugh_fallback
 from .systems.anti_deconstruct import AntiDeconstructDirector
 from .systems.divination import DivinationCompiler
 from .systems.ghost_pen import GhostPenEngine
@@ -411,7 +411,14 @@ class MogentsHarness:
             utterance=utterance,
             lines=lines,
             momo_legacy_action=MotionBridge.to_momo_legacy(embodied),
-            motions_v2_plan=MotionBridge.to_motions_v2(embodied),
+            motions_v2_plan=MotionBridge.to_motions_v2(
+                embodied,
+                requested_action=(
+                    resolve_action_or_belly_laugh_fallback(utterance.requested_action, player_text, bb).to_plan_directive()
+                    if (channel == "public" and not bb.objective.tablemate_active and ("request_action" in utterance.speech_acts or utterance.requested_action))
+                    else None
+                ),
+            ),
             scheduled_effectors=scheduled_eff,
             ghost_suggestions=ghost,
             linter_rewrites=linter_rewrites,
@@ -536,7 +543,14 @@ class MogentsHarness:
             utterance=proposal.utterance,
             lines=lines,
             momo_legacy_action=MotionBridge.to_momo_legacy(proposal.embodied),
-            motions_v2_plan=MotionBridge.to_motions_v2(proposal.embodied),
+            motions_v2_plan=MotionBridge.to_motions_v2(
+                proposal.embodied,
+                requested_action=(
+                    resolve_action_or_belly_laugh_fallback(proposal.utterance.requested_action, player_text, bb).to_plan_directive()
+                    if ("request_action" in proposal.utterance.speech_acts or proposal.utterance.requested_action)
+                    else None
+                ),
+            ),
             linter_rewrites=linter_rewrites,
             state_deltas=state_deltas,
             latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
