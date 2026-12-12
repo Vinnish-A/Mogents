@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mogents"
-version = "0.1.0"
-description = "Minimal state-driven narrative agent harness & orchestration kernel for Momo v5"
+version = "0.2.0"
+description = "State-driven narrative agent harness, anti-deconstruction director & FastAPI service for Momo v5 & Motions v2"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -13,9 +13,18 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+server = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+]
 dev = [
     "pytest>=8.0",
+    "fastapi>=0.110",
+    "httpx>=0.27",
 ]
 
 [tool.setuptools.packages.find]
 include = ["mogents*"]
+
+[tool.setuptools.package-data]
+mogents = ["data/*.json", "data/eval/*.jsonl"]
