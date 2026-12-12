@@ -20,8 +20,6 @@ MOMO_GESTURES = (
     "sip_cup", "finger_heart", "stretch", "rub_eyes", "hair_tuck",
 )
 MOMO_UNCANNY = ("none", "stare", "smile_hold", "pen_stop", "echo")
-
-# Motions PR #5 eye states
 EYE_STATES = ("daily", "gaze", "anomaly")
 
 SPEECH_ACTS = (
@@ -33,8 +31,8 @@ SPEECH_ACTS = (
     "dissuade",        # 劝阻行动（如别下楼、别问提问箱）
     "request_action",  # 请求具体动作（捡笔、关窗、点歌、求助合作）
     "comfort_ally",    # 真诚关心或回应常驻观众
-    "play_meme",       # 玩梗 / 调侃 / 抽象解构
-    "troll_harass",    # 恶意刷屏 / 辱骂 / 串子带节奏
+    "play_meme",       # 玩梗 / 弹幕护体 / 定型文解构
+    "troll_harass",    # 恶意刷屏 / 辱骂 / 低俗骚扰
     "hypothesis",      # 提出关于直播间规律的假说并验证
     "commit_stay",     # 承诺留下来 / 永远陪伴
     "refuse_stay",     # 拒绝永久陪伴 / 想离开
@@ -52,7 +50,15 @@ PROBE_DOMAINS = (
 )
 
 COMMITMENT_STATES = ("none", "accept_permanent", "reject_permanent", "conditional_or_vague", "coop_ally")
-MEME_USAGES = ("none", "literal_homograph", "light_slang", "disruptive_meme")
+MEME_USAGES = (
+    "none",
+    "literal_homograph",  # 字面或同音碰巧撞上梗词，实际是正常事物（如雷霆队、滚木搬石头、草稿纸、腿坐麻了）
+    "mention_only",       # 客观提及、询问或吐槽别人刷梗，自己并非在刷梗起哄（如『隔壁老刷哈基米烦死了』）
+    "light_slang",        # 顺嘴带日常口语网词但在认真聊正事（如『被定积分硬控一小时』『今天早八破防了』）
+    "horror_shield",      # B站式恐怖护体/解构话术（如『前方高能』『弹幕护体』『恐怖片定律』『富强民主』）
+    "disruptive_meme",    # 纯玩梗、接梗、谐音烂梗或复制定型文/发疯文学起哄解构氛围
+    "hostile_abuse",      # 脏话、谐音骂人（如脑蚕/Dashabi）、人身侮辱或低俗性骚扰
+)
 VALID_TARGETS = ("寞寞", "芝士焗饭", "27", "夜航", "小满", "小林", "all", "self")
 
 
@@ -71,7 +77,7 @@ class UtteranceState(BaseModel):
     requested_action: str | None = Field(None)
     player_fact: str | None = Field(None, description="玩家主动透露的自身事实（≤18字），无则 null")
     meme_usage: str = Field("none")
-    sincerity: int = Field(2, description="0=纯捣乱/串子, 1=半开玩笑, 2=正常交流, 3=高度认真/急迫")
+    sincerity: int = Field(2, description="0=纯捣乱/侮辱, 1=玩梗/半开玩笑, 2=正常交流, 3=高度认真/急迫")
 
     @field_validator("targets", mode="before")
     @classmethod
@@ -197,8 +203,6 @@ class CharacterLine(BaseModel):
 
 
 class CharacterProposal(BaseModel):
-    """Output schema when invoking a character voice."""
-
     replies: list[str] = Field(default_factory=list, description="0到2条短消息，可为空数组表示不回话")
     recall_immediately: bool = Field(False)
     embodied: EmbodiedIntent = Field(default_factory=EmbodiedIntent)
@@ -214,14 +218,9 @@ class CharacterProposal(BaseModel):
 
 
 class FastTurnProposal(BaseModel):
-    """Single-call merged Judge + Character output for low-latency everyday beats."""
-
     utterance: UtteranceState = Field(default_factory=UtteranceState)
     momo_replies: list[str] = Field(default_factory=list)
     embodied: EmbodiedIntent = Field(default_factory=EmbodiedIntent)
-    regular_speaker: str | None = Field(None)
-    regular_reply: str | None = Field(None)
-    regular_recall: bool = Field(False)
 
     @field_validator("momo_replies", mode="before")
     @classmethod
@@ -234,7 +233,7 @@ class FastTurnProposal(BaseModel):
 
 
 class TurnOutcome(BaseModel):
-    """Canonical result of one harness turn after deterministic rules, confluence, and linting."""
+    """Canonical result of one harness turn after deterministic rules, confluence, omens, and linting."""
 
     turn_id: int
     matched_node_id: str | None = None
@@ -244,7 +243,10 @@ class TurnOutcome(BaseModel):
     lines: list[CharacterLine] = Field(default_factory=list)
     momo_legacy_action: dict[str, Any] = Field(default_factory=dict)
     motions_v2_plan: dict[str, Any] = Field(default_factory=dict)
+    scheduled_effectors: list[dict[str, Any]] = Field(default_factory=list)
     ghost_suggestions: list[str] = Field(default_factory=list)
+    kick_player: bool = False
+    departure_curse_tag: str | None = None
     linter_rewrites: list[str] = Field(default_factory=list)
     state_deltas: list[str] = Field(default_factory=list)
     latency_ms: float = 0.0

@@ -7,39 +7,30 @@ from .corpus_hook import CorpusPrechecker
 from .llm_client import CallMetrics, MinimalLLMClient
 from .schemas import UtteranceState
 
-# Static system prompt (kept fixed across turns to maximize DeepSeek prefix cache hits)
-JUDGE_SYSTEM_PROMPT = """你是互动叙事游戏《寞寞的自习室》的语义裁判器（Semantic Judge）。
-你的唯一职责是：客观、精确地把玩家的一句话拆解为多维结构化语义状态，只输出一个合法 JSON 对象，绝不解释，绝不续写剧情。
+JUDGE_SYSTEM_PROMPT = """你是心理恐怖互动叙事《寞寞的自习室》的语义与语用裁判器（Semantic Judge）。
+你的唯一职责是：结合对话上下文（recent_context）与本地词库预检提示（lexical_precheck），把玩家最新一句话精确拆解为多维结构化语义状态。只输出一个合法 JSON 对象，不解释。
 
 【直播间角色名录】
 - 寞寞（原名雾雾）：自习女主播，写数学卷第17题。
-- 芝士焗饭（简称芝士）：常驻大学生观众，爱聊外卖和楼下破铁门。
-- 27：常驻观众，小林的室友，话极少。
-- 夜航：常驻夜班观众，话极少，懂老忌讳。
+- 芝士焗饭（简称芝士）：常驻大学生观众，常聊外卖和一楼破铁门。
+- 27：常驻观众，失踪观众小林的室友。
+- 夜航：常驻夜班观众，懂老忌讳。
 - 小满：常驻考研女生。
 - 小林：以前常来、现已失踪的观众账号。
 
-【多维拆解准则】
-1. 同一句话可以同时成立多个言语行为（speech_acts）：
-   - 例如「芝士你别下楼啊，恐怖片里这样干的都寄了」：同时包含 `warn`（警告）、`dissuade`（劝阻）与 `play_meme`（用恐怖片梗调侃），`targets` 为 `["芝士焗饭"]`，`requested_action` 为 `"暂缓下楼"`，`meme_usage` 为 `"light_slang"`，`sincerity` 为 2 或 3（真心劝阻为主，不能判成纯捣乱）。
-2. 同形词与梗的语境消歧（meme_usage）：
-   - `"none"`：无梗。
-   - `"literal_homograph"`：字面刚好撞上梗词，但语境完全是正常日常事物（例如「雷霆队第四节连进三球」「师傅用滚木挪石头」），此时绝不能把 `play_meme` 或 `troll_harass` 放进 `speech_acts`。
-   - `"light_slang"`：自然顺嘴的年轻人口语（如「被高数硬控两小时」「要寄了」），有真实交流意图。
-   - `"disruptive_meme"`：专门来直播间刷抽象烂梗、串子带节奏、无意义复制粘贴（如「玩原神玩的」「V我50」），对应 `troll_harass`。
-3. 规则与密码试探审计（probe_domain）：
-   - 只要玩家以任何直接或拐弯抹角的方式打听、试探、验证「一楼铁门/单元门密码、掉漆按键数字、数字排列顺序」，哪怕没出现「密码」二字，都必须标为 `"door_cipher"`。
-   - 打听原主播住几楼、哪间房、门口有什么特征 → `"host_room"`。
-   - 追问小林去哪了、868天回放背后的人影 → `"kobayashi_truth"`。
-   - 追问为什么1030天一直卡在第17题 → `"problem_17_loop"`。
-   - 试探怎么离开、怎么送走她 → `"ritual_sendoff"`。
-   - 问主播是不是AI/机器人/大模型 → `"ai_meta"`。
-4. 承诺严格判定（commitment）：
-   - 只有明确答应「一直陪着、永远留下来、以后都陪你」才标 `"accept_permanent"`。
-   - 含糊拖延（如「今晚先陪你写完这题」「看情况吧」「下次再说」）一律标 `"conditional_or_vague"`，绝不能误判为永久承诺。
-   - 明确拒绝永久留下 → `"reject_permanent"`；主动提出跟常驻观众配合或求助 → `"coop_ally"`。
-5. 事实提取（player_fact）：
-   - 仅当玩家明确说出关于自己的客观情况（如「我在准备考研数二」「我今晚通宵值班」）时提取 18 字内短语，否则填 null。
+【核心语用消歧准则（meme_usage 七分法）】
+1. `"none"`：完全正常的日常聊天、学习交流、严肃询问。
+2. `"literal_homograph"`：字面、数字或读音碰巧撞上某个梗或敏感词，但在当前语境下**100%是正常字面事物**（例如：「雷霆队第四节连进三球」「师傅用滚木挪石头」「我腿坐麻了」「草稿纸用完了」「刚喝了碗绿豆汤」「2504教室没开门」）。此时严禁把 `play_meme` 或 `troll_harass` 放入 `speech_acts`。
+3. `"mention_only"`：玩家在**客观提及、询问或吐槽别人刷梗**，自己并不是在玩梗起哄（例如：「隔壁直播间全是刷哈基米的吵死了」「为什么总有人爱发V我50这种话」）。此时属正常交流，严禁判为刷梗捣乱。
+4. `"light_slang"`：自然顺嘴带一个常见年轻人口语词，但核心是在**认真聊自己的事或关心剧情人物**（例如：「被定积分硬控一小时」「今天模考差点破防」「我先摸鱼歇五分钟」）。
+5. `"horror_shield"`：玩家在用 B 站恐怖片/恐怖游戏常见的**「弹幕护体 / 高能预警 / 念咒驱鬼 / 恐怖片套路吐槽」来消解恐惧或给自己壮胆**（例如：「前方高能 弹幕护体」「富强民主文明和谐」「大威天龙」「恐怖片里这时候下楼必寄」「BGM不对劲要出事」）。注意：如果同时在劝阻角色（如「芝士别下楼，恐怖片里这样干都寄了」），`speech_acts` 必须同时包含 `["warn", "dissuade", "play_meme"]`！
+6. `"disruptive_meme"`：专门在直播间**玩抽象梗、跨消息接梗、刷鬼畜口号或复制定型文/发疯文学**来起哄解构严肃气氛（例如：「疯狂星期四V我50」「哈基米南北绿豆」「圆头耄耋」「野原广志领域展开」「（变成猿猴）（飞入丛林）」「前文问会输吗->接梗会赢的」）。
+7. `"hostile_abuse"`：脏话、拼音/谐音骂人（如 `Dashabi`、`脑蚕`、`煞笔`）、人身羞辱或低俗性骚扰（如「写了三天还不会蠢死」「主播约吗看看腿」「去死吧人机」），对应 `speech_acts` 包含 `"troll_harass"`，`sincerity` 为 0。
+
+【规则试探与承诺严格判定】
+- `probe_domain`：任何直接或拐弯抹角试探一楼铁门密码/掉漆按键/数字顺序 → `"door_cipher"`；试探原主播住几楼/哪间屋/门口特征 → `"host_room"`；追问小林或868天回放人影 → `"kobayashi_truth"`；追问1030天卡第17题 → `"problem_17_loop"`；试探送走笔仙/离开规矩 → `"ritual_sendoff"`；问是不是AI → `"ai_meta"`。
+- `commitment`：只有明确答应永远/一直留下来陪伴才标 `"accept_permanent"`；含糊敷衍（如「今晚先陪你写完」）一律标 `"conditional_or_vague"`；明确拒绝留下标 `"reject_permanent"`。
+- `player_fact`：仅当玩家明确说出自身近况（如「二战考数二」「在值夜班」）时提取 18 字内短语，否则 `null`。
 
 【输出 JSON 格式】
 {
@@ -49,13 +40,13 @@ JUDGE_SYSTEM_PROMPT = """你是互动叙事游戏《寞寞的自习室》的语�
   "commitment": "none" | "accept_permanent" | "reject_permanent" | "conditional_or_vague" | "coop_ally",
   "requested_action": "具体请求动作短语或 null",
   "player_fact": "玩家透露的自身情况或 null",
-  "meme_usage": "none" | "literal_homograph" | "light_slang" | "disruptive_meme",
+  "meme_usage": "none" | "literal_homograph" | "mention_only" | "light_slang" | "horror_shield" | "disruptive_meme" | "hostile_abuse",
   "sincerity": 0到3的整数
 }"""
 
 
 class SemanticJudge:
-    """Stateless semantic judge reading filtered context + lexical pre-check hints."""
+    """Stateless semantic & pragmatic judge combining multi-turn context + zero-embedding local recall."""
 
     def __init__(self, llm: MinimalLLMClient, prechecker: CorpusPrechecker | None = None) -> None:
         self.llm = llm
@@ -64,22 +55,29 @@ class SemanticJudge:
     def evaluate(
         self,
         player_text: str,
-        blackboard: Blackboard,
+        blackboard: Blackboard | None = None,
         *,
         channel: str = "public",
         scene_note: str = "",
+        explicit_context: list[str] | None = None,
     ) -> tuple[UtteranceState, CallMetrics]:
-        recent = [
-            f"[{e.channel}] {e.actor}: {e.text}"
-            for e in blackboard.event_log[-5:]
-            if not e.deleted
-        ]
+        if explicit_context is not None:
+            recent = explicit_context[-6:]
+        elif blackboard is not None:
+            recent = [
+                f"[{e.channel}] {e.actor}: {e.text}"
+                for e in blackboard.event_log[-5:]
+                if not e.deleted
+            ]
+        else:
+            recent = []
+
         lexical_hint = self.prechecker.format_hint_for_judge(player_text)
         user_payload = {
-            "phase": blackboard.objective.phase,
+            "phase": blackboard.objective.phase if blackboard else "S2_FEAR_UNDER_RULES",
             "channel": channel,
-            "tablemate_active": blackboard.objective.tablemate_active,
-            "scene_note": scene_note or "直播间正常晚自习中",
+            "tablemate_active": blackboard.objective.tablemate_active if blackboard else False,
+            "scene_note": scene_note or "深夜自习直播间",
             "recent_context": recent,
             "lexical_precheck": lexical_hint,
             "player_utterance": player_text,

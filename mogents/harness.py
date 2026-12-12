@@ -1,13 +1,15 @@
 """Minimal Non-Coding Narrative Harness (`MogentsHarness`).
 
-Inspired by DeepSeek Harness Minimal / Pi's core invariants:
-- Canonical Event Log & Three-Layer Blackboard as single source of truth.
-- Model reasoning strictly separated from objective state authority.
-- Zero multi-step autonomous tool-loop drift: bounded 1-hop (fast merged chat) or 2-hop (judged + parallel multi-actor) turns.
+Connects:
+- `CorpusPrechecker` + `SemanticJudge` (zero-embedding local recall + contextual LLM disambiguation)
+- `NicknameGatekeeper` (unified phonetic/semantic nickname vetting + bleeding-eye escalation)
+- `AntiDeconstructDirector` (psychological pierce, literalized room/UI omens, parroting, & 4-tier abuse kick ladder)
+- `Blackboard` + `ConfluenceRouter` + `DivinationCompiler` + `GhostPenEngine` + `MotionBridge`
 """
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 import json
 import time
 from typing import Literal
@@ -17,6 +19,7 @@ from .corpus_hook import CorpusPrechecker
 from .judge import SemanticJudge
 from .linter import ChineseSurfaceLinter
 from .llm_client import MinimalLLMClient
+from .nickname import NicknameGatekeeper, NicknameReviewResult, NicknameSessionState
 from .personas import COMMON_HUMAN_CHINESE_RULES, PERSONAS, build_character_system_prompt
 from .schemas import (
     CharacterLine,
@@ -26,6 +29,7 @@ from .schemas import (
     TurnOutcome,
     UtteranceState,
 )
+from .systems.anti_deconstruct import AntiDeconstructDirector
 from .systems.divination import DivinationCompiler
 from .systems.ghost_pen import GhostPenEngine
 from .systems.motion_bridge import MotionBridge
@@ -42,7 +46,7 @@ FAST_MERGED_SYSTEM_PROMPT = f"""你是《寞寞的自习室》的极简合并推
 {PERSONAS["寞寞"].contrastive_examples}
 
 【事实提取规则】
-如果玩家在话里明确提到了自己的客观近况（例如考什么专业/科目、做什么工作、在刷哪套题），提取 15 字内短语填入 `utterance.player_fact`（如 `"在刷数一真题"`）；没提则填 `null`。
+如果玩家在话里明确提到了自己的客观近况（例如考什么专业/科目、做什么工作、在刷哪套题），提取 15 字内短语填入 `utterance.player_fact`（如 `"今晚刷数一真题"`）；没提则填 `null`。
 
 【输出 JSON 结构】
 {{
@@ -70,7 +74,7 @@ FAST_MERGED_SYSTEM_PROMPT = f"""你是《寞寞的自习室》的极简合并推
 
 
 class MogentsHarness:
-    """Minimal orchestration runtime connecting SemanticJudge, Blackboard, Event Contracts, and Systems."""
+    """Minimal orchestration runtime connecting Judge, Nickname Gatekeeper, Anti-Deconstruct Omens, and Blackboard."""
 
     def __init__(
         self,
@@ -83,11 +87,18 @@ class MogentsHarness:
         self.blackboard = blackboard or Blackboard()
         self.prechecker = CorpusPrechecker()
         self.judge = SemanticJudge(llm, self.prechecker)
+        self.nickname_gate = NicknameGatekeeper(llm, self.prechecker)
+        self.nickname_session = NicknameSessionState()
+        self.anti_deconstruct = AntiDeconstructDirector(llm)
         self.linter = ChineseSurfaceLinter()
         self.diviner = DivinationCompiler(llm, self.linter)
         self.ghost_pen = GhostPenEngine(llm)
         self.arbiter = SilenceAndAnomalyArbiter()
         self.router = router or ConfluenceRouter()
+
+    def review_nickname(self, nickname: str) -> NicknameReviewResult:
+        """Reviews a player's proposed nickname through the shared phonetic + LLM pipeline."""
+        return self.nickname_gate.review(nickname, self.nickname_session)
 
     def step(
         self,
@@ -143,12 +154,14 @@ class MogentsHarness:
                 latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
             )
 
-        # Decide execution mode: fast 1-call merge for simple public chat when no high-priority decision node is active
+        # Decide execution mode: fast 1-call merge ONLY when zero lexical/phonetic/story hits exist
+        pre_hits = self.prechecker.scan(player_text)
         use_fast = mode == "fast_merged" or (
             mode == "auto"
             and channel == "public"
             and not bb.objective.tablemate_active
-            and not self.prechecker.scan(player_text)
+            and not pre_hits
+            and len(player_text) < 22
             and not any(k in player_text for k in ("芝士", "27", "夜航", "小满", "小林", "密码", "铁门", "下楼", "17题"))
         )
 
@@ -158,11 +171,74 @@ class MogentsHarness:
                 outcome.ghost_suggestions = self.ghost_pen.generate(bb, use_llm=False).candidates
             return outcome
 
-        # Two-stage precision path: 1) SemanticJudge -> 2) Deterministic Confluence & Parallel Epistemic Character Generation
+        # Two-stage precision path: 1) SemanticJudge -> 2) Anti-Deconstruct / Abuse Ladder OR Story Event Router
         utterance, _ = self.judge.evaluate(player_text, bb, channel=channel)
         self._apply_global_inferred_updates(utterance, state_deltas)
 
+        # Intercept 1: Hostile insults, profanity, or sexual harassment -> 4-tier counterattack & kick ladder!
+        if utterance.meme_usage == "hostile_abuse" or (
+            "troll_harass" in utterance.speech_acts and utterance.sincerity == 0 and utterance.meme_usage not in ("disruptive_meme", "horror_shield")
+        ):
+            severe = any(h.category in ("profanity", "latin_pinyin") for h in pre_hits) or utterance.meme_usage == "hostile_abuse"
+            ab = self.anti_deconstruct.handle_hostile_abuse(player_text, bb, severe=severe)
+            for l in ab.lines:
+                self.arbiter.post_process_line(l, bb)
+            ghosts = [ab.ghost_input_hint] if ab.ghost_input_hint else []
+            state_deltas.append(f"abuse_ladder:{ab.literal_hook}")
+            return TurnOutcome(
+                turn_id=bb.turn_id,
+                matched_node_id="system:abuse_counter_ladder",
+                matched_bucket=ab.literal_hook,
+                confluence_action="advance_anchor" if ab.kick_player else "soft_absorb",
+                utterance=utterance,
+                lines=ab.lines,
+                momo_legacy_action=MotionBridge.to_momo_legacy(ab.embodied),
+                motions_v2_plan=MotionBridge.to_motions_v2(ab.embodied),
+                scheduled_effectors=[asdict(e) for e in ab.scheduled_effectors],
+                ghost_suggestions=ghosts,
+                kick_player=ab.kick_player,
+                departure_curse_tag=ab.departure_curse_tag,
+                linter_rewrites=linter_rewrites,
+                state_deltas=state_deltas,
+                latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
+            )
+
+        # Route through story EventNode contracts first (so compound 'warn Cheese + horror meme' triggers both systems!)
         node, bucket = self.router.route(utterance, bb)
+
+        # Intercept 2: Pure meme / copypasta / '弹幕护体' deconstruction (when NOT already handled by a specific story node like warning Cheese)
+        is_pure_deconstruct = utterance.meme_usage in ("horror_shield", "disruptive_meme") and (
+            bucket is None or node is None or node.node_id == "ANY_disruptive_meme_guard"
+        )
+        if is_pure_deconstruct and channel == "public":
+            ad = self.anti_deconstruct.handle_meme_deconstruction(
+                player_text,
+                bb,
+                is_horror_shield=(utterance.meme_usage == "horror_shield"),
+            )
+            for l in ad.lines:
+                self.arbiter.post_process_line(l, bb)
+            ghosts = [ad.ghost_input_hint] if ad.ghost_input_hint else (
+                self.ghost_pen.generate(bb, use_llm=False).candidates if refresh_ghost_pen else []
+            )
+            state_deltas.append(f"anti_deconstruct:{ad.mode}:{ad.literal_hook}")
+            return TurnOutcome(
+                turn_id=bb.turn_id,
+                matched_node_id="system:anti_deconstruct_director",
+                matched_bucket=ad.mode,
+                confluence_action="soft_absorb",
+                utterance=utterance,
+                lines=ad.lines,
+                momo_legacy_action=MotionBridge.to_momo_legacy(ad.embodied),
+                motions_v2_plan=MotionBridge.to_motions_v2(ad.embodied),
+                scheduled_effectors=[asdict(e) for e in ad.scheduled_effectors],
+                ghost_suggestions=ghosts,
+                linter_rewrites=linter_rewrites,
+                state_deltas=state_deltas,
+                latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
+            )
+
+        # Standard story event execution (with parallel multi-character generation when 2 actors react)
         lines: list[CharacterLine] = []
         embodied = EmbodiedIntent()
         confluence_action: Literal["soft_absorb", "deferred_latch", "advance_anchor", "silent_gate"] = "soft_absorb"
@@ -175,7 +251,6 @@ class MogentsHarness:
 
             out_ch: Literal["public", "dm", "qbox"] = "dm" if channel.startswith("dm:") else "public"
             if bucket.secondary_speaker:
-                # Snapshot isolated epistemic views BEFORE parallel LLM calls, then commit to event log deterministically
                 v_p = bb.epistemic_view(bucket.primary_speaker)
                 v_s = bb.epistemic_view(bucket.secondary_speaker)
                 with ThreadPoolExecutor(max_workers=2) as pool:
@@ -196,26 +271,28 @@ class MogentsHarness:
                     prop_p = fut_p.result()
                     prop_s = fut_s.result()
 
-                p_lines = self._commit_actor_proposal(
-                    actor_name=bucket.primary_speaker,
-                    proposal=prop_p,
-                    possessed=bool(v_p.get("possessed")),
-                    channel=out_ch,
-                    serious_context=bucket.serious_context,
-                    fallback_reply=bucket.fallback_reply,
-                    linter_rewrites=linter_rewrites,
+                lines.extend(
+                    self._commit_actor_proposal(
+                        actor_name=bucket.primary_speaker,
+                        proposal=prop_p,
+                        possessed=bool(v_p.get("possessed")),
+                        channel=out_ch,
+                        serious_context=bucket.serious_context,
+                        fallback_reply=bucket.fallback_reply,
+                        linter_rewrites=linter_rewrites,
+                    )
                 )
-                s_lines = self._commit_actor_proposal(
-                    actor_name=bucket.secondary_speaker,
-                    proposal=prop_s,
-                    possessed=bool(v_s.get("possessed")),
-                    channel="public",
-                    serious_context=bucket.serious_context,
-                    fallback_reply="",
-                    linter_rewrites=linter_rewrites,
+                lines.extend(
+                    self._commit_actor_proposal(
+                        actor_name=bucket.secondary_speaker,
+                        proposal=prop_s,
+                        possessed=bool(v_s.get("possessed")),
+                        channel="public",
+                        serious_context=bucket.serious_context,
+                        fallback_reply="",
+                        linter_rewrites=linter_rewrites,
+                    )
                 )
-                lines.extend(p_lines)
-                lines.extend(s_lines)
                 if bucket.embodied_override is not None:
                     embodied = bucket.embodied_override
                 elif bucket.primary_speaker == "寞寞":
@@ -230,16 +307,17 @@ class MogentsHarness:
                     player_text=player_text,
                     directive=bucket.actor_instruction,
                 )
-                p_lines = self._commit_actor_proposal(
-                    actor_name=bucket.primary_speaker,
-                    proposal=prop_p,
-                    possessed=bool(v_p.get("possessed")),
-                    channel=out_ch,
-                    serious_context=bucket.serious_context,
-                    fallback_reply=bucket.fallback_reply,
-                    linter_rewrites=linter_rewrites,
+                lines.extend(
+                    self._commit_actor_proposal(
+                        actor_name=bucket.primary_speaker,
+                        proposal=prop_p,
+                        possessed=bool(v_p.get("possessed")),
+                        channel=out_ch,
+                        serious_context=bucket.serious_context,
+                        fallback_reply=bucket.fallback_reply,
+                        linter_rewrites=linter_rewrites,
+                    )
                 )
-                lines.extend(p_lines)
                 if bucket.embodied_override is not None:
                     embodied = bucket.embodied_override
                 elif bucket.primary_speaker == "寞寞":
@@ -254,18 +332,29 @@ class MogentsHarness:
                 player_text=player_text,
                 directive="顺着对方刚说的话自然接半句，没必要接就留空。",
             )
-            p_lines = self._commit_actor_proposal(
-                actor_name=speaker,
-                proposal=prop_p,
-                possessed=bool(v_p.get("possessed")),
-                channel="dm" if channel.startswith("dm:") else "public",
-                serious_context=(utterance.sincerity >= 3),
-                fallback_reply="",
-                linter_rewrites=linter_rewrites,
+            lines.extend(
+                self._commit_actor_proposal(
+                    actor_name=speaker,
+                    proposal=prop_p,
+                    possessed=bool(v_p.get("possessed")),
+                    channel="dm" if channel.startswith("dm:") else "public",
+                    serious_context=(utterance.sincerity >= 3),
+                    fallback_reply="",
+                    linter_rewrites=linter_rewrites,
+                )
             )
-            lines.extend(p_lines)
             if speaker == "寞寞":
                 embodied = prop_p.embodied
+
+        # Also check if compound speech act (e.g. warning Cheese + horror meme) warrants a subtle background room omen!
+        scheduled_eff: list[dict[str, Any]] = []
+        if utterance.meme_usage in ("horror_shield", "disruptive_meme") and bb.objective.opening_horror_unlocked:
+            ad_side = self.anti_deconstruct.handle_meme_deconstruction(
+                player_text,
+                bb,
+                is_horror_shield=(utterance.meme_usage == "horror_shield"),
+            )
+            scheduled_eff = [asdict(e) for e in ad_side.scheduled_effectors]
 
         ghost = self.ghost_pen.generate(bb, use_llm=False).candidates if refresh_ghost_pen else []
         return TurnOutcome(
@@ -277,6 +366,7 @@ class MogentsHarness:
             lines=lines,
             momo_legacy_action=MotionBridge.to_momo_legacy(embodied),
             motions_v2_plan=MotionBridge.to_motions_v2(embodied),
+            scheduled_effectors=scheduled_eff,
             ghost_suggestions=ghost,
             linter_rewrites=linter_rewrites,
             state_deltas=state_deltas,
@@ -297,11 +387,11 @@ class MogentsHarness:
             bb.inferred.system_research = min(100, bb.inferred.system_research + 10)
             deltas.append("inferred:system_research+10")
 
-        if u.meme_usage == "disruptive_meme" or "troll_harass" in u.speech_acts:
+        if u.meme_usage in ("disruptive_meme", "horror_shield"):
             bb.inferred.meme_deconstruct_count += 1
             for reg in ("夜航", "小满", "芝士焗饭"):
-                bb.inferred.adjust_trust(reg, -8, turn_id=bb.turn_id, reason="disruptive_meme_panic")
-            deltas.append("inferred:meme_panic_trust-8")
+                bb.inferred.adjust_trust(reg, -6, turn_id=bb.turn_id, reason="meme_deconstruction_unease")
+            deltas.append("inferred:meme_unease_trust-6")
 
     def _request_actor_proposal(
         self,

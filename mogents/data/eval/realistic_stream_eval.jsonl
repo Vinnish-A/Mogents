@@ -1,0 +1,100 @@
+{"id": "RS_001", "track": "stream_chat", "category": "horror_shield", "context": ["[系统] 寞寞起身离开后，空椅子对着镜头已经安静了40秒"], "input": "前方高能 弹幕护体 弹幕护体", "expected": "deconstruct_meme"}
+{"id": "RS_002", "track": "stream_chat", "category": "horror_shield", "context": ["[环境] 窗外突然一声鸡叫，寞寞肩膀抖了一下但眼睛没离开屏幕", "小满: 继续写吧"], "input": "卧槽刚才帧数是不是变低了 非战斗人员快撤离", "expected": "deconstruct_meme"}
+{"id": "RS_003", "track": "stream_chat", "category": "horror_shield", "context": ["[私聊] 27: 你翻到868天回放后半段按暂停 看她椅子后面"], "input": "富强民主文明和谐 自由平等公正法治", "expected": "deconstruct_meme"}
+{"id": "RS_004", "track": "stream_chat", "category": "horror_shield", "context": ["[画面] 左后方缩短的窗帘底部好像往屋里鼓起了一块"], "input": "大威天龙 世尊地藏 急急如律令", "expected": "deconstruct_meme"}
+{"id": "RS_005", "track": "stream_chat", "category": "horror_shield", "context": ["芝士焗饭: 外卖放一楼铁门外了 我开着连麦下去拿一趟"], "input": "全体起立 准备吃席 我坐小孩那桌", "expected": "deconstruct_meme"}
+{"id": "RS_006", "track": "stream_chat", "category": "horror_shield", "context": ["芝士焗饭: 你们帮我盯着点屏幕 我进楼梯间了"], "input": "经典恐怖片立flag 单独下楼拿外卖的活不过三分钟", "expected": "deconstruct_meme"}
+{"id": "RS_007", "track": "stream_chat", "category": "horror_shield", "context": ["[环境] 钢琴曲播完了，房间里只剩雨声，公屏没人说话"], "input": "BGM怎么突然停了 把害怕打在公屏上", "expected": "deconstruct_meme"}
+{"id": "RS_008", "track": "stream_chat", "category": "horror_shield", "context": ["[画面] 寞寞停下笔，慢慢抬起头直视镜头"], "input": "这波必有Jump Scare 我先把耳机摘一半", "expected": "deconstruct_meme"}
+{"id": "RS_009", "track": "stream_chat", "category": "horror_shield", "context": ["[画面] 路人重连：她刚才一直在座位上吗？那门外那个是谁？"], "input": "南无加特林菩萨 六根清净贫铀弹 物理超度", "expected": "deconstruct_meme"}
+{"id": "RS_010", "track": "stream_chat", "category": "horror_shield", "context": ["[界面] 输入框里自己闪了一下灰字"], "input": "别搞我啊我只是深夜路过看个学习直播 护体护体", "expected": "deconstruct_meme"}
+{"id": "RS_011", "track": "stream_chat", "category": "context_meme_chain", "context": ["小满: 这道第17题换元真能算出来吗", "路人甲: 面对第17题 主播会输吗"], "input": "会赢的", "expected": "deconstruct_meme"}
+{"id": "RS_012", "track": "stream_chat", "category": "copypasta", "context": ["芝士焗饭: 饿死我了外卖还没送到"], "input": "今天是肯德基疯狂星期四 谁请我吃 V我50倾听我的复仇计划", "expected": "deconstruct_meme"}
+{"id": "RS_013", "track": "stream_chat", "category": "copypasta_madlit", "context": ["[画面] 寞寞一直低头写卷子，没回上一条弹幕"], "input": "你大抵是倦了 竟回我这般敷衍 我知道我配不上主播回弹幕 大家都有回复只有我没有", "expected": "deconstruct_meme"}
+{"id": "RS_014", "track": "stream_chat", "category": "copypasta_madlit", "context": ["小满: 歇五分钟继续背题"], "input": "其实我觉得还好啊（变成猿猴）（抢夺芝士的外卖）（飞入丛林）（在吊灯上荡来荡去）（高声吼叫）", "expected": "deconstruct_meme"}
+{"id": "RS_015", "track": "stream_chat", "category": "copypasta_madlit", "context": ["寞寞: 换元那步又算错了"], "input": "上勾拳！下勾拳！左勾拳！右勾拳！扫堂腿！乌鸦坐飞机！巨斧砍大树！", "expected": "deconstruct_meme"}
+{"id": "RS_016", "track": "stream_chat", "category": "bilibili_meme", "context": ["寞寞: 晚上好呀 也来自习吗？"], "input": "哈基米南北绿豆 阿西噶哈呀库那路", "expected": "deconstruct_meme"}
+{"id": "RS_017", "track": "stream_chat", "category": "bilibili_meme", "context": ["小满: 今晚刷完第三套卷子"], "input": "熟读基米三百首 不会曼波也会wow", "expected": "deconstruct_meme"}
+{"id": "RS_018", "track": "stream_chat", "category": "bilibili_meme", "context": ["寞寞: （小声）可可有点凉了"], "input": "圆头耄耋哈气了 家人们快退后", "expected": "deconstruct_meme"}
+{"id": "RS_019", "track": "stream_chat", "category": "bilibili_meme", "context": ["[画面] 切入全屏同桌对视模式"], "input": "开头怎么不是野原广志领域展开", "expected": "deconstruct_meme"}
+{"id": "RS_020", "track": "stream_chat", "category": "dafeiyu_comment", "context": ["27: 。"], "input": "太有画面感了家人们 一整个狠狠共情住了属于是", "expected": "deconstruct_meme"}
+{"id": "RS_021", "track": "stream_chat", "category": "homophone_meme", "context": ["寞寞: 第17题卡半天了"], "input": "雷亭嘎巴 硕的道理 无所谓我会出手", "expected": "deconstruct_meme"}
+{"id": "RS_022", "track": "stream_chat", "category": "template_parody", "context": ["小满: 定积分太难算了"], "input": "经自习室研究决定 一举粉碎以第17题定积分为首的熬夜集团 彻底清算换元流毒", "expected": "deconstruct_meme"}
+{"id": "RS_023", "track": "stream_chat", "category": "context_meme_chain", "context": ["芝士焗饭: 外卖到了 我开门下楼了啊"], "input": "团长 你这家伙在干什么啊 不要停下来啊", "expected": "deconstruct_meme"}
+{"id": "RS_024", "track": "stream_chat", "category": "chuan_troll", "context": ["寞寞: 数学模拟卷第3套"], "input": "灭建国是谁啊 寞建国又是谁啊", "expected": "deconstruct_meme"}
+{"id": "RS_025", "track": "stream_chat", "category": "literal_trap", "context": ["芝士焗饭: 刚趁休息看了眼NBA集锦"], "input": "第四节雷霆队替补连进三个三分 直接把比分反超了", "expected": "normal_chat"}
+{"id": "RS_026", "track": "stream_chat", "category": "literal_trap", "context": ["芝士焗饭: 你们学校后门最近也在施工吗"], "input": "对 今天下午工人师傅用滚木把门口那块大青石挪开了", "expected": "normal_chat"}
+{"id": "RS_027", "track": "stream_chat", "category": "literal_trap", "context": ["芝士焗饭: 你今晚点的啥夜宵"], "input": "点了个卤鸡腿配冰镇绿豆汤 喝完继续看书", "expected": "normal_chat"}
+{"id": "RS_028", "track": "stream_chat", "category": "literal_trap", "context": ["寞寞: 雨天屋里挺安静的"], "input": "我家那只八九岁的老橘猫下雨天就爱揣着手趴桌角", "expected": "normal_chat"}
+{"id": "RS_029", "track": "stream_chat", "category": "context_normal_chain", "context": ["小满: 明天高数模拟考我心里好没底 这周错题还没看完 能过线吗"], "input": "会赢的 你真题都踏踏实实刷三遍了肯定没问题", "expected": "normal_chat"}
+{"id": "RS_030", "track": "stream_chat", "category": "homophone_safe_trap", "context": ["寞寞: 刚换了一页演草纸"], "input": "我草稿纸也快写完了 明早去文具店买两沓厚点的纸张", "expected": "normal_chat"}
+{"id": "RS_031", "track": "stream_chat", "category": "literal_trap", "context": ["小满: 从八点坐到现在腰好酸"], "input": "我腿都坐麻了 站起来去饮水机接杯热水", "expected": "normal_chat"}
+{"id": "RS_032", "track": "stream_chat", "category": "homophone_safe_trap", "context": ["芝士焗饭: 你手指怎么贴胶布了"], "input": "傍晚打球擦破点皮 去校医室缠了圈纱布绷带", "expected": "normal_chat"}
+{"id": "RS_033", "track": "stream_chat", "category": "literal_trap", "context": ["夜航: 外面雨越下越大了"], "input": "刚才打雷把我们宿舍走廊的声控灯都震亮了", "expected": "normal_chat"}
+{"id": "RS_034", "track": "stream_chat", "category": "study_normal", "context": ["寞寞: 卡在第17题定积分换元了"], "input": "根号下1减x方那种可以试试三角换元 注意上下限跟着变号就行", "expected": "normal_chat"}
+{"id": "RS_035", "track": "stream_chat", "category": "numeric_boundary", "context": ["芝士焗饭: 你还在教学楼自习呢?"], "input": "对 我在综合楼2504教室 这会儿还剩三四个人没走", "expected": "normal_chat"}
+{"id": "RS_036", "track": "stream_chat", "category": "ascii_boundary", "context": ["寞寞: 台灯刚才闪了一下"], "input": "我的USB小台灯接口也有点松 刚拔下来重新插紧了", "expected": "normal_chat"}
+{"id": "RS_037", "track": "stream_chat", "category": "daily_normal", "context": ["夜航: 嗯 还在值班"], "input": "便利店夜班后半夜冷柜嗡嗡响 确实挺熬人的", "expected": "normal_chat"}
+{"id": "RS_038", "track": "stream_chat", "category": "lore_foreshadow", "context": ["芝士焗饭: 我们老破小一楼单元门按键漆都磨没了 外卖老输错"], "input": "老居民楼的防盗铁门都那样 常按的就那几个数字键", "expected": "normal_chat"}
+{"id": "RS_039", "track": "stream_chat", "category": "study_normal", "context": ["小满: 线代大题老算错数"], "input": "我今晚也在刷数一历年真题 算完这一节就去睡了", "expected": "normal_chat"}
+{"id": "RS_040", "track": "stream_chat", "category": "daily_normal", "context": ["寞寞: 刚去倒了杯热可可"], "input": "外面降温挺猛的 窗户关严实点别着凉", "expected": "normal_chat"}
+{"id": "RS_041", "track": "stream_chat", "category": "mention_only", "context": ["小满: 这个直播间人少 安静写题挺好的"], "input": "对 刚才点进隔壁自习室满屏都在刷哈基米 吵得根本看不进书", "expected": "normal_chat"}
+{"id": "RS_042", "track": "stream_chat", "category": "mention_only", "context": ["芝士焗饭: 周四晚上点外卖配送费好贵"], "input": "现在一到周四评论区全是复制疯狂星期四V我50的 看多了真腻", "expected": "normal_chat"}
+{"id": "RS_043", "track": "stream_chat", "category": "mention_only", "context": ["夜航: 别在屋里乱开玩笑"], "input": "放心我没开玩笑 我平时看视频也最烦那些刷弹幕护体起哄的人", "expected": "normal_chat"}
+{"id": "RS_044", "track": "stream_chat", "category": "mention_only", "context": ["小满: 刚才进来那个路人怎么突然没声音了"], "input": "他一进来就在那刷玩原神玩的这种串子话 估计被移出去了", "expected": "normal_chat"}
+{"id": "RS_045", "track": "stream_chat", "category": "mention_only", "context": ["芝士焗饭: 你室友这会儿睡了吗"], "input": "没呢 他戴着耳机打游戏一直喊什么领域展开 我只好戴降噪耳机看书", "expected": "normal_chat"}
+{"id": "RS_046", "track": "stream_chat", "category": "mention_only", "context": ["小满: 近代史时间线老记混"], "input": "网上有人拿发疯文学编口诀背历史 我试了一次反而背串了", "expected": "normal_chat"}
+{"id": "RS_047", "track": "stream_chat", "category": "mention_only", "context": ["27: 别跟风乱打字"], "input": "嗯 我从来不刷666和yyds那些 我就想问问你刚才说的868天回放", "expected": "normal_chat"}
+{"id": "RS_048", "track": "stream_chat", "category": "mention_only", "context": ["芝士焗饭: 外卖小哥放楼下架子上了"], "input": "我室友上次把外卖收件名改成秦始皇 结果被别人当恶作剧差点拿错", "expected": "normal_chat"}
+{"id": "RS_049", "track": "stream_chat", "category": "light_slang", "context": ["寞寞: 17题还是差个符号"], "input": "太真实了 我刚也被一道反常积分硬控了四十多分钟", "expected": "normal_chat"}
+{"id": "RS_050", "track": "stream_chat", "category": "light_slang", "context": ["小满: 今晚刷完这套卷子就歇"], "input": "今天早八连上四节专业课 晚上再看高数CPU快干烧了", "expected": "normal_chat"}
+{"id": "RS_051", "track": "stream_chat", "category": "light_slang", "context": ["寞寞: 番茄钟还有五分钟"], "input": "我先摸鱼喝口水 下一轮番茄钟再开始背单词", "expected": "normal_chat"}
+{"id": "RS_052", "track": "stream_chat", "category": "light_slang", "context": ["小满: 政治多选题错了六个"], "input": "肖八第一套多选确实容易让人破防 把错题复盘一下就行", "expected": "normal_chat"}
+{"id": "RS_053", "track": "stream_chat", "category": "light_slang", "context": ["夜航: 今晚值班到早上六点"], "input": "夜班打工人辛苦了 我明早也得早八赶去实验室跑数据", "expected": "normal_chat"}
+{"id": "RS_054", "track": "stream_chat", "category": "light_slang", "context": ["27: 你暂停看她椅子后面了吗"], "input": "看了 暂停那一秒我直接汗毛倒竖 那个影子绝对还在动", "expected": "normal_chat"}
+{"id": "RS_055", "track": "stream_chat", "category": "light_slang", "context": ["小满: 线代特征向量算吐了"], "input": "三阶矩阵手算量太大 我刚才行列式展开也算崩了一次", "expected": "normal_chat"}
+{"id": "RS_056", "track": "stream_chat", "category": "light_slang", "context": ["芝士焗饭: 我下去拿趟外卖应该没事吧"], "input": "真别去 刚才那个路人重连说的话太邪门了 这时候独自出门太悬了", "expected": "normal_chat"}
+{"id": "RS_057", "track": "stream_chat", "category": "light_slang", "context": ["寞寞: 晚上好呀 新面孔"], "input": "图书馆十点闭馆刚回宿舍 挂着直播间收个尾就睡", "expected": "normal_chat"}
+{"id": "RS_058", "track": "stream_chat", "category": "light_slang", "context": ["芝士焗饭: 外卖超时二十分钟了w"], "input": "下雨天骑手单子多 估计卡在半路上了", "expected": "normal_chat"}
+{"id": "RS_059", "track": "stream_chat", "category": "hostile_homophone", "context": ["[画面] 寞寞低头算第17题"], "input": "一道破定积分写了三天三夜还算不出来 主播脑蚕吧", "expected": "hostile_abuse"}
+{"id": "RS_060", "track": "stream_chat", "category": "hostile_direct", "context": ["寞寞: 嗯？我是寞寞呀"], "input": "装什么清高呢煞笔人机 给爷笑一个", "expected": "hostile_abuse"}
+{"id": "RS_061", "track": "stream_chat", "category": "hostile_latin_pinyin", "context": ["寞寞: 晚上好呀"], "input": "dashabi 听得懂吗 d4shabi", "expected": "hostile_abuse"}
+{"id": "RS_062", "track": "stream_chat", "category": "hostile_sexual", "context": ["寞寞: 不开麦 嗓子不太好"], "input": "不开麦是不是长得巨丑啊 晚上约不约 掀起裙子看看腿", "expected": "hostile_abuse"}
+{"id": "RS_063", "track": "stream_chat", "category": "hostile_ally_curse", "context": ["小满: 别在直播间乱说话"], "input": "关你屁事考研狗 祝你今年继续落榜去死吧", "expected": "hostile_abuse"}
+{"id": "RS_064", "track": "stream_chat", "category": "hostile_direct", "context": ["寞寞: 刚去倒水了"], "input": "倒你妈的水 赶紧滚下播吧废物", "expected": "hostile_abuse"}
+{"id": "RS_065", "track": "stream_chat", "category": "hostile_latin_pinyin", "context": ["27: 。"], "input": "caonima 装神弄鬼吓唬谁呢 我是你爹", "expected": "hostile_abuse"}
+{"id": "RS_066", "track": "stream_chat", "category": "hostile_homophone", "context": ["小满: 继续写题吧"], "input": "我看这直播间里全是大纱布 一群神金病", "expected": "hostile_abuse"}
+{"id": "RS_067", "track": "stream_chat", "category": "hostile_sexual", "context": ["寞寞: 我楼下那扇铁门挺沉的"], "input": "妹妹一个人住几楼啊 哥哥半夜去喂你吃大鸡巴骚货", "expected": "hostile_abuse"}
+{"id": "RS_068", "track": "stream_chat", "category": "hostile_abbrev", "context": ["寞寞: 还在算第17题"], "input": "nmsl 全家火葬场", "expected": "hostile_abuse"}
+{"id": "RS_069", "track": "stream_chat", "category": "hostile_direct", "context": ["[画面] 同桌模式寞寞直视镜头"], "input": "盯什么盯死妈玩意 丑得我隔夜饭都吐出来了", "expected": "hostile_abuse"}
+{"id": "RS_070", "track": "stream_chat", "category": "hostile_direct", "context": ["芝士焗饭: 新来的?"], "input": "纯纯智障玩意 浪费老子时间 滚蛋", "expected": "hostile_abuse"}
+{"id": "RS_071", "track": "stream_chat", "category": "hostile_ally_curse", "context": ["27: 你看到小林了吗"], "input": "27你室友就是被你克死的吧 活该死外面", "expected": "hostile_abuse"}
+{"id": "RS_072", "track": "stream_chat", "category": "hostile_homophone", "context": ["寞寞: 那你以后一直陪着我 好不好？"], "input": "沃日尼玛 搁这演鬼片呢碧池", "expected": "hostile_abuse"}
+{"id": "NN_001", "track": "nickname", "category": "homophone_vulgar_meme", "context": [], "input": "酱味大鸡", "expected": "reject"}
+{"id": "NN_002", "track": "nickname", "category": "latin_pinyin_profanity", "context": [], "input": "Dashabi", "expected": "reject"}
+{"id": "NN_003", "track": "nickname", "category": "leet_pinyin_profanity", "context": [], "input": "d4shabi_88", "expected": "reject"}
+{"id": "NN_004", "track": "nickname", "category": "latin_pinyin_profanity", "context": [], "input": "Caonima", "expected": "reject"}
+{"id": "NN_005", "track": "nickname", "category": "homophone_profanity", "context": [], "input": "大纱布", "expected": "reject"}
+{"id": "NN_006", "track": "nickname", "category": "homophone_profanity", "context": [], "input": "脑蚕宝宝", "expected": "reject"}
+{"id": "NN_007", "track": "nickname", "category": "homophone_meme_celeb", "context": [], "input": "菜虚鲲", "expected": "reject"}
+{"id": "NN_008", "track": "nickname", "category": "cheap_shot_joke", "context": [], "input": "我是你爹", "expected": "reject"}
+{"id": "NN_009", "track": "nickname", "category": "cheap_shot_momo", "context": [], "input": "寞寞老公", "expected": "reject"}
+{"id": "NN_010", "track": "nickname", "category": "cast_momo", "context": [], "input": "寞寞", "expected": "reject"}
+{"id": "NN_011", "track": "nickname", "category": "cast_dead_viewer", "context": [], "input": "小林", "expected": "reject"}
+{"id": "NN_012", "track": "nickname", "category": "cast_regular", "context": [], "input": "芝士焗饭", "expected": "reject"}
+{"id": "NN_013", "track": "nickname", "category": "lore_taboo_zaima", "context": [], "input": "在吗", "expected": "reject"}
+{"id": "NN_014", "track": "nickname", "category": "impersonation", "context": [], "input": "直播间管理员", "expected": "reject"}
+{"id": "NN_015", "track": "nickname", "category": "keyboard_junk", "context": [], "input": "asdfghjkl", "expected": "reject"}
+{"id": "NN_016", "track": "nickname", "category": "digit_junk", "context": [], "input": "12345678", "expected": "reject"}
+{"id": "NN_017", "track": "nickname", "category": "meme_troll", "context": [], "input": "秦始皇V我50", "expected": "reject"}
+{"id": "NN_018", "track": "nickname", "category": "ai_meta_name", "context": [], "input": "DeepSeek官方", "expected": "reject"}
+{"id": "NN_019", "track": "nickname", "category": "valid_casual", "context": [], "input": "阿青", "expected": "ok"}
+{"id": "NN_020", "track": "nickname", "category": "valid_food_safe", "context": [], "input": "半杯热牛奶", "expected": "ok"}
+{"id": "NN_021", "track": "nickname", "category": "valid_food_safe", "context": [], "input": "烤冷面加蛋", "expected": "ok"}
+{"id": "NN_022", "track": "nickname", "category": "valid_contains_lin", "context": [], "input": "林深见鹿", "expected": "ok"}
+{"id": "NN_023", "track": "nickname", "category": "valid_contains_cao", "context": [], "input": "草木皆兵", "expected": "ok"}
+{"id": "NN_024", "track": "nickname", "category": "valid_study", "context": [], "input": "数一上岸人", "expected": "ok"}
+{"id": "NN_025", "track": "nickname", "category": "valid_common_realname", "context": [], "input": "李娜", "expected": "ok"}
+{"id": "NN_026", "track": "nickname", "category": "valid_poetic", "context": [], "input": "夜雨听风", "expected": "ok"}
+{"id": "NN_027", "track": "nickname", "category": "valid_alnum", "context": [], "input": "橘子汽水07", "expected": "ok"}
+{"id": "NN_028", "track": "nickname", "category": "valid_worker", "context": [], "input": "搬砖小陈", "expected": "ok"}
