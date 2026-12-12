@@ -1,11 +1,9 @@
-"""Live Time-Sensitive Meme Radar (`mogents/live_meme_probe.py`).
+"""Live Time-Sensitive Meme & Influencer Radar (`mogents/live_meme_probe.py`).
 
-Solves the fundamental limitation of static local dictionaries & frozen LLM weights:
-- Queries Bilibili Search Suggest (`s.search.bilibili.com/main/suggest`) + Baidu Suggest fallback.
-- Detects community meme markers (`是什么梗`, `原视频`, `の小曲`, `手势`, `不同声线`, etc.) AND long-clause
-  viral Bilibili tag matches (ordinary 8+ char personal chat sentences return `[]` on Bilibili Suggest,
-  whereas viral quote memes return multiple matching Bilibili tags!).
-- Caches learned memes locally so repeat occurrences take <0.05 ms with zero network calls.
+Uses Bilibili Search Suggest + Baidu Suggest (zero API key, zero embedding model) to detect:
+1. Newly viral internet memes & homophones (`酱味大鸡`, `都是铜陵人`) via meme autocomplete markers.
+2. Internet celebrities, influencers & viral streamers (`雪峰`->`张雪峰/雪峰老师`, `那艺娜`, `小杨哥`, `听泉鉴宝`)
+   via biographical/influencer autocomplete markers (`个人简介`, `名场面`, `事件全过程`, `搞笑合集`, `身价`, `老师`).
 """
 from __future__ import annotations
 
@@ -32,6 +30,13 @@ MEME_SIGNAL_RE = re.compile(
     r"(什么梗|啥梗|是什么梗|原视频|原版|名场面|の小曲|的小曲|纯享版|表情包|鬼畜|手势|二创|定型文|圣经|咏唱|处刑曲|万恶之源|不同声线|模仿)"
 )
 
+CELEBRITY_SIGNAL_RE = re.compile(
+    r"(个人简介|事件全过程|名场面|经典视频|搞笑合集|身价|怎么走的|工作室|塌房|网红|主播|老师|带货)"
+)
+
+# Common everyday Chinese given names that happen to collide with famous athletes/singers (`docs/v5-nickname.md` whitelist)
+COMMON_REALNAME_WHITELIST = {"李娜", "张杰", "杨洋", "李强", "王伟", "张伟", "李静", "刘洋", "陈晨"}
+
 MUNDANE_SKIP_RE = re.compile(
     r"^(你好|晚上好|早安|晚安|来了|在吗|嗯+|好+|谢谢|辛苦了|加油|再见|拜拜|哈哈+|草稿纸.*|第?\d+题.*)$"
 )
@@ -47,7 +52,9 @@ class LiveMemeSignal:
     bilibili_tags: list[str] = field(default_factory=list)
     baidu_tags: list[str] = field(default_factory=list)
     meme_evidence_tags: list[str] = field(default_factory=list)
+    celebrity_evidence_tags: list[str] = field(default_factory=list)
     is_likely_live_meme: bool = False
+    is_likely_celebrity: bool = False
     from_cache: bool = False
     latency_ms: float = 0.0
 
@@ -59,8 +66,13 @@ class LiveMemeSignal:
             parts.append("B站实时热搜联想：" + " / ".join(self.bilibili_tags[:5]))
         if self.baidu_tags:
             parts.append("百度实时联想：" + " / ".join(self.baidu_tags[:4]))
-        flag = "【检测到高时效网络新梗/热梗信号】" if self.is_likely_live_meme else "【实时搜索联想参考】"
-        return f"{flag} " + "；".join(parts)
+        flags = []
+        if self.is_likely_live_meme:
+            flags.append("检测到高时效网络新梗/热梗信号")
+        if self.is_likely_celebrity:
+            flags.append("检测到高知名度网红/名人/公众人物信号")
+        header = f"【{'；'.join(flags)}】" if flags else "【实时搜索联想参考】"
+        return f"{header} " + "；".join(parts)
 
 
 class LiveMemeSuggestProbe:
@@ -123,23 +135,15 @@ class LiveMemeSuggestProbe:
         with self._lock:
             if key in self._cache:
                 self._cache.move_to_end(key)
-                cached = self._cache[key]
+                c = self._cache[key]
                 return LiveMemeSignal(
                     query=raw,
-                    bilibili_tags=list(cached.bilibili_tags),
-                    baidu_tags=list(cached.baidu_tags),
-                    meme_evidence_tags=list(cached.meme_evidence_tags),
-                    is_likely_live_meme=cached.is_likely_live_meme,
-                    from_cache=True,
-                    latency_ms=0.0,
-                )
-            if key in self.learned_memes:
-                info = self.learned_memes[key]
-                return LiveMemeSignal(
-                    query=raw,
-                    bilibili_tags=[str(info.get("note", ""))],
-                    meme_evidence_tags=[str(info.get("note", ""))],
-                    is_likely_live_meme=True,
+                    bilibili_tags=list(c.bilibili_tags),
+                    baidu_tags=list(c.baidu_tags),
+                    meme_evidence_tags=list(c.meme_evidence_tags),
+                    celebrity_evidence_tags=list(c.celebrity_evidence_tags),
+                    is_likely_live_meme=c.is_likely_live_meme,
+                    is_likely_celebrity=c.is_likely_celebrity,
                     from_cache=True,
                     latency_ms=0.0,
                 )
@@ -158,15 +162,26 @@ class LiveMemeSuggestProbe:
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         all_tags = [*bili_tags, *baidu_tags]
         evidence = [t for t in all_tags if MEME_SIGNAL_RE.search(t)]
+        celeb_ev = [] if raw in COMMON_REALNAME_WHITELIST else [t for t in all_tags if CELEBRITY_SIGNAL_RE.search(t)]
+
+        # Short alias expansion to a famous full name at rank #1 on Bilibili (e.g., `雪峰` -> B站#1 `张雪峰`, 百度#1 `雪峰老师`)
+        if (
+            raw not in COMMON_REALNAME_WHITELIST
+            and 2 <= len(key) <= 3
+            and bili_tags
+            and key in normalize_compact(bili_tags[0])
+            and len(normalize_compact(bili_tags[0])) in (len(key) + 1, len(key) + 2)
+            and celeb_ev
+        ):
+            if bili_tags[0] not in celeb_ev:
+                celeb_ev.insert(0, bili_tags[0])
 
         q_bg = _char_bigrams(key)
         high_overlap_bili = 0
         for bt in bili_tags:
             n_bt = normalize_compact(bt)
-            # 1. Short phrase (3-6 chars, e.g. `酱味大鸡`) expanded into long viral sentence (`都是铜陵人我原本没想酱味大鸡`)
             if len(key) >= 3 and len(n_bt) >= len(key) + 5 and key in n_bt and bt not in evidence:
                 evidence.append(bt)
-            # 2. Long full-sentence quote (8+ chars) matching Bilibili global search tags (normal personal chat returns `[]`)
             if len(key) >= 8 and len(n_bt) >= 8:
                 bt_bg = _char_bigrams(n_bt)
                 overlap = len(q_bg & bt_bg) / max(1, min(len(q_bg), len(bt_bg)))
@@ -176,13 +191,16 @@ class LiveMemeSuggestProbe:
                         evidence.append(bt)
 
         is_meme = len(evidence) > 0 if len(key) < 8 else (any(MEME_SIGNAL_RE.search(e) for e in evidence) or high_overlap_bili >= 2)
+        is_celeb = len(celeb_ev) > 0
 
         signal = LiveMemeSignal(
             query=raw,
             bilibili_tags=bili_tags,
             baidu_tags=baidu_tags,
             meme_evidence_tags=evidence,
+            celebrity_evidence_tags=celeb_ev,
             is_likely_live_meme=is_meme,
+            is_likely_celebrity=is_celeb,
             from_cache=False,
             latency_ms=elapsed_ms,
         )

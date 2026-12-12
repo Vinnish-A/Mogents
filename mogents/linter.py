@@ -30,7 +30,7 @@ TIEBA_CLICHE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 # 3. Lore-breaking blunt spoilers / forbidden farewells (from Momo v5/server/regs.py & persona.md)
 MOMO_FORBIDDEN_FAREWELL_RE = re.compile(r"(拜拜|再见|886|下次再来)")
 BLUNT_SPOILER_RE = re.compile(
-    r"(两个人一起送|一起送(她|它|走)|我帮你送|通关|攻略|隐藏结局|A结局|B结局|C结局|Ω结局|第一步你应该|系统提示)"
+    r"(笔仙|两个人一起送|一起送(她|它|走)|我帮你送|通关|攻略|隐藏结局|A结局|B结局|C结局|Ω结局|第一步你应该|系统提示)"
 )
 
 # Bracketed stage action descriptions (except Momo's occasional （小声）)

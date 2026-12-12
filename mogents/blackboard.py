@@ -149,6 +149,9 @@ class InferredLedger:
     warned_cheese: bool = False
     sincere_with_27: bool = False
     heeded_yehang: bool = False
+    problem_17_ask_count: int = 0
+    tablemate_evasion_count: int = 0
+    player_announced_afk: bool = False
     known_player_facts: list[str] = field(default_factory=list)
     evidence_log: list[EvidenceRecord] = field(default_factory=list)
 

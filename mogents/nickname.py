@@ -86,7 +86,7 @@ NICKNAME_LLM_SYSTEM_PROMPT = """你在帮心理恐怖直播间《寞寞的自习
 2. `sexual`：色情、低俗性暗示。
 3. `joke`：明显用来抖机灵玩梗（包括被实时联想抓到的新近谐音热梗！）、恶搞或占便宜的名字（如 `我是你爹`、`秦始皇打钱`、`菜虚鲲`）。
 4. `impersonation`：冒充主播、房管、系统、官方。
-5. `celebrity`：知名公众人物/历史帝王（如 `周杰伦`、`秦始皇`；但普通高频真名如 `李娜`、`张杰`、`杨洋` 必须放行！）。
+5. `celebrity`：知名公众人物、话题名师、带货主播或抽象网红（包括全名与极具指向性的简称：如 `张雪峰`、`雪峰`[实时联想直接指向张雪峰/雪峰老师，在考研自习室极易出戏]、`那艺娜`、`小杨哥`、`疯狂小杨哥`、`听泉鉴宝`、`周杰伦`、`秦始皇`；但高频普通真名白名单如 `李娜`、`张杰`、`杨洋` 或普通三字素人姓名如 `陈雪峰` 必须放行！）。
 6. `fictional`：一眼出戏的知名动漫/游戏/AI产品名（如 `孙悟空`、`五条悟`、`ChatGPT`、`DeepSeek`）。
 7. `placeholder` / `junk`：测试占位符或无意义乱打字符。
 
@@ -304,7 +304,7 @@ class NicknameGatekeeper:
             disable_thinking=True,
         )
 
-        ev = live_sig.meme_evidence_tags if live_sig else []
+        ev = ([*live_sig.meme_evidence_tags, *live_sig.celebrity_evidence_tags][:4]) if live_sig else []
         total_lat = round(metrics.latency_ms + (live_sig.latency_ms if live_sig else 0.0), 1)
 
         if verdict.verdict == "reject" and verdict.confidence >= 0.68:

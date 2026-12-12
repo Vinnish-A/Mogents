@@ -353,6 +353,15 @@ class MogentsHarness:
             scheduled_eff = [asdict(e) for e in ad_side.scheduled_effectors]
 
         ghost = self.ghost_pen.generate(bb, use_llm=False).candidates if refresh_ghost_pen else []
+        if "omen:gaze_broken_approach" in state_deltas and bb.objective.opening_horror_unlocked:
+            scheduled_eff.append({
+                "effector_id": "curtain_cloth_press",
+                "layer": "room_3d",
+                "delay_sec": 12,
+                "sound_id": "cloth_rub",
+                "description": "玩家移开视线后，后方3D窗帘缓缓鼓出人形轮廓（一移开视线她就离你近一点）",
+            })
+            ghost = ["你现在没看着屏幕吧"]
         return TurnOutcome(
             turn_id=bb.turn_id,
             matched_node_id=node.node_id if node else None,
