@@ -108,6 +108,24 @@ NATURAL_PROMPTS_84: dict[str, str] = {
     "M88": "给我们表演仙人指路和狒狒挠头",
     "M89": "来一个秦王扫六合接龙卷风摧毁停车场",
     "M90": "寞寞跳一段新宝岛全套看看",
+    "M91": "跳一段堡垒之夜默认舞看看",
+    "M92": "来一段牙线舞floss看看",
+    "M93": "跳个堡垒之夜橙色正义",
+    "M94": "来个额头比L嘲讽L舞",
+    "M95": "跳一段getgriddy眼镜步",
+    "M96": "表演一下堡垒锤手舞shoot舞",
+    "M97": "来一段好哥们舞bestmates",
+    "M98": "跳一段卡尔顿舞fresh舞",
+    "M99": "来一段billybounce比利弹跳",
+    "M100": "跳一段堡垒迪斯科boogiedown",
+    "M101": "表演骑小马舞接哥萨克蹲踢",
+    "M102": "给我们亮皇冠展示吃鸡皇冠",
+    "M103": "来一个堡垒驴笑嘲讽laughitup",
+    "M104": "站起来摆个t-pose统治t字定格",
+    "M105": "表演一个无限dab左右连环dab",
+    "M106": "给我们表演撒钱动作makeitrain",
+    "M107": "来个阴阳慢鼓掌接战术敬礼",
+    "M108": "来个假哭抹泪秒变举手狂喜欢呼",
 }
 
 
@@ -188,9 +206,9 @@ class _SmallModelDecomposerStubLLM(_FakeLLMClient):
 
 
 def test_catalog_has_all_84_unique_codes_breakdowns_and_spoken_replies() -> None:
-    assert len(ACTION_CATALOG_84) == 90
+    assert len(ACTION_CATALOG_84) == 108
     codes = [s.code for s in ACTION_CATALOG_84]
-    assert codes == [f"M{i:02d}" for i in range(1, 91)]
+    assert codes == [f"M{i:02d}" for i in range(1, 109)]
     assert DEFAULT_FALLBACK_ACTION_ID == "m65_nailoong_belly_laugh"
 
     nailoong_specs = [s for s in ACTION_CATALOG_84 if s.category == "nailoong_meme"]
@@ -214,7 +232,7 @@ def test_catalog_has_all_84_unique_codes_breakdowns_and_spoken_replies() -> None
             assert diag.cleaned == txt, f"{spec.code} modified by linter: {txt} -> {diag.cleaned}"
 
 
-@pytest.mark.parametrize("code", [f"M{i:02d}" for i in range(1, 91)])
+@pytest.mark.parametrize("code", [f"M{i:02d}" for i in range(1, 109)])
 def test_every_single_84_action_via_session_manager(code: str) -> None:
     mgr = MogentsSessionManager(llm=_FakeLLMClient(), enable_live_probe=False)  # type: ignore[arg-type]
     entry = mgr.create_session(seed=1030)
@@ -234,10 +252,12 @@ def test_every_single_84_action_via_session_manager(code: str) -> None:
         assert req["high_frequency"] is True
     if code in ("M71", "M72", "M73"):
         assert req["parallel_channels"] == 2
-        assert req["learn_first"] is True
-    if code in tuple(f"M{i}" for i in range(74, 91)):
+        if code not in ("M103", "M104", "M106", "M107", "M108"):
+            assert req["learn_first"] is True
+    if code in tuple(f"M{i}" for i in range(74, 109)):
         assert req["parallel_channels"] == 5
-        assert req["learn_first"] is True
+        if code not in ("M103", "M104", "M106", "M107", "M108"):
+            assert req["learn_first"] is True
 
     if code == "M48":
         assert req["args"]["which"] == "R"

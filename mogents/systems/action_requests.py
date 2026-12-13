@@ -807,12 +807,237 @@ ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
             "④ 龙卷风旋身360度接破亿猛男双手比心ThankYou",
         ),
     ),
+
+    # ---- Category 12: 《堡垒之夜 Fortnite》全套18项殿堂级舞蹈与嘲讽/胜利动作系列 (M91-M108) ----
+    RequestedActionSpec(
+        "M91", "m91_fn_default_dance_moves", "chan_lower_body", "堡垒之夜默认舞DanceMoves", "fortnite_suite",
+        True, True,
+        ("堡垒之夜默认舞", "堡垒默认舞", "defaultdance", "dancemoves", "turkdance", "堡垒之夜经典舞"),
+        ("跳个默认舞", "跳段堡垒之夜"),
+        "我看眼副屏把拍手摇腕和抱臂急停拆开对准", "最后那一下拍手听见了吗",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 响亮拍掌起势+双前臂胸前滚筒翻摇",
+            "② 阔步沉胯+胸前错层抱臂歪头急停",
+            "③ 右指斜刺苍穹滑踏+拍掌利落收拍",
+        ),
+    ),
+    RequestedActionSpec(
+        "M92", "m92_fn_floss_dance", "chan_lower_body", "堡垒之夜牙线舞Floss", "fortnite_suite",
+        True, True,
+        ("牙线舞", "floss舞", "flossdance", "背包男孩舞", "甩手牙线舞", "堡垒牙线舞"),
+        ("跳个floss", "甩个牙线"),
+        "这个手和胯要反着甩 我看眼副屏找准节奏", "胳膊差点拧成麻花",
+        legacy_react="none", legacy_face="neutral_focus",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 冷脸死盯+骨盆与双拳180度反相前后扫胯",
+            "② 二倍频高速狂暴牙线抽拉冲刺",
+        ),
+    ),
+    RequestedActionSpec(
+        "M93", "m93_fn_orange_justice", "chan_lower_body", "堡垒之夜橙色正义OrangeJustice", "fortnite_suite",
+        True, True,
+        ("橙色正义", "orangejustice", "橙衣男孩舞", "堡垒橙色正义"),
+        ("跳个橙色正义",),
+        "膝盖和胳膊都要甩飞了 我先看眼副屏分解", "甩完了 头有点晕",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 内扣扭膝高频弹跳+胸前拍掌外甩腕",
+            "② 橡胶腿狂弹+左右臂一冲顶一扫膝反相狂甩",
+        ),
+    ),
+    RequestedActionSpec(
+        "M94", "m94_fn_take_the_l", "chan_lower_body", "堡垒之夜嘲讽L舞TakeTheL", "fortnite_suite",
+        True, True,
+        ("takethel", "take the l", "额头比l", "嘲讽l舞", "堡垒l舞", "比个l嘲讽"),
+        ("来个l舞",),
+        "是你让我比的啊 我看眼副屏怎么甩腿跳", "这可不算我骂人",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 右手额头高比L字+左叉腰+左右甩小腿欢跳",
+            "② 持续额前亮L字歪头得意蹦跳嘲讽",
+        ),
+    ),
+    RequestedActionSpec(
+        "M95", "m95_fn_get_griddy", "chan_lower_body", "堡垒之夜眼镜步GetGriddy", "fortnite_suite",
+        True, True,
+        ("getgriddy", "griddy", "眼镜步", "捂眼眼镜舞", "堡垒眼镜舞", "比眼镜跳"),
+        ("跳个griddy",),
+        "先往后甩手再比小眼镜对吧 我看眼副屏", "透过手指缝也能看清你",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 弓身脚跟交替前点碎步+双臂向后大幅甩荡",
+            "② 双手齐举眼前比出OK小眼镜+脚跟弹跳点头",
+        ),
+    ),
+    RequestedActionSpec(
+        "M96", "m96_fn_hype_shoot", "chan_lower_body", "堡垒之夜锤手跳HypeShoot", "fortnite_suite",
+        True, True,
+        ("hype舞", "shoot舞", "shootdance", "单脚锤手跳", "堡垒锤手舞", "踢腿砸锤舞"),
+        ("跳个hype", "跳个shoot"),
+        "单脚跳还要同步往下砸拳 我看眼副屏合一下拍子", "单脚跳得小腿好酸",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 左足单脚弹跳右腿前踢+右拳同步向下猛力砸锤",
+            "② 加速二连砸锤踢腿+指镜头定格",
+        ),
+    ),
+    RequestedActionSpec(
+        "M97", "m97_fn_best_mates", "chan_lower_body", "堡垒之夜好哥们舞BestMates", "fortnite_suite",
+        True, True,
+        ("bestmates", "好哥们舞", "好朋友摆臂舞", "堡垒好哥们", "彩虹摆臂踢腿舞"),
+        ("跳个好哥们",),
+        "这个看起来好开心 我看眼副屏怎么两边甩手踢腿", "甩起来确实挺解压的",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 左右欢快侧踢踏步+双臂平行彩虹大横摆",
+            "② 加大摆幅欢快摇摆+比耶营业收拍",
+        ),
+    ),
+    RequestedActionSpec(
+        "M98", "m98_fn_fresh_carlton", "chan_lower_body", "堡垒之夜卡尔顿舞Fresh", "fortnite_suite",
+        True, True,
+        ("卡尔顿舞", "carlton舞", "fresh舞", "堡垒fresh", "新鲜王子舞"),
+        ("跳个卡尔顿",),
+        "我看眼副屏怎么一边大步顶胯一边两边荡胳膊", "拍子踩准了吧",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 左右宽幅迈步顶胯+双臂同步左右高荡响指",
+            "② 轻快旋身360度接复古摇摆灿笑收尾",
+        ),
+    ),
+    RequestedActionSpec(
+        "M99", "m99_fn_billy_bounce", "chan_lower_body", "堡垒之夜比利弹跳步BillyBounce", "fortnite_suite",
+        True, True,
+        ("billybounce", "比利弹跳", "比利摇摆步", "堡垒比利舞"),
+        ("跳个比利弹跳",),
+        "腿要很松弛地扭来扭去 我看眼副屏学两拍", "膝盖都要扭软了",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 松弛扭膝高频弹跳+双臂腰胸自由交替甩摆",
+            "② 交叉滑踏+胸前错层抱臂酷飒收拍",
+        ),
+    ),
+    RequestedActionSpec(
+        "M100", "m100_fn_boogie_down", "chan_lower_body", "堡垒之夜复古迪斯科BoogieDown", "fortnite_suite",
+        True, True,
+        ("boogiedown", "堡垒迪斯科", "迪斯科指天舞", "复古boogie"),
+        ("跳段迪斯科", "来个迪斯科"),
+        "我看眼副屏把左右指天和转圈拆开连起来跳", "指完天转回来了",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 8字迪斯科顶胯+右食指冲天左叉腰",
+            "② 反向顶胯切换+左食指冲天右叉腰",
+            "③ 迪斯科360度转圈接叉腰指镜头",
+        ),
+    ),
+    RequestedActionSpec(
+        "M101", "m101_fn_squat_kick_pony", "chan_lower_body", "堡垒之夜骑小马接哥萨克蹲踢", "fortnite_suite",
+        True, True,
+        ("哥萨克蹲踢", "斯拉夫蹲踢", "squatkick", "ridethepony", "骑小马舞", "堡垒蹲踢"),
+        ("来个蹲踢", "跳个骑小马"),
+        "先骑马挥绳再蹲下来踢腿也太累了 我看眼副屏试一下", "蹲着踢腿真的好费膝盖",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 骑小马：马步颠簸弹跳+左握缰绳右挥头顶套马索",
+            "② 哥萨克蹲踢：胸前抱臂沉胯深蹲+左右脚跟交替前踢",
+        ),
+    ),
+    RequestedActionSpec(
+        "M102", "m102_fn_crowning_achievement", "chan_lower_body", "堡垒之夜亮胜利皇冠CrowningAchievement", "fortnite_suite",
+        True, True,
+        ("亮皇冠", "胜利皇冠", "吃鸡皇冠", "crowningachievement", "展示皇冠", "堡垒皇冠"),
+        ("亮个皇冠",),
+        "假装手上托着吃鸡皇冠垫子给你看一眼", "今晚这一把算我赢",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 双掌平托空气丝绒垫向镜头庄重亮出胜利皇冠",
+            "② 左手托垫+右手高竖第一名食指骄傲炫耀胜场",
+        ),
+    ),
+    RequestedActionSpec(
+        "M103", "m103_fn_laugh_it_up", "chan_lower_body", "堡垒之夜驴笑嘲讽LaughItUp", "fortnite_suite",
+        True, False,
+        ("驴笑嘲讽", "laughitup", "堡垒驴笑", "指人狂笑嘲讽", "嘲讽大笑"),
+        ("来个驴笑",),
+        "哈哈哈 你刚才是不是空枪了", "笑完嗓子都有点哑",
+        legacy_react="laugh", legacy_face="gentle_smile",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 大幅后仰捧肚+右手指着对面无情仰头狂笑",
+            "② 笑到弯腰跺脚+双手捧腹拍腿喘气",
+        ),
+    ),
+    RequestedActionSpec(
+        "M104", "m104_fn_t_pose", "chan_lower_body", "堡垒之夜统治级T字定格TPose", "fortnite_suite",
+        True, False,
+        ("tpose", "t-pose", "摆个t字", "统治t字", "t字定格", "压迫感t字"),
+        ("来个t字",),
+        "站直平举一动不动是吧 看谁先眨眼", "手举平还挺累的",
+        legacy_react="none", legacy_face="neutral_focus",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 咔哒并步立正+双臂180度水平笔直展开成标准T字",
+            "② 绝对静止零眨眼死盯镜头释放T字统治威压",
+        ),
+    ),
+    RequestedActionSpec(
+        "M105", "m105_fn_infinite_dab", "chan_lower_body", "堡垒之夜无限连环Dab", "fortnite_suite",
+        True, True,
+        ("无限dab", "infinitedab", "连环dab", "左右连环dab", "高速dab"),
+        ("来个无限dab",),
+        "左右来回连着甩是吧 我看眼副屏跟上节拍", "连甩三下脖子都快闪了",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 深沉胯右臂掩额+左臂斜射苍穹高速Dab",
+            "② 弹起换边左臂掩额+右臂反向斜射苍穹Dab",
+            "③ 三连极速换边终极深弓步Dab定格",
+        ),
+    ),
+    RequestedActionSpec(
+        "M106", "m106_fn_make_it_rain", "chan_lower_body", "堡垒之夜撒钱动作MakeItRain", "fortnite_suite",
+        True, False,
+        ("makeitrain", "撒钱动作", "堡垒撒钱", "撒钞票", "漫天撒钱"),
+        ("表演撒钱", "撒个钱看看"),
+        "拿草稿纸当钞票给你撒两把", "撒完了 记得帮我捡回来",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 左掌托钞+右手连续四连拍高速前搓漫天撒钱",
+            "② 双臂高扬漫天抛洒+叉腰比耶得意收尾",
+        ),
+    ),
+    RequestedActionSpec(
+        "M107", "m107_fn_slow_clap_salute", "chan_lower_body", "堡垒之夜阴阳慢鼓掌接敬礼", "fortnite_suite",
+        True, False,
+        ("慢鼓掌", "slowclap", "阴阳鼓掌", "嘲讽慢拍手", "战术敬礼", "堡垒敬礼"),
+        ("给我敬个礼", "行个军礼"),
+        "啪 啪 啪 给你鼓完掌再敬个礼", "礼毕",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 半眯眼歪头冷视+极其缓慢重拍三下阴阳慢鼓掌",
+            "② 并步立正挺胸+右手眉弓标准战术敬礼定格",
+        ),
+    ),
+    RequestedActionSpec(
+        "M108", "m108_fn_waterworks_jubilation", "chan_lower_body", "堡垒之夜假哭抹泪秒变狂喜欢呼", "fortnite_suite",
+        True, False,
+        ("waterworks", "jubilation", "假哭抹泪", "堡垒假哭", "举手狂喜欢呼", "假哭变欢呼"),
+        ("装哭一个", "举手欢呼一个"),
+        "呜呜装哭两秒 骗你的其实开心得很", "变脸够快吧",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 假哭Waterworks：低头缩肩双手轮流揉眼角假装呜咽",
+            "② 狂喜Jubilation：瞬间抬头灿笑+双拳冲天高频碎步欢呼",
+        ),
+    ),
 )
 
 ACTION_CATALOG_70 = ACTION_CATALOG_64
 ACTION_CATALOG_84 = ACTION_CATALOG_64
 ACTION_CATALOG_85 = ACTION_CATALOG_64
 ACTION_CATALOG_90 = ACTION_CATALOG_64
+ACTION_CATALOG_108 = ACTION_CATALOG_64
 DEFAULT_FALLBACK_ACTION_ID = "m65_nailoong_belly_laugh"
 
 
