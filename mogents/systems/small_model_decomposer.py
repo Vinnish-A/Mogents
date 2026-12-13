@@ -99,6 +99,7 @@ ArmChannelMove = Literal[
     "dorm_shy_head_cover",
     "takarajima_diag_cheer_high",
     "takarajima_diag_cheer_low",
+    "mengnan_belly_pump_elbows",
     "mengnan_row_chest_punch",
     "mengnan_xianren_sky_point",
     "mengnan_baboon_head_scratch",
