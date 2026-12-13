@@ -1494,6 +1494,18 @@ for _sp in EXTENDED_ACTION_CATALOG:
         REQUESTED_ACTIONS_BY_ID[_sp.clip_name] = _sp
         REQUESTED_ACTIONS_BY_ID[_sp.clip_name.lower()] = _sp
 
+WRAITH_ACTION_SPEC = RequestedActionSpec(
+    "W01", "w01_horror_wraith_stalk_4beat", "play_clip", "中式白衣女鬼四拍步态：非对称拖行×抽帧碎念×借黑瞬移扑抓", "wraith_climax",
+    True, False,
+    ("女鬼四拍步态", "白衣女鬼拖行扑抓"),
+    (),
+    "……", "抓到你了",
+    legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+    clip_name="horror_wraith_stalk",
+)
+for _wk in ("W01", "w01", "w01_horror_wraith_stalk_4beat", "horror_wraith_stalk"):
+    REQUESTED_ACTIONS_BY_ID[_wk] = WRAITH_ACTION_SPEC
+
 # Cues confirming the player is asking Momo to perform/do something when matching `contextual_phrases`
 REQUEST_CUE_RE = re.compile(
     r"(来个|来一|跳个|跳一|做个|做一|整一个|整活|表演|演示|比划|试试|试下|看看|看一眼|给我|帮我|能不能|可以吗|好不好|请你|你去|去把|快去|主播)"
