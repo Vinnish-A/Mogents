@@ -1,18 +1,21 @@
 """FastAPI Router & Standalone Microservice Factory for `Mogents` (`mogents/server.py`).
 
-Can be:
-1. Mounted directly into `Momo/v5/server/app.py` via `app.include_router(create_mogents_router(manager))`
-2. Run standalone via `uvicorn mogents.server:create_app --factory --host 127.0.0.1 --port 8975`
+Exposes both:
+1. Decoupled `Monet` Agent Node Executor endpoints (`/classify-choice`, `/execute-node`) where `Monet` owns all
+   finite-state branching and `Mogents` executes bounded node classification, speech realization, & motion plans.
+2. Backward-compatible `Momo` v5 session endpoints (`/session`, `/turn`, `/qbox`, `/nickname`, `/ghost-pen`,
+   `/checkpoint`, `/verify-door`, `/forget`).
 """
 from __future__ import annotations
 
 import asyncio
 from typing import Any, Literal
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from .bridge import MogentsSessionManager
+from .monet_contract import UnregisteredMonetContractError, load_monet_bundle
 
 
 def _clip(v: Any, limit: int) -> str:
@@ -34,6 +37,46 @@ class ChatMsgItem(BaseModel):
 class SessionInitReq(BaseModel):
     sid: str = ""
     seed: int | None = None
+
+
+class ClassifyChoiceReq(BaseModel):
+    """Stateless `Monet -> Mogents` node-scoped choice classification request."""
+
+    node_id: str
+    text: str = ""
+    channel: str = "public"
+    candidates: list[dict[str, Any]] | None = None
+    recent_context: list[str] = Field(default_factory=list)
+
+    @field_validator("node_id", mode="before")
+    @classmethod
+    def _v_nid(cls, v: Any) -> str:
+        return _clip(v, 64)
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def _v_txt(cls, v: Any) -> str:
+        return _clip(v, 160)
+
+
+class ExecuteNodeReq(BaseModel):
+    """Stateless `Monet -> Mogents` `AgentNodeExecutionPlan` realization request."""
+
+    choice_id: str = ""
+    plan: dict[str, Any] | None = None
+    text: str = ""
+    epistemic_views: dict[str, list[str]] = Field(default_factory=dict)
+    possessed_actors: list[str] = Field(default_factory=list)
+
+    @field_validator("choice_id", mode="before")
+    @classmethod
+    def _v_cid(cls, v: Any) -> str:
+        return _clip(v, 80)
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def _v_txt(cls, v: Any) -> str:
+        return _clip(v, 160)
 
 
 class MogentsTurnReq(BaseModel):
@@ -130,14 +173,47 @@ def create_mogents_router(
 
     @router.get("/health")
     async def mogents_health() -> dict[str, Any]:
+        bundle = load_monet_bundle()
         return {
             "ok": True,
             "engine": "mogents",
-            "version": "0.2.0",
+            "role": "agent_node_executor",
+            "version": "0.3.0",
+            "monet_schema": bundle["schema_version"],
+            "monet_nodes": len(bundle["nodes"]),
+            "monet_choice_plans": len(bundle["choice_execution_templates"]),
             "corpus_triggers": len(mgr.shared_prechecker.exact_map),
             "copypasta_templates": len(mgr.shared_prechecker.templates),
             "active_sessions": mgr.active_session_count,
         }
+
+    @router.post("/classify-choice")
+    async def mogents_classify_choice(req: ClassifyChoiceReq) -> dict[str, Any]:
+        try:
+            return await asyncio.to_thread(
+                mgr.classify_monet_choice,
+                node_id=req.node_id,
+                player_text=req.text,
+                channel=req.channel,
+                candidates=req.candidates,
+                recent_context=req.recent_context,
+            )
+        except UnregisteredMonetContractError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/execute-node")
+    async def mogents_execute_node(req: ExecuteNodeReq) -> dict[str, Any]:
+        try:
+            return await asyncio.to_thread(
+                mgr.execute_monet_node,
+                choice_id=req.choice_id,
+                plan=req.plan,
+                player_text=req.text,
+                epistemic_views=req.epistemic_views,
+                possessed_actors=req.possessed_actors,
+            )
+        except UnregisteredMonetContractError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @router.post("/session")
     async def mogents_session(req: SessionInitReq | None = None) -> dict[str, Any]:
@@ -238,6 +314,6 @@ def create_mogents_router(
 
 def create_app(manager: MogentsSessionManager | None = None) -> FastAPI:
     """Standalone FastAPI app factory (`uvicorn mogents.server:create_app --factory`)."""
-    app = FastAPI(title="Mogents Orchestration Service", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Mogents Agent Node Executor Service", docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(create_mogents_router(manager=manager))
     return app
