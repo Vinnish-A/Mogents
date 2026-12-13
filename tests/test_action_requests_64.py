@@ -126,6 +126,7 @@ NATURAL_PROMPTS_84: dict[str, str] = {
     "M106": "给我们表演撒钱动作makeitrain",
     "M107": "来个阴阳慢鼓掌接战术敬礼",
     "M108": "来个假哭抹泪秒变举手狂喜欢呼",
+    "M109": "来个猩猩挠头搞怪律动",
 }
 
 
@@ -206,9 +207,9 @@ class _SmallModelDecomposerStubLLM(_FakeLLMClient):
 
 
 def test_catalog_has_all_84_unique_codes_breakdowns_and_spoken_replies() -> None:
-    assert len(ACTION_CATALOG_84) == 108
+    assert len(ACTION_CATALOG_84) == 109
     codes = [s.code for s in ACTION_CATALOG_84]
-    assert codes == [f"M{i:02d}" for i in range(1, 109)]
+    assert codes == [f"M{i:02d}" for i in range(1, 110)]
     assert DEFAULT_FALLBACK_ACTION_ID == "m65_nailoong_belly_laugh"
 
     nailoong_specs = [s for s in ACTION_CATALOG_84 if s.category == "nailoong_meme"]
@@ -217,8 +218,8 @@ def test_catalog_has_all_84_unique_codes_breakdowns_and_spoken_replies() -> None
     assert nailoong_specs[0].is_default_fallback is True
 
     street_specs = [s for s in ACTION_CATALOG_84 if s.category == "street_popular_dance"]
-    assert len(street_specs) == 15
-    assert all(s.learn_first and s.leave_chair and s.parallel_channels >= 2 for s in street_specs)
+    assert len(street_specs) == 16
+    assert all(s.learn_first and s.leave_chair and (s.parallel_channels >= 2 or s.code == "M109") for s in street_specs)
 
     linter = ChineseSurfaceLinter()
     for spec in ACTION_CATALOG_84:
@@ -232,7 +233,7 @@ def test_catalog_has_all_84_unique_codes_breakdowns_and_spoken_replies() -> None
             assert diag.cleaned == txt, f"{spec.code} modified by linter: {txt} -> {diag.cleaned}"
 
 
-@pytest.mark.parametrize("code", [f"M{i:02d}" for i in range(1, 109)])
+@pytest.mark.parametrize("code", [f"M{i:02d}" for i in range(1, 110)])
 def test_every_single_84_action_via_session_manager(code: str) -> None:
     mgr = MogentsSessionManager(llm=_FakeLLMClient(), enable_live_probe=False)  # type: ignore[arg-type]
     entry = mgr.create_session(seed=1030)

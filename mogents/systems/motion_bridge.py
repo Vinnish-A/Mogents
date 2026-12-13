@@ -49,6 +49,25 @@ GESTURE_TO_CLIP: dict[str, str] = {
     "neck_snap_write": "neck_snap_hand_keeps_writing",
     "push_tablemate_cup": "tablemate_closeup_push_cup2",
     "day1031_freeze_stare": "day1031_hard_freeze_12s_stare",
+    # Narrative branch & Ib fourth-wall suite (D01-D10 + D09b)
+    "taunt_lonely_chuckle": "taunt_lonely_chuckle",
+    "smirk_freeze_iris_lock": "smirk_freeze_iris_lock",
+    "patronizing_retrieve_pen": "patronizing_retrieve_pen",
+    "qbox_casual_brush_off": "qbox_casual_brush_off",
+    "qbox_boundary_lean_bite": "qbox_boundary_lean_bite",
+    "vod_dm_intercept_erase": "vod_dm_intercept_erase",
+    "soft_call_out_regular": "soft_call_out_regular",
+    "tablemate_evasion_3tier": "tablemate_evasion_3tier",
+    "ib_blackout_crawl_demand_pen": "ib_blackout_crawl_demand_pen",
+    "ib_crawl_lunge_snatch_blackout": "ib_crawl_lunge_snatch_blackout",
+    "ib_spot_escape_brace_frame_exit": "ib_spot_escape_brace_frame_exit",
+}
+
+MOMO_STANCE_TO_CLIP: dict[str, str] = {
+    "clingy_plea": "qbox_casual_brush_off",
+    "contract_stillness": "stance_contract_stillness",
+    "alien_curiosity": "stance_alien_curiosity_tilt",
+    "shell_rejection": "stance_shell_rejection_glitch",
 }
 
 
@@ -78,6 +97,7 @@ class MotionBridge:
         curtain_anomaly_level: int = 0,
         requested_action: dict[str, Any] | None = None,
         decomposed_action: dict[str, Any] | None = None,
+        momo_stance: str | None = None,
     ) -> dict[str, Any]:
         """Compiles a Motions `version: 2` plan supporting catalog `requested_action` & small-model `decomposed_action`."""
         steps: list[str] = []
@@ -93,6 +113,8 @@ class MotionBridge:
         if story_clip:
             resolved_clip = GESTURE_TO_CLIP.get(story_clip, story_clip)
             steps.append(f"play_clip({resolved_clip})")
+        elif momo_stance and momo_stance in MOMO_STANCE_TO_CLIP and momo_stance != "clingy_plea":
+            steps.append(f"play_clip({MOMO_STANCE_TO_CLIP[momo_stance]})")
         elif tip_pen_holder:
             steps.append("play_clip(tease_tip_pen_holder)")
         elif intent.react != "none":

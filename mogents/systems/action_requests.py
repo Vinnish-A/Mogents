@@ -967,7 +967,7 @@ ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
         parallel_channels=5,
         breakdown_steps=(
             "① 大幅后仰捧肚+右手指着对面无情仰头狂笑",
-            "② 笑到弯腰跺脚+双手捧腹拍腿喘气",
+            "② 笑到弯腰跺脚+左手捧腹右手抹笑泪喘气",
         ),
     ),
     RequestedActionSpec(
@@ -1032,6 +1032,19 @@ ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
             "② 狂喜Jubilation：瞬间抬头灿笑+双拳冲天高频碎步欢呼",
         ),
     ),
+    RequestedActionSpec(
+        "M109", "m109_ape_scratch_head_groove", "ape_scratch_head_groove", "猩猩挠头搞怪律动", "street_popular_dance",
+        True, True,
+        ("猩猩挠头", "大猩猩挠头", "猴子挠头", "猿猴挠头", "猩猩律动", "学猩猩挠头"),
+        ("挠头摆胯", "学猴子跳"),
+        "我看眼副屏学一下猩猩屈膝挠头摆胯", "挠完了 你在笑什么",
+        parallel_channels=1,
+        breakdown_steps=(
+            "① 宽马步屈膝弹跳摆胯+左爪挠头顶右爪挠肋侧",
+            "② 换边晃胯+右手绕后脑勺挠头左爪挠左肋",
+            "③ 收爪立正平顺归位",
+        ),
+    ),
 )
 
 ACTION_CATALOG_70 = ACTION_CATALOG_64
@@ -1039,6 +1052,7 @@ ACTION_CATALOG_84 = ACTION_CATALOG_64
 ACTION_CATALOG_85 = ACTION_CATALOG_64
 ACTION_CATALOG_90 = ACTION_CATALOG_64
 ACTION_CATALOG_108 = ACTION_CATALOG_64
+ACTION_CATALOG_109 = ACTION_CATALOG_64
 DEFAULT_FALLBACK_ACTION_ID = "m65_nailoong_belly_laugh"
 
 PEN_HOLDER_ACTION_SPECS: tuple[RequestedActionSpec, ...] = (
@@ -1356,11 +1370,114 @@ HORROR_STORYLINE_ACTION_SPECS: tuple[RequestedActionSpec, ...] = (
     ),
 )
 
+BRANCH_AND_IB_ACTION_SPECS: tuple[RequestedActionSpec, ...] = (
+    RequestedActionSpec(
+        "D01", "d01_taunt_lonely_chuckle", "play_clip", "孤立嘲讽轻笑托腮半垂眼睑冷笑点笔杆", "branch_and_ib",
+        False, False,
+        ("孤立嘲讽轻笑", "托腮半垂眼冷笑点笔杆", "没人理你呀冷笑"),
+        (),
+        "公屏今天这么安静呀 没人接你的话呢", "喊那么大声 列表里也没人理你呀",
+        legacy_react="none", legacy_face="soft_smile", legacy_uncanny="smile_hold",
+        clip_name="taunt_lonely_chuckle",
+    ),
+    RequestedActionSpec(
+        "D02", "d02_smirk_freeze_iris_lock", "play_clip", "冷笑骤敛三帧归零双瞳死锁镜头", "branch_and_ib",
+        False, False,
+        ("冷笑骤敛三帧归零", "笑意三帧归零死锁镜头"),
+        (),
+        "刚才那个词 你是跟谁学来的", "谁教你的那个词 我看见了",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="smirk_freeze_iris_lock",
+    ),
+    RequestedActionSpec(
+        "D03", "d03_patronizing_retrieve_pen", "play_clip", "反悔还笔从容拈笔朝镜头虚点安抚再插回", "branch_and_ib",
+        False, False,
+        ("反悔还笔轻蔑安抚", "拈笔朝镜头虚点安抚插回"),
+        (),
+        "还是递回来了呀 乖 我帮你收好", "现在知道递回来了 乖 坐好别乱跑",
+        legacy_react="none", legacy_face="soft_smile", legacy_uncanny="smile_hold",
+        clip_name="patronizing_retrieve_pen",
+    ),
+    RequestedActionSpec(
+        "D04", "d04_qbox_casual_brush_off", "play_clip", "提问箱低头写题随手拨页轻摆敷衍岔开", "branch_and_ib",
+        False, False,
+        ("提问箱随手岔开", "低头写题随手拨页敷衍"),
+        (),
+        "外面的事我哪知道呀 先把这页题算完吧", "我一直坐在屋里 哪知道外头的事",
+        legacy_react="shake", legacy_face="neutral_focus",
+        clip_name="qbox_casual_brush_off",
+    ),
+    RequestedActionSpec(
+        "D05", "d05_qbox_boundary_lean_bite", "play_clip", "提问箱结界弹回停笔撑桌前倾冷审反咬", "branch_and_ib",
+        False, False,
+        ("提问箱结界弹回反咬", "停笔撑桌前倾冷审纸上没有"),
+        (),
+        "纸上没有的东西 我也写不出来", "你非要问那扇门的话 纸上没有的写不出来",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="pen_stop",
+        clip_name="qbox_boundary_lean_bite",
+    ),
+    RequestedActionSpec(
+        "D06", "d06_vod_dm_intercept_erase", "play_clip", "回放私聊抓包停笔猛偏头桌沿干脆横抹删消息", "branch_and_ib",
+        False, False,
+        ("私聊抓包横抹删消息", "猛偏头盯镜头桌沿横抹"),
+        (),
+        "自习时间别在底下传小纸条 我替你擦掉了", "跟死人聊了四秒半 够了吧 我替你抹掉了",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="vod_dm_intercept_erase",
+    ),
+    RequestedActionSpec(
+        "D07", "d07_soft_call_out_regular", "play_clip", "视线斜飘右侧在线列表再回眸弯眼轻笑点名", "branch_and_ib",
+        False, False,
+        ("视线飘在线列表回眸点名", "公屏借刀温柔点名"),
+        (),
+        "他在列表里挂着呢 你叫他一声看他回不回", "我也看见他的绿点亮着 你帮我喊他一下呀",
+        legacy_react="smile", legacy_face="warm_smile",
+        clip_name="soft_call_out_regular",
+    ),
+    RequestedActionSpec(
+        "D08", "d08_tablemate_evasion_3tier", "play_clip", "同桌装傻三轮步步紧逼替你按下发送键", "branch_and_ib",
+        False, False,
+        ("同桌装傻三轮紧逼", "步步紧逼替你按发送键"),
+        (),
+        "字都替你打好了 我帮你在发送键上点一下", "别装傻了 手指伸过来 我替你按发送",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="tablemate_evasion_3tier",
+    ),
+    RequestedActionSpec(
+        "D09", "d09_ib_blackout_crawl_demand_pen", "play_clip", "Ib黑屏破框迫近手撑桌面爬近玻璃伸手索笔", "branch_and_ib",
+        False, False,
+        ("黑屏破框迫近伸手索笔", "手撑桌面爬近玻璃索笔"),
+        (),
+        "灯灭了 把那支黄色的笔递给我", "别藏了 手伸过来 把我的笔还给我",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="ib_blackout_crawl_demand_pen",
+    ),
+    RequestedActionSpec(
+        "D09b", "d09b_ib_crawl_lunge_snatch_blackout", "play_clip", "Ib黑屏索笔超时贴脸扑出屏幕抓走旧笔黑屏", "branch_and_ib",
+        False, False,
+        ("黑屏索笔超时贴脸扑出抓笔", "贴脸扑出屏幕抓走旧笔"),
+        (),
+        "不肯给的话 我自己伸手过来拿了", "时间到了 我自己过来抓走了",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="ib_crawl_lunge_snatch_blackout",
+    ),
+    RequestedActionSpec(
+        "D10", "d10_ib_spot_escape_brace_frame_exit", "play_clip", "察觉有人逃跑单手扶住直播间画框边缘跨出屏幕追杀", "branch_and_ib",
+        False, False,
+        ("单手扶画框边缘跨出屏幕", "察觉逃跑扶住画框跨出屏幕"),
+        (),
+        "列表里少了一个绿点 我出去抓完再回来找你", "有人偷偷溜出去了 扶一下框 我先出去一趟",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="ib_spot_escape_brace_frame_exit",
+    ),
+)
+
 EXTENDED_ACTION_CATALOG: tuple[RequestedActionSpec, ...] = (
     ACTION_CATALOG_64
     + PEN_HOLDER_ACTION_SPECS
     + CUTE_DAILY_ACTION_SPECS
     + HORROR_STORYLINE_ACTION_SPECS
+    + BRANCH_AND_IB_ACTION_SPECS
 )
 
 
@@ -1478,6 +1595,15 @@ def _extract_extra_args(spec: RequestedActionSpec, norm_text: str, raw_text: str
         args["context"] = "goodbye"
         override_reply = "别说那两个字 早点睡"
 
+    elif spec.code == "D08":
+        if "一轮" in norm_text or "一档" in norm_text or "tier1" in norm_text:
+            args["tier"] = 1
+        elif "二轮" in norm_text or "二档" in norm_text or "tier2" in norm_text:
+            args["tier"] = 2
+        elif "三轮" in norm_text or "三档" in norm_text or "tier3" in norm_text:
+            if "全" not in norm_text and "装傻三轮" not in norm_text:
+                args["tier"] = 3
+
     return args, override_reply
 
 
@@ -1566,7 +1692,7 @@ def _build_match_outcome(
 ) -> ActionRequestMatch:
     phase = blackboard.objective.phase if blackboard is not None else "S1_WARM_UNEASE"
     is_anomaly_phase = phase in ("S3_CALL_EMPTY_CHAIR", "S4_TABLEMATE_SACRIFICE", "S5_UNDERWORLD")
-    is_cold_refusal = matched_spec.code in ("M64", "A07", "A08") or matched_spec.category == "horror_storyline"
+    is_cold_refusal = matched_spec.code in ("M64", "A07", "A08") or matched_spec.category == "horror_storyline" or (matched_spec.category == "branch_and_ib" and matched_spec.code not in ("D04", "D07"))
     variant: LiteralVariant = "anomaly" if (is_anomaly_phase or is_cold_refusal) else "normal"
 
     norm_for_args = re.sub(r"\s+", "", (raw or "").lower())
