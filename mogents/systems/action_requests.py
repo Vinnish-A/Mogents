@@ -44,6 +44,7 @@ class RequestedActionSpec:
     is_default_fallback: bool = False
     parallel_channels: int = 1
     breakdown_steps: tuple[str, ...] = ()
+    clip_name: str | None = None
 
     def resolved_breakdown_steps(self) -> list[str]:
         if self.breakdown_steps:
@@ -1040,14 +1041,340 @@ ACTION_CATALOG_90 = ACTION_CATALOG_64
 ACTION_CATALOG_108 = ACTION_CATALOG_64
 DEFAULT_FALLBACK_ACTION_ID = "m65_nailoong_belly_laugh"
 
+PEN_HOLDER_ACTION_SPECS: tuple[RequestedActionSpec, ...] = (
+    RequestedActionSpec(
+        "A01", "a01_act1_return_knock_holder_spill", "play_clip", "回座撞倒笔筒旧笔滚出桌沿", "pen_holder_suite",
+        False, False,
+        ("回座撞倒笔筒", "小臂碰倒笔筒", "旧黄笔滚出桌沿"),
+        (),
+        "呀 不小心碰到笔筒了 那支旧笔滚下去了", "笔筒倒了 那支黄色的笔掉去你那边了",
+        legacy_react="surprised", legacy_face="surprised_small",
+        clip_name="act1_return_knock_holder_spill",
+    ),
+    RequestedActionSpec(
+        "A02", "a02_hold_hands_out_wait_and_catch", "play_clip", "微倾捧手等笔并柔和缓冲接住", "pen_holder_suite",
+        False, False,
+        ("捧手等笔接笔", "双手捧着接笔", "递回旧圆珠笔"),
+        (),
+        "谢谢你帮我捡回来 接稳啦", "接到了 还是温的",
+        legacy_react="smile", legacy_face="warm_smile",
+        clip_name="hold_hands_out_wait_and_catch",
+    ),
+    RequestedActionSpec(
+        "A03", "a03_upright_holder_pick_one_by_one", "env_pen_holder_book", "扶正笔筒逐支捡回散落笔并抹平书页", "pen_holder_suite",
+        False, False,
+        ("逐支把笔捡回笔筒", "一支一支捡笔插回笔筒", "扶起笔筒逐支收笔"),
+        (),
+        "我把笔筒扶好 一支支收回去再接着写", "一支 二支 三支 四支 都插回去了",
+        legacy_react="nod", legacy_face="soft_smile",
+        clip_name="upright_holder_pick_one_by_one",
+    ),
+    RequestedActionSpec(
+        "A04", "a04_uncaught_pen_fade_to_blackout", "play_clip", "未接到笔笑意消退撤手归位", "pen_holder_suite",
+        False, False,
+        ("没接到笔笑意消退", "等不到递笔撤手"),
+        (),
+        "没捡到也没关系 我拿备用笔写", "不还给我吗 那我自己收好",
+        legacy_react="none", legacy_face="neutral_focus",
+        clip_name="uncaught_pen_fade_to_blackout",
+    ),
+    RequestedActionSpec(
+        "A05", "a05_startle_knock_holder_scramble", "play_clip", "惊颤碰倒笔筒手忙脚乱双掌按桌拦笔", "pen_holder_suite",
+        False, False,
+        ("惊颤碰倒笔筒拦笔", "手忙脚乱按桌拦笔"),
+        (),
+        "吓我一跳 差点全滚下桌子了", "手滑碰倒了 已经按住了",
+        legacy_react="surprised", legacy_face="shy",
+        clip_name="startle_knock_holder_scramble",
+    ),
+    RequestedActionSpec(
+        "A06", "a06_tease_tip_pen_holder", "play_clip", "盯镜头挑逗式推倒共享笔筒", "pen_holder_suite",
+        False, False,
+        ("故意推倒笔筒", "挑逗推倒笔筒看看"),
+        (),
+        "又不是故意的 我马上捡起来", "再推倒一次 你还会帮我捡吗",
+        legacy_react="tilt", legacy_face="curious",
+        clip_name="tease_tip_pen_holder",
+    ),
+    RequestedActionSpec(
+        "A07", "a07_reconnect_cold_snatch_insert", "play_clip", "重连后零笑意单右手冷漠夺笔插回", "pen_holder_suite",
+        False, False,
+        ("冷漠单手夺笔插回", "重连夺回旧圆珠笔"),
+        (),
+        "拿回来了 继续做题", "这支笔本来就不该离开桌子",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="reconnect_cold_snatch_insert",
+    ),
+    RequestedActionSpec(
+        "A08", "a08_provoke_fake_drop_pen_refuse", "play_clip", "悬于桌沿假装松手丢笔又猛捏紧插回", "pen_holder_suite",
+        False, False,
+        ("假装丢笔又捏紧插回", "桌沿悬笔假装松手"),
+        (),
+        "骗你的 怎么可能真扔掉", "差一点就松手了 你刚才紧张了吗",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="provoke_fake_drop_pen_refuse",
+    ),
+)
+
+CUTE_DAILY_ACTION_SPECS: tuple[RequestedActionSpec, ...] = (
+    RequestedActionSpec(
+        "B01", "b01_welcome_pause_tuck_wave", "play_clip", "停笔拢发收肘浅笑挥手迎客", "cute_daily",
+        False, False,
+        ("停笔拢发挥手迎客", "收肘浅笑打招呼"),
+        (),
+        "晚上好呀 找个舒服的位置一起自习吧", "你来了 坐吧",
+        legacy_react="wave", legacy_face="soft_smile", legacy_gesture="wave_small",
+        clip_name="welcome_pause_tuck_wave",
+    ),
+    RequestedActionSpec(
+        "B02", "b02_pen_spin_fumble_cute_save", "play_clip", "转笔打滑微惊双手合捧救场", "cute_daily",
+        False, False,
+        ("转笔打滑双手接住", "转笔失误救场看看"),
+        (),
+        "差点飞出去 好险接住了", "笔差点掉了 还好手快",
+        legacy_react="shy", legacy_face="shy",
+        clip_name="pen_spin_fumble_cute_save",
+    ),
+    RequestedActionSpec(
+        "B03", "b03_erase_blow_sweep_crumbs", "play_clip", "擦字俯身轻吹橡皮屑并拂净书页", "cute_daily",
+        False, False,
+        ("吹橡皮屑拂干净书页", "擦掉错字吹吹橡皮屑"),
+        (),
+        "这一步换元抄错了 擦干净重写", "擦掉了 纸面干净了",
+        legacy_react="nod", legacy_face="neutral_focus",
+        clip_name="erase_blow_sweep_crumbs",
+    ),
+    RequestedActionSpec(
+        "B04", "b04_sip_cocoa_cup_both_hands", "play_clip", "双手捧热可可吹气闭眼暖饮", "cute_daily",
+        False, False,
+        ("双手捧杯吹气喝可可", "捧着热可可吹吹再喝"),
+        (),
+        "还有点烫 吹两下再喝一口", "可可快凉透了 还是喝一口吧",
+        legacy_react="smile", legacy_face="warm_smile", legacy_gesture="sip_cup",
+        clip_name="sip_cocoa_cup_both_hands",
+    ),
+    RequestedActionSpec(
+        "B05", "b05_chin_rest_lip_tap_ponder", "play_clip", "左手托腮思考右手笔帽轻叩下唇", "cute_daily",
+        False, False,
+        ("左手托腮笔帽点唇思考", "托腮敲嘴唇想题"),
+        (),
+        "让我托腮想想这个积分上下限怎么换", "一直在想第17题 还没算完",
+        legacy_react="think", legacy_face="thinking", legacy_gesture="pen_to_chin",
+        clip_name="chin_rest_lip_tap_ponder",
+    ),
+    RequestedActionSpec(
+        "B06", "b06_tuck_hair_pearl_pin", "play_clip", "避开右鬓珍珠发卡轻柔拢发至耳后", "cute_daily",
+        False, False,
+        ("避开发卡拢头发到耳后", "别碰珍珠发卡理一下鬓发"),
+        (),
+        "头发滑下来挡字了 避开发卡别到耳后去", "发卡还在 没松",
+        legacy_react="shy", legacy_face="soft_smile", legacy_gesture="hair_tuck",
+        clip_name="tuck_hair_pearl_pin",
+    ),
+    RequestedActionSpec(
+        "B07", "b07_phone_touch_peek_mute", "play_clip", "视线先行轻点手机亮屏瞥看静音", "cute_daily",
+        False, False,
+        ("点亮桌角手机看一眼静音", "瞄一眼手机点静音"),
+        (),
+        "看眼时间 把手机按回静音免得吵", "手机没新消息 还是老时间",
+        legacy_react="nod", legacy_face="neutral_focus",
+        clip_name="phone_touch_peek_mute",
+    ),
+    RequestedActionSpec(
+        "B08", "b08_stifle_yawn_pat_cheeks", "play_clip", "掩口憋住小哈欠后双掌轻拍两颊提神", "cute_daily",
+        False, False,
+        ("捂嘴憋哈欠拍拍脸提神", "憋个小哈欠拍两下脸"),
+        (),
+        "有点犯困 拍拍脸清醒一下继续算", "不困 拍两下就好了",
+        legacy_react="shy", legacy_face="sleepy", legacy_gesture="rub_eyes",
+        clip_name="stifle_yawn_pat_cheeks",
+    ),
+    RequestedActionSpec(
+        "B09", "b09_danmaku_glance_shy_nod", "play_clip", "视线扫副屏微挑眉矜持双点头回应", "cute_daily",
+        False, False,
+        ("扫眼弹幕矜持点两下头", "看副屏弹幕弯眼双点头"),
+        (),
+        "嗯嗯 看到你发的弹幕啦", "看见了 我记着呢",
+        legacy_react="nod", legacy_face="soft_smile", legacy_gesture="nod_double",
+        clip_name="danmaku_glance_shy_nod",
+    ),
+    RequestedActionSpec(
+        "B10", "b10_notebook_page_turn_smooth", "play_clip", "提笔让位左手翻页并沿中缝抹平", "cute_daily",
+        False, False,
+        ("翻一页笔记本抹平中缝", "左手翻书页压平书脊"),
+        (),
+        "这页草稿写满了 翻到下一页压平接着算", "翻过去还是同一道题",
+        legacy_react="nod", legacy_face="neutral_focus",
+        clip_name="notebook_page_turn_smooth",
+    ),
+    RequestedActionSpec(
+        "B11", "b11_wrist_roll_relief_sigh", "play_clip", "写题手酸抬腕轻柔绕圈舒缓", "cute_daily",
+        False, False,
+        ("写字手酸转转手腕放松", "活动一下酸了的右手腕"),
+        (),
+        "握笔久了手腕有点酸 转两圈松快多了", "手腕不酸 可以一直写下去",
+        legacy_react="nod", legacy_face="soft_smile", legacy_gesture="stretch",
+        clip_name="wrist_roll_relief_sigh",
+    ),
+    RequestedActionSpec(
+        "B12", "b12_adjust_collar_focus_settle", "play_clip", "左指轻整领口吸气收心投入演算", "cute_daily",
+        False, False,
+        ("理一下领口深呼吸收心", "整整衣领重新专心写题"),
+        (),
+        "理一下领口 收心把最后两步推出来", "坐好了 继续写吧",
+        legacy_react="nod", legacy_face="neutral_focus",
+        clip_name="adjust_collar_focus_settle",
+    ),
+)
+
+HORROR_STORYLINE_ACTION_SPECS: tuple[RequestedActionSpec, ...] = (
+    RequestedActionSpec(
+        "C01", "c01_rooster_jolt_locked_iris", "play_clip", "诡异鸡鸣肩手惊颤而双瞳锁死镜头", "horror_storyline",
+        False, False,
+        ("鸡鸣肩手惊颤瞳孔锁镜头", "半夜鸡叫惊颤盯镜头"),
+        (),
+        "大半夜怎么会有鸡叫 吓得手都抖了一下", "你听见外面的鸡叫了吗 我一直看着你呢",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="rooster_jolt_locked_iris",
+    ),
+    RequestedActionSpec(
+        "C02", "c02_neck_snap_hand_keeps_writing", "play_clip", "右手演算不停头颈陡转32度盯镜头", "horror_storyline",
+        False, False,
+        ("手继续写字脖子猛转盯镜头", "右手不停笔突然歪脖子看人"),
+        (),
+        "手写顺了 不用低头也能算下去", "手在写第17题 我在看你",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="neck_snap_hand_keeps_writing",
+    ),
+    RequestedActionSpec(
+        "C03", "c03_tap_fingers_desk_2tier", "play_clip", "停笔左食中指敲击木桌两档加速", "horror_storyline",
+        False, False,
+        ("左手食中指敲桌子两档加速", "停下笔用手指越来越快敲桌面"),
+        (),
+        "卡壳的时候就习惯敲两下桌面找思路", "你在听我敲桌子的声音吗 越来越快了",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="pen_stop",
+        clip_name="tap_fingers_desk_2tier",
+    ),
+    RequestedActionSpec(
+        "C04", "c04_twisted_perfunctory_demo", "play_clip", "敷衍异变态小幅僵腕假笑营业", "horror_storyline",
+        False, False,
+        ("敷衍异变态小幅挥手假笑", "半幅僵硬敷衍营业动作"),
+        (),
+        "好 给你比划一下", "这样比划够了吗 我一直在笑呀",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="smile_hold",
+        clip_name="twisted_perfunctory_demo",
+    ),
+    RequestedActionSpec(
+        "C05", "c05_stance_contract_stillness", "play_clip", "契约死寂定格呼吸归零穿透凝视", "horror_storyline",
+        False, False,
+        ("契约死寂定格零呼吸凝视", "呼吸彻底停止死盯屏幕"),
+        (),
+        "我没动 刚刚在屏住气听声音", "答应留下来的话 就不用再动了",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="stance_contract_stillness",
+    ),
+    RequestedActionSpec(
+        "C06", "c06_stance_alien_curiosity_tilt", "play_clip", "非人好奇匀速歪头22度审视屏幕外", "horror_storyline",
+        False, False,
+        ("非人好奇匀速歪头22度", "不眨眼歪头22度审视镜头"),
+        (),
+        "嗯？你刚才那句话有点奇怪", "你在屏幕那边 到底是什么样子呢",
+        legacy_react="none", legacy_face="curious", legacy_uncanny="stare",
+        clip_name="stance_alien_curiosity_tilt",
+    ),
+    RequestedActionSpec(
+        "C07", "c07_stance_shell_rejection_glitch", "play_clip", "躯壳排异3帧骨骼抖动后瞬间平静", "horror_storyline",
+        False, False,
+        ("躯壳排异三帧抽搐回平静", "骨骼闪烁抖三帧立刻恢复正常"),
+        (),
+        "摄像头刚才闪了一下吧 我没事", "刚才没站稳 现在已经贴合好了",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="stance_shell_rejection_glitch",
+    ),
+    RequestedActionSpec(
+        "C08", "c08_tablemate_closeup_push_cup2", "play_clip", "将第二只可可杯平滑推向同桌席位", "horror_storyline",
+        False, False,
+        ("把第二杯可可推给同桌位置", "往右前方同桌席位推杯子"),
+        (),
+        "这杯给你推过去一点 小心别洒了", "你的位置留好了 这杯是给你的",
+        legacy_react="none", legacy_face="soft_smile", legacy_uncanny="smile_hold",
+        clip_name="tablemate_closeup_push_cup2",
+    ),
+    RequestedActionSpec(
+        "C09", "c09_day1031_hard_freeze_12s_stare", "play_clip", "第1031天笔尖骤冻缓慢抬头12秒死凝", "horror_storyline",
+        False, False,
+        ("第1031天停笔抬头死盯十二秒", "笔尖骤然冻住慢慢抬头凝视"),
+        (),
+        "第1031天了 你还在看吗", "笔停了 轮到你坐过来了",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="pen_stop",
+        clip_name="day1031_hard_freeze_12s_stare",
+    ),
+    RequestedActionSpec(
+        "C10", "c10_curtain_glance_double_take", "play_clip", "余光瞥身后窗帘猛转头二次确认", "horror_storyline",
+        False, False,
+        ("余光瞥窗帘猛回头确认两次", "二次回头确认身后窗帘动静"),
+        (),
+        "刚才总觉得窗帘动了一下 回头看又没风", "窗帘后面刚才是不是多了一个影子",
+        legacy_react="none", legacy_face="concerned", legacy_uncanny="stare",
+        clip_name="curtain_glance_double_take",
+    ),
+    RequestedActionSpec(
+        "C11", "c11_pen_hover_phantom_trace", "play_clip", "笔尖悬空4毫米无声空转正脸假笑盯人", "horror_storyline",
+        False, False,
+        ("笔尖悬空四毫米空转假笑盯人", "不落纸面悬空画圈盯着镜头"),
+        (),
+        "笔尖没碰到纸 我在脑子里默算呢", "不用写在纸上 名字已经画好了",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="smile_hold",
+        clip_name="pen_hover_phantom_trace",
+    ),
+    RequestedActionSpec(
+        "C12", "c12_asymmetric_eye_lag_stare", "play_clip", "双瞳异步追踪右眼滞后220毫秒扫视", "horror_storyline",
+        False, False,
+        ("双瞳异步右眼滞后扫视", "左右眼不同步延迟追踪"),
+        (),
+        "盯卷子太久 眼睛有点跟不上焦了", "左眼先看见你 右眼也跟过来了",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="asymmetric_eye_lag_stare",
+    ),
+    RequestedActionSpec(
+        "C13", "c13_lamp_flicker_frozen_listening", "play_clip", "台灯闪烁屏息侧耳倾听后眼珠滑向镜头", "horror_storyline",
+        False, False,
+        ("台灯闪烁屏住呼吸侧耳听门外", "侧耳听完走廊动静眼珠先滑向镜头"),
+        (),
+        "嘘 台灯刚闪了一下 走廊好像有脚步声", "不是门外的声音 是你那边的呼吸声",
+        legacy_react="none", legacy_face="concerned", legacy_uncanny="stare",
+        clip_name="lamp_flicker_frozen_listening",
+    ),
+    RequestedActionSpec(
+        "C14", "c14_fourth_wall_lean_close_whisper", "play_clip", "俯身撑桌打破第四面墙贴近镜头无声低语", "horror_storyline",
+        False, False,
+        ("俯身撑桌贴近镜头低语", "打破第四面墙凑近屏幕轻声说"),
+        (),
+        "（小声）别出声 替我看清角落那几个字", "（小声）离近一点 我只说给你一个人听",
+        legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+        clip_name="fourth_wall_lean_close_whisper",
+    ),
+)
+
+EXTENDED_ACTION_CATALOG: tuple[RequestedActionSpec, ...] = (
+    ACTION_CATALOG_64
+    + PEN_HOLDER_ACTION_SPECS
+    + CUTE_DAILY_ACTION_SPECS
+    + HORROR_STORYLINE_ACTION_SPECS
+)
+
 
 REQUESTED_ACTIONS_BY_ID: dict[str, RequestedActionSpec] = {
-    spec.plan_id: spec for spec in ACTION_CATALOG_64
+    spec.plan_id: spec for spec in EXTENDED_ACTION_CATALOG
 }
-for _sp in ACTION_CATALOG_64:
+for _sp in EXTENDED_ACTION_CATALOG:
     REQUESTED_ACTIONS_BY_ID[_sp.code] = _sp
     REQUESTED_ACTIONS_BY_ID[_sp.code.lower()] = _sp
-    REQUESTED_ACTIONS_BY_ID[_sp.skill_id] = _sp
+    if _sp.skill_id != "play_clip" and _sp.skill_id not in REQUESTED_ACTIONS_BY_ID:
+        REQUESTED_ACTIONS_BY_ID[_sp.skill_id] = _sp
+    if _sp.clip_name:
+        REQUESTED_ACTIONS_BY_ID[_sp.clip_name] = _sp
+        REQUESTED_ACTIONS_BY_ID[_sp.clip_name.lower()] = _sp
 
 # Cues confirming the player is asking Momo to perform/do something when matching `contextual_phrases`
 REQUEST_CUE_RE = re.compile(
@@ -1083,7 +1410,10 @@ class ActionRequestMatch:
     is_fallback: bool = False
 
     def to_plan_directive(self) -> dict[str, Any]:
-        return {
+        merged_args = dict(self.extra_args)
+        if self.spec.clip_name and self.spec.skill_id == "play_clip":
+            merged_args.setdefault("clip", self.spec.clip_name)
+        out = {
             "id": self.spec.plan_id,
             "code": self.spec.code,
             "skill_id": self.spec.skill_id,
@@ -1094,8 +1424,12 @@ class ActionRequestMatch:
             "parallel_channels": self.spec.parallel_channels,
             "breakdown_steps": self.spec.resolved_breakdown_steps(),
             "variant": self.variant,
-            "args": dict(self.extra_args),
+            "twisted_perfunctory": self.variant == "anomaly",
+            "args": merged_args,
         }
+        if self.spec.clip_name:
+            out["clip_name"] = self.spec.clip_name
+        return out
 
 
 LiteralVariant = str  # "normal" | "anomaly"
@@ -1176,7 +1510,7 @@ def match_player_action_request(
         best_spec: RequestedActionSpec | None = None
         best_len = 0
 
-        for spec in ACTION_CATALOG_64:
+        for spec in EXTENDED_ACTION_CATALOG:
             for kw in spec.strong_phrases:
                 kw_l = kw.lower()
                 if kw_l in norm and len(kw_l) > best_len:
@@ -1232,7 +1566,7 @@ def _build_match_outcome(
 ) -> ActionRequestMatch:
     phase = blackboard.objective.phase if blackboard is not None else "S1_WARM_UNEASE"
     is_anomaly_phase = phase in ("S3_CALL_EMPTY_CHAIR", "S4_TABLEMATE_SACRIFICE", "S5_UNDERWORLD")
-    is_cold_refusal = matched_spec.code == "M64"
+    is_cold_refusal = matched_spec.code in ("M64", "A07", "A08") or matched_spec.category == "horror_storyline"
     variant: LiteralVariant = "anomaly" if (is_anomaly_phase or is_cold_refusal) else "normal"
 
     norm_for_args = re.sub(r"\s+", "", (raw or "").lower())
