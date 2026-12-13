@@ -720,10 +720,99 @@ ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
         parallel_channels=5,
         breakdown_steps=("① 耸肩弓背双举僵爪+向左僵直重踏横移", "② 双爪卡点抽动+向右僵直重踏横移逼近"),
     ),
+    RequestedActionSpec(
+        "M85", "m85_dorm_hoodie_happy_dance", "chan_lower_body", "宿舍盯屏跟跳破功快乐舞", "street_popular_dance",
+        True, True,
+        ("宿舍快乐舞", "宿舍盯屏舞", "宿舍破功舞", "偷拍破防舞", "卫衣宿舍舞", "盯屏跟跳舞", "破功蹲防舞"),
+        ("跳个宿舍舞", "来段宿舍跟跳"),
+        "我盯着旁边屏幕跟着跳啊 你别偷拍我", "看见你在拍我了 别看",
+        legacy_react="shy", legacy_face="shy_blush",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 侧身半蹲盯屏+过顶双拳交替拉绳捣锤",
+            "② 收肘胸前小碎拳搓摇+沉胯垂臂下摆蓄力",
+            "③ 双臂冲顶大开合45度斜上欢快波浪挥舞",
+            "④ 撤肘回胸错位架拳+鼻前双手合拢聚拍",
+            "⑤ 猛转头对镜头咧嘴灿笑+左高举右横摆",
+            "⑥ 绷不住破功垂手+背身抱头害羞深蹲躲镜头",
+        ),
+    ),
+
+    # ---- Category 11: 《新宝岛》全系列专题舞蹈（原版菱形步 + 猛男C位甩肚 + 仙人指路/狒狒挠头 + 秦王扫六合/龙卷风 + 全套串烧，M86-M90） ----
+    RequestedActionSpec(
+        "M86", "m86_shin_takarajima_diamond_step", "chan_lower_body", "原版新宝岛复古菱形舞步", "shin_takarajima_series",
+        True, True,
+        ("原版新宝岛", "鱼韵新宝岛", "新宝岛菱形步", "新宝岛啦啦队", "新宝岛复古跨步", "shintakarajima原版"),
+        ("跳个菱形步",),
+        "我看眼副屏把原版新宝岛的四拍菱形跨步对准", "一二三四 跨完了",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 四拍复古菱形跨步+左高右低啦啦队斜线臂",
+            "② 反向循环菱形回踏+右高左低啦啦队斜线臂",
+            "③ 双臂齐举过顶复古摇摆收拍",
+        ),
+    ),
+    RequestedActionSpec(
+        "M87", "m87_mengnan_shin_takarajima_c_debut", "chan_lower_body", "猛男版新宝岛C位死盯甩肚舞", "shin_takarajima_series",
+        True, True,
+        ("猛男版新宝岛", "猛男新宝岛", "新宝岛猛男", "猛男跳舞", "c位猛男", "猛男甩肚", "菲律宾猛男舞"),
+        ("学个猛男跳",),
+        "这个要全程面无表情盯镜头 我先看眼副屏拆拍", "我没笑 盯紧了吗",
+        legacy_react="none", legacy_face="neutral_focus",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 面无表情紧盯灵魂+岔腿马步鼓点顶胯甩肚",
+            "② 夺命死盯不眨眼+双臂交替猛男划船寸劲拳",
+            "③ 阔步压迫锁肩+单指灵魂锁定镜头",
+        ),
+    ),
+    RequestedActionSpec(
+        "M88", "m88_shin_takarajima_xianren_baboon", "chan_lower_body", "猛男新宝岛仙人指路与狒狒挠头", "shin_takarajima_series",
+        True, True,
+        ("仙人指路", "狒狒挠头", "新宝岛仙人指路", "新宝岛狒狒挠头", "双臂过顶随风摇摆"),
+        ("表演挠头摇摆",),
+        "名字怎么这么怪 我看眼副屏怎么一边岔腿摇摆一边挠头", "指完了 胳膊举得好酸",
+        legacy_react="none", legacy_face="neutral_focus",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 仙人指路：双腿岔开摆胯+右手一指冲天随风晃",
+            "② 狒狒挠头：岔腿随风大幅摇摆+双爪过顶疯狂挠头",
+        ),
+    ),
+    RequestedActionSpec(
+        "M89", "m89_shin_takarajima_qinwang_tornado", "chan_lower_body", "猛男新宝岛秦王扫六合与龙卷风摧毁停车场", "shin_takarajima_series",
+        True, True,
+        ("秦王扫六合", "龙卷风摧毁停车场", "新宝岛龙卷风", "猛男solo", "猛男横扫千军"),
+        ("来个龙卷风转圈",),
+        "等一下 我看眼副屏把横扫和三百六十度旋风拆开做", "停车场还在吗",
+        legacy_react="none", legacy_face="neutral_focus",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 秦王扫六合：沉胯拧腰+双臂宽幅横扫千军AOE",
+            "② 龙卷风摧毁停车场：双臂风车抡圆360度旋风转体",
+            "③ 旋风急停叉腰死盯镜头霸气定格",
+        ),
+    ),
+    RequestedActionSpec(
+        "M90", "m90_shin_takarajima_grand_medley", "chan_lower_body", "新宝岛全套王牌名场面大串烧", "shin_takarajima_series",
+        True, True,
+        ("新宝岛", "跳一段新宝岛", "新宝岛串烧", "完整版新宝岛", "新宝岛全套", "宝岛舞"),
+        ("来段宝岛", "跳个宝岛"),
+        "新宝岛那几个动作我先看眼副屏排好顺序整套跳", "整套跳完了 给你们比个心",
+        parallel_channels=5,
+        breakdown_steps=(
+            "① 原版新宝岛四拍复古菱形跨步+斜线啦啦队臂",
+            "② 猛男C位灵魂死盯+鼓点甩肚划船卡点拳",
+            "③ 左手狒狒挠头+右手仙人指路随风岔腿摇摆",
+            "④ 龙卷风旋身360度接破亿猛男双手比心ThankYou",
+        ),
+    ),
 )
 
 ACTION_CATALOG_70 = ACTION_CATALOG_64
 ACTION_CATALOG_84 = ACTION_CATALOG_64
+ACTION_CATALOG_85 = ACTION_CATALOG_64
+ACTION_CATALOG_90 = ACTION_CATALOG_64
 DEFAULT_FALLBACK_ACTION_ID = "m65_nailoong_belly_laugh"
 
 

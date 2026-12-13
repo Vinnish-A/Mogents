@@ -38,6 +38,12 @@ LowerBodyMove = Literal[
     "tribhanga_dunhuang_stand",
     "butterfly_cross_tap",
     "zombie_stiff_lurch",
+    "dorm_half_squat_bounce",
+    "dorm_camera_turn_bounce",
+    "dorm_turn_back_squat_hide",
+    "takarajima_diamond_step",
+    "mengnan_wide_horse_sway",
+    "mengnan_tornado_spin_360",
 ]
 
 TorsoCoreMove = Literal[
@@ -52,6 +58,12 @@ TorsoCoreMove = Literal[
     "level_shoulders_iso",
     "dunhuang_s_curve",
     "zombie_hunch",
+    "dorm_forward_groove",
+    "dorm_coil_dip_surge",
+    "dorm_crouch_curl",
+    "mengnan_belly_wave_thrust",
+    "mengnan_wind_sway_torso",
+    "mengnan_qinwang_sweep_twist",
 ]
 
 ArmChannelMove = Literal[
@@ -78,6 +90,21 @@ ArmChannelMove = Literal[
     "zombie_thriller_claw",
     "peace_v",
     "flower_spin",
+    "dorm_overhead_churn_pump",
+    "dorm_chest_speedbag_drop",
+    "dorm_sky_double_wave",
+    "dorm_face_clap_gather",
+    "dorm_laugh_high_pump",
+    "dorm_laugh_waist_sweep",
+    "dorm_shy_head_cover",
+    "takarajima_diag_cheer_high",
+    "takarajima_diag_cheer_low",
+    "mengnan_row_chest_punch",
+    "mengnan_xianren_sky_point",
+    "mengnan_baboon_head_scratch",
+    "mengnan_qinwang_aoe_sweep",
+    "mengnan_tornado_windmill_arm",
+    "mengnan_thankyou_heart",
 ]
 
 HeadGazeMove = Literal[
@@ -91,6 +118,10 @@ HeadGazeMove = Literal[
     "neck_slide_iso",
     "zombie_head_jerk",
     "flare_whip_spot",
+    "dorm_focus_side_screen",
+    "dorm_snap_camera_big_grin",
+    "dorm_break_laugh_duck",
+    "mengnan_soul_deadpan_stare",
 ]
 
 CIRCLE_NUMS = ("①", "②", "③", "④")
