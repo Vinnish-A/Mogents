@@ -21,6 +21,7 @@ MOMO_GESTURES = (
 )
 MOMO_UNCANNY = ("none", "stare", "smile_hold", "pen_stop", "echo")
 EYE_STATES = ("daily", "gaze", "anomaly")
+MOMO_STANCES = ("clingy_plea", "contract_stillness", "alien_curiosity", "shell_rejection")
 
 SPEECH_ACTS = (
     "greet",           # 打招呼 / 报到

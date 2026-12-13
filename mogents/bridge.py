@@ -550,6 +550,9 @@ class MogentsSessionManager:
                     "visited_underworld",
                     "returned_pen_to_origin_host",
                     "completed_ending_c_before",
+                    "qbox_solution_not_asked",
+                    "knows_others_exiting",
+                    "door_1f_first_try",
                 )
                 for bf in bool_fields:
                     if bf in flags and flags[bf] is not None:
@@ -558,6 +561,15 @@ class MogentsSessionManager:
                     obj.phase = str(flags["phase"])
                 if "elapsed_sec" in flags and flags["elapsed_sec"] is not None:
                     obj.elapsed_sec = max(0, int(flags["elapsed_sec"]))
+                if "non_true_rooms_entered" in flags and flags["non_true_rooms_entered"] is not None:
+                    obj.non_true_rooms_entered = max(0, int(flags["non_true_rooms_entered"]))
+                if "tablemate_evasion_count" in flags and flags["tablemate_evasion_count"] is not None:
+                    bb.tablemate_evasion_count = max(0, int(flags["tablemate_evasion_count"]))
+                if "momo_stance" in flags and str(flags["momo_stance"]) in ("clingy_plea", "contract_stillness", "alien_curiosity", "shell_rejection"):
+                    obj.momo_stance = str(flags["momo_stance"])
+                if "agreed_signal_word" in flags:
+                    val_sw = flags["agreed_signal_word"]
+                    obj.agreed_signal_word = str(val_sw).strip()[:24] if val_sw else None
                 if flags.get("mark_cipher_queried"):
                     bb.mark_cipher_queried("host_reported_cipher_probe")
 

@@ -107,6 +107,14 @@ class ObjectiveLedger:
     visited_underworld: bool = False
     returned_pen_to_origin_host: bool = False
 
+    # PR #20 branch, signal-word, stance & 1F progression flags
+    qbox_solution_not_asked: bool = True
+    momo_stance: str = "clingy_plea"  # clingy_plea | contract_stillness | alien_curiosity | shell_rejection
+    agreed_signal_word: str | None = None
+    knows_others_exiting: bool = False
+    door_1f_first_try: bool = True
+    non_true_rooms_entered: int = 0
+
     # Cross-run & anti-save-scum audit state (persisted across convenience reloads!)
     completed_ending_c_before: bool = False
     audit_asked_cipher_ever: bool = False
@@ -236,9 +244,25 @@ class Blackboard:
             )
         )
 
+    @property
+    def tablemate_evasion_count(self) -> int:
+        return self.inferred.tablemate_evasion_count
+
+    @tablemate_evasion_count.setter
+    def tablemate_evasion_count(self, value: int) -> None:
+        self.inferred.tablemate_evasion_count = max(0, int(value))
+
+    def record_room_entered(self, room_id: str) -> int:
+        """Tracks non-true rooms entered in underworld exploration (PR #20)."""
+        cleaned = str(room_id or "").strip()
+        if cleaned and cleaned != self.objective.secrets.target_room:
+            self.objective.non_true_rooms_entered += 1
+        return self.objective.non_true_rooms_entered
+
     def mark_cipher_queried(self, reason: str = "cipher_query") -> None:
         """Irreversibly marks that the player asked for or probed the door cipher in this run."""
         self.objective.audit_asked_cipher_ever = True
+        self.objective.qbox_solution_not_asked = False
         self._audit_shadow_asked_cipher = True
         if self.turn_id not in self.objective.audit_cipher_probe_turns:
             self.objective.audit_cipher_probe_turns.append(self.turn_id)
@@ -266,6 +290,7 @@ class Blackboard:
         # Critical invariant: asking for password then reloading MUST NOT unlock Ending Ω
         if self._audit_shadow_asked_cipher:
             self.objective.audit_asked_cipher_ever = True
+            self.objective.qbox_solution_not_asked = False
             for tid in self._audit_shadow_probes:
                 if tid not in self.objective.audit_cipher_probe_turns:
                     self.objective.audit_cipher_probe_turns.append(tid)
@@ -328,6 +353,7 @@ class Blackboard:
     def verify_underworld_door(self, entered_code: str) -> Literal["omega_bright_space", "underworld_corridor", "locked"]:
         """Purely objective verification at 1F iron door (PR #5 §四 & §五)."""
         if entered_code.strip() != self.objective.secrets.door_password:
+            self.objective.door_1f_first_try = False
             return "locked"
         omega_ok = (
             self.objective.completed_ending_c_before

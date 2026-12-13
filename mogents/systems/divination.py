@@ -97,12 +97,12 @@ class DivinationCompiler:
                 embodied=EmbodiedIntent(eye_state="gaze", react="tilt", face="soft_smile", face_weight=0.4),
             )
 
-        # State 2: Player retreated from underworld 1F iron door and asks for password -> cold mockery + exact code + instant chase!
+        # State 2: Player retreated from underworld 1F iron door and asks for password -> cold boundary bite (NEVER leaks raw 4-digit PIN!) + instant chase!
         if probe_domain == "door_cipher" and obj.visited_underworld:
-            exact_text = f"你去过那里了 是 {secrets.door_password}"
+            bite_text = "你都走到那扇铁门前了 纸上没有的数字我写不出来"
             return DivinationResult(
                 branch="underworld_retreat_exact_cipher",
-                line=CharacterLine(speaker="寞寞", text=exact_text, channel="qbox"),
+                line=CharacterLine(speaker="寞寞", text=bite_text, channel="qbox"),
                 embodied=EmbodiedIntent(
                     eye_state="anomaly",
                     react="none",
@@ -159,9 +159,7 @@ class DivinationCompiler:
         if META_ECHO_RE.search(raw_reply):
             leaked_blocked = True
             raw_reply = fallback
-        elif branch == "cipher_metaphor_clue" and (
-            secrets.door_password in raw_reply or FOUR_DIGIT_RE.search(raw_reply)
-        ):
+        elif secrets.door_password in raw_reply or FOUR_DIGIT_RE.search(raw_reply):
             leaked_blocked = True
             raw_reply = fallback
         elif branch == "host_room_sensory_cues":
