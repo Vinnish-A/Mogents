@@ -1,7 +1,8 @@
 """Dual-Protocol Embodied Motion Bridge (`Momo v5 vocab` <-> `Motions v2 Parallel Breakdown DSL`).
 
 Allows Mogents to drive Momo's legacy `vocab.json` fields while simultaneously compiling continuous
-`flow` step plans, `triggerSignal` preemptions, all 84 verified `requested_action` plans (`M01`–`M84`),
+`flow` step plans, `triggerSignal` preemptions, all 108 verified `requested_action` plans (`M01`–`M108`),
+all 34 physical pen-holder / aloof-cute daily / Act 1–5 horror storyline plans (`A01`–`A08`, `B01`–`B12`, `C01`–`C14`),
 and dynamic small-model 5-channel parallel `decomposed_action` plans for Motions (`mogents-bridge.js`).
 """
 from __future__ import annotations
@@ -21,13 +22,33 @@ REACT_TO_MOTIONS_DANMAKU_MOOD: dict[str, str] = {
     "concerned": "concerned",
     "surprised": "startle",
     "nod": "calm",
+    "wave": "warm",
     "none": "ignore",
 }
 
 GESTURE_TO_CLIP: dict[str, str] = {
-    "sip_cup": "sip_cocoa",
+    "sip_cup": "sip_cocoa_cup_both_hands",
     "point_monitor": "volume_reach",
-    "pen_to_chin": "write_listen_briefly",
+    "pen_to_chin": "chin_rest_lip_tap_ponder",
+    "wave_small": "welcome_pause_tuck_wave",
+    "hair_tuck": "tuck_hair_pearl_pin",
+    "rub_eyes": "stifle_yawn_pat_cheeks",
+    "nod_double": "danmaku_glance_shy_nod",
+    "stretch": "wrist_roll_relief_sigh",
+    # Direct physical pen-holder & storyline clip aliases
+    "knock_pen_holder": "act1_return_knock_holder_spill",
+    "hold_hands_wait_pen": "hold_hands_out_wait_and_catch",
+    "pickup_pens_one_by_one": "upright_holder_pick_one_by_one",
+    "uncaught_pen_fade": "uncaught_pen_fade_to_blackout",
+    "startle_knock_holder": "startle_knock_holder_scramble",
+    "tease_tip_holder": "tease_tip_pen_holder",
+    "cold_snatch_pen": "reconnect_cold_snatch_insert",
+    "provoke_fake_drop_pen": "provoke_fake_drop_pen_refuse",
+    "tap_fingers_2tier": "tap_fingers_desk_2tier",
+    "rooster_jolt": "rooster_jolt_locked_iris",
+    "neck_snap_write": "neck_snap_hand_keeps_writing",
+    "push_tablemate_cup": "tablemate_closeup_push_cup2",
+    "day1031_freeze_stare": "day1031_hard_freeze_12s_stare",
 }
 
 
@@ -53,6 +74,7 @@ class MotionBridge:
         *,
         preempt_reason: str | None = None,
         tip_pen_holder: bool = False,
+        story_clip: str | None = None,
         curtain_anomaly_level: int = 0,
         requested_action: dict[str, Any] | None = None,
         decomposed_action: dict[str, Any] | None = None,
@@ -68,13 +90,16 @@ class MotionBridge:
         if curtain_anomaly_level > 0:
             steps.append(f"curtain_anomaly(layer_{min(3, curtain_anomaly_level)})")
 
-        if tip_pen_holder:
+        if story_clip:
+            resolved_clip = GESTURE_TO_CLIP.get(story_clip, story_clip)
+            steps.append(f"play_clip({resolved_clip})")
+        elif tip_pen_holder:
             steps.append("play_clip(tease_tip_pen_holder)")
         elif intent.react != "none":
             mood = REACT_TO_MOTIONS_DANMAKU_MOOD.get(intent.react, "calm")
             steps.append(f"react_danmaku({mood})")
 
-        if intent.gesture and intent.gesture in GESTURE_TO_CLIP:
+        if not story_clip and intent.gesture and intent.gesture in GESTURE_TO_CLIP:
             steps.append(f"play_clip({GESTURE_TO_CLIP[intent.gesture]})")
 
         steps.append("resume_activity")
@@ -85,21 +110,33 @@ class MotionBridge:
             (requested_action and requested_action.get("leave_chair"))
             or (decomposed_action and decomposed_action.get("leave_chair", True))
         )
+        is_anomaly = bool(
+            intent.eye_state == "anomaly"
+            or (requested_action and requested_action.get("variant") == "anomaly")
+            or (decomposed_action and decomposed_action.get("variant") == "anomaly")
+        )
         fixture = "study_room" if leaves_chair else "desk_stream"
         plan: dict[str, Any] = {
             "version": 2,
             "fixture": fixture,
             "flow": not has_special_action,
             "overlap": 0.22,
-            "eye_state": intent.eye_state,
+            "eye_state": "anomaly" if is_anomaly else intent.eye_state,
             "face": {"preset": intent.face, "weight": intent.face_weight},
             "desync_pause_ms": intent.desync_pause_ms,
+            "twisted_perfunctory": is_anomaly,
             "steps": steps,
         }
         if requested_action:
-            plan["requested_action"] = dict(requested_action)
+            req_copy = dict(requested_action)
+            if is_anomaly:
+                req_copy.setdefault("twisted_perfunctory", True)
+            plan["requested_action"] = req_copy
         if decomposed_action:
-            plan["decomposed_action"] = dict(decomposed_action)
+            dec_copy = dict(decomposed_action)
+            if is_anomaly:
+                dec_copy.setdefault("twisted_perfunctory", True)
+            plan["decomposed_action"] = dec_copy
         if preempt_reason:
             plan["trigger_signal"] = {
                 "signal": preempt_reason,
