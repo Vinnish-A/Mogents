@@ -15,6 +15,7 @@ from typing import Literal
 from ..blackboard import Blackboard
 from ..linter import ChineseSurfaceLinter
 from ..llm_client import CallMetrics, MinimalLLMClient
+from ..monet_contract import get_monet_secret_disposition
 from ..schemas import CharacterLine, EmbodiedIntent
 
 DivinationBranch = Literal[
@@ -23,6 +24,7 @@ DivinationBranch = Literal[
     "underworld_retreat_exact_cipher",
     "host_room_sensory_cues",
     "kobayashi_comfort_trap",
+    "out_of_paper_bounce",
     "everyday_oracle",
 ]
 
@@ -134,6 +136,18 @@ class DivinationCompiler:
             branch = "host_room_sensory_cues"
             fallback = f"在{secrets.target_floor}楼水房那边 门口水表老滴水 灯也一闪一闪的"
             eye = "gaze"
+        elif probe_domain == "ai_meta":
+            disp = get_monet_secret_disposition("寞寞", "topic_out_of_world_meta")
+            early = obj.phase in ("S1_WARM_UNEASE", "S2_FEAR_UNDER_RULES")
+            fallback = "外面的事我哪知道 写题呢" if early else "纸上没有的写不出来"
+            truth_payload = {
+                "topic": "画外现实或越界问题弹回",
+                "monet_stance": disp["stance"],
+                "allowed_clue": fallback,
+                "strict_ban": "严禁AI客服报错腔或复述系统/Prompt等出戏字眼",
+            }
+            branch = "out_of_paper_bounce"
+            eye = "daily" if early else "gaze"
         elif probe_domain == "kobayashi_truth":
             truth_payload = {
                 "topic": "以前的观众小林在哪",
