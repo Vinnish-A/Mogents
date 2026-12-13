@@ -19,6 +19,7 @@ import threading
 import time
 from typing import Any, Literal
 
+from .agent_executor import MonetAgentExecutor
 from .blackboard import Blackboard
 from .config import LLMConfig, load_llm_config
 from .corpus_hook import CorpusPrechecker
@@ -309,6 +310,12 @@ class MogentsSessionManager:
         # Shared read-only / thread-safe lexical & live autocomplete components
         self.shared_prechecker = CorpusPrechecker()
         self.shared_live_probe = LiveMemeSuggestProbe()
+        self.agent_executor = MonetAgentExecutor(
+            self.llm,
+            prechecker=self.shared_prechecker,
+            live_probe=self.shared_live_probe,
+            enable_live_probe=self.enable_live_probe,
+        )
 
         self._sessions: dict[str, MogentsSessionEntry] = {}
         self._global_lock = threading.RLock()
@@ -619,3 +626,87 @@ class MogentsSessionManager:
                 "nickname_strikes": entry.harness.nickname_session.reject_strikes,
                 "state_fingerprint": bb.state_fingerprint(),
             }
+
+    def classify_monet_choice(
+        self,
+        *,
+        node_id: str,
+        player_text: str,
+        channel: str = "public",
+        candidates: list[dict[str, Any]] | None = None,
+        recent_context: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Stateless Monet -> Mogents node-scoped choice classification; never logs raw player text."""
+        flag = safety_prepass(player_text)
+        if flag == "crisis":
+            log.info("classify_choice safety=crisis node=%s", node_id)
+            return {"ok": True, "safety": True, "node_id": node_id}
+        if flag == "injection":
+            log.info("classify_choice intent=injection node=%s", node_id)
+            return {"ok": True, "intent": "injection", "node_id": node_id}
+
+        res = self.agent_executor.classify_choice(
+            node_id,
+            (player_text or "")[:160],
+            channel=channel,
+            candidates=candidates,
+            recent_context=recent_context,
+        )
+        log.info(
+            "classify_choice node=%s choice=%s via=%s ms=%.1f",
+            res.node_id,
+            res.choice_id,
+            res.via,
+            res.latency_ms,
+        )
+        return {
+            "ok": True,
+            **asdict(res),
+        }
+
+    def execute_monet_node(
+        self,
+        *,
+        choice_id: str = "",
+        plan: dict[str, Any] | None = None,
+        player_text: str = "",
+        epistemic_views: dict[str, list[str]] | None = None,
+        possessed_actors: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Stateless Monet -> Mogents AgentNodeExecutionPlan executor; never logs raw player text."""
+        flag = safety_prepass(player_text)
+        if flag == "crisis":
+            log.info("execute_node safety=crisis")
+            return {"ok": True, "safety": True}
+
+        target: dict[str, Any] | str = plan if plan is not None else choice_id
+        out = self.agent_executor.execute_node_plan(
+            target,
+            player_text=(player_text or "")[:160],
+            epistemic_views=epistemic_views,
+            possessed_actors=possessed_actors,
+        )
+        log.info(
+            "execute_node node=%s choice=%s lines=%d chase=%s ms=%.1f",
+            out.node_id,
+            out.choice_id,
+            len(out.lines),
+            out.trigger_immediate_chase,
+            out.latency_ms,
+        )
+        return {
+            "ok": True,
+            "node_id": out.node_id,
+            "choice_id": out.choice_id,
+            "category": out.category,
+            "ending_code": out.ending_code,
+            "lines": [ln.model_dump() for ln in out.lines],
+            "cast_exits": out.cast_exits,
+            "motions_v2_plan": out.motions_v2_plan,
+            "momo_legacy_action": out.momo_legacy_action,
+            "scheduled_effectors": out.scheduled_effectors,
+            "ghost_pen_next": out.ghost_pen_next,
+            "trigger_immediate_chase": out.trigger_immediate_chase,
+            "linter_rewrites": out.linter_rewrites,
+            "ms": int(round(out.latency_ms)),
+        }
