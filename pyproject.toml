@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mogents"
-version = "0.2.0"
-description = "State-driven narrative agent harness, anti-deconstruction director & FastAPI service for Momo v5 & Motions v2"
+version = "0.3.0"
+description = "Decoupled Agent Node Action Executor, Live Meme/Pinyin Radar & Chinese Surface Linter for Monet, Momo v5 & Motions v2"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -28,3 +28,6 @@ include = ["mogents*"]
 
 [tool.setuptools.package-data]
 mogents = ["data/*.json", "data/eval/*.jsonl"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
