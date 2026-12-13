@@ -44,6 +44,16 @@ LowerBodyMove = Literal[
     "takarajima_diamond_step",
     "mengnan_wide_horse_sway",
     "mengnan_tornado_spin_360",
+    "fn_floss_hip_swing",
+    "fn_orange_knee_twist",
+    "fn_take_l_kick_hop",
+    "fn_griddy_heel_tap",
+    "fn_hype_shoot_hop",
+    "fn_best_mates_kick_step",
+    "fn_carlton_step_sway",
+    "fn_squat_cossack_kick",
+    "fn_tpose_rigid_stand",
+    "fn_jubilation_tippy_taps",
 ]
 
 TorsoCoreMove = Literal[
@@ -64,6 +74,11 @@ TorsoCoreMove = Literal[
     "mengnan_belly_wave_thrust",
     "mengnan_wind_sway_torso",
     "mengnan_qinwang_sweep_twist",
+    "fn_floss_counter_torso",
+    "fn_orange_torso_pump",
+    "fn_griddy_lean_drop",
+    "fn_laugh_throw_back",
+    "fn_tpose_statue_spine",
 ]
 
 ArmChannelMove = Literal[
@@ -106,6 +121,29 @@ ArmChannelMove = Literal[
     "mengnan_qinwang_aoe_sweep",
     "mengnan_tornado_windmill_arm",
     "mengnan_thankyou_heart",
+    "fn_default_barrel_roll",
+    "fn_default_cross_arms",
+    "fn_floss_arm_sweep",
+    "fn_orange_alternating_whip",
+    "fn_take_l_forehead",
+    "fn_griddy_swing_back",
+    "fn_griddy_eye_goggles",
+    "fn_hype_hammer_pump",
+    "fn_best_mates_rainbow",
+    "fn_carlton_swing",
+    "fn_pony_lasso_whirl",
+    "fn_pony_rein_hold",
+    "fn_crown_pillow_present",
+    "fn_crown_one_finger",
+    "fn_laugh_point_mock",
+    "fn_laugh_belly_hold",
+    "fn_tpose_horizontal_arm",
+    "fn_make_rain_stack",
+    "fn_make_rain_flick",
+    "fn_slow_clap_hand",
+    "fn_tactical_salute",
+    "fn_waterworks_wipe_tears",
+    "fn_jubilation_sky_fists",
 ]
 
 HeadGazeMove = Literal[
@@ -123,6 +161,10 @@ HeadGazeMove = Literal[
     "dorm_snap_camera_big_grin",
     "dorm_break_laugh_duck",
     "mengnan_soul_deadpan_stare",
+    "fn_smug_taunt_grin",
+    "fn_donkey_laugh_head",
+    "fn_fake_cry_sob",
+    "fn_sarcastic_half_lid",
 ]
 
 CIRCLE_NUMS = ("①", "②", "③", "④")
