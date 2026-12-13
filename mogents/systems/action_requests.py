@@ -776,8 +776,9 @@ ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
         legacy_react="none", legacy_face="neutral_focus",
         parallel_channels=5,
         breakdown_steps=(
-            "① 仙人指路：双腿岔开摆胯+右手一指冲天随风晃",
-            "② 狒狒挠头：岔腿随风大幅摇摆+双爪过顶疯狂挠头",
+            "① 仙人指路：44cm深马步蹲跳顶胯+右手一指笔直刺苍穹",
+            "② 狒狒挠头(左顶右肋)：深马步反倾晃胯+左爪高拱挠头顶右爪狂挠肋侧",
+            "③ 狒狒挠头(换手右顶左肋)：死盯镜头歪头迎爪+右爪过顶狂挠左爪挠左肋",
         ),
     ),
     RequestedActionSpec(
@@ -1040,9 +1041,9 @@ ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
         "我看眼副屏学一下猩猩屈膝挠头摆胯", "挠完了 你在笑什么",
         parallel_channels=1,
         breakdown_steps=(
-            "① 宽马步屈膝弹跳摆胯+左爪挠头顶右爪挠肋侧",
-            "② 换边晃胯+右手绕后脑勺挠头左爪挠左肋",
-            "③ 收爪立正平顺归位",
+            "① 44cm深马步蹲跳大幅顶胯+左爪高拱挠头顶右爪挠肋侧",
+            "② 换手对称狂挠：右臂高拱挠头顶左爪狂挠左肋+死盯歪头迎爪",
+            "③ 收爪并步立正平顺归位",
         ),
     ),
 )
@@ -1057,11 +1058,11 @@ DEFAULT_FALLBACK_ACTION_ID = "m65_nailoong_belly_laugh"
 
 PEN_HOLDER_ACTION_SPECS: tuple[RequestedActionSpec, ...] = (
     RequestedActionSpec(
-        "A01", "a01_act1_return_knock_holder_spill", "play_clip", "回座撞倒笔筒旧笔滚出桌沿", "pen_holder_suite",
+        "A01", "a01_act1_return_knock_holder_spill", "play_clip", "拉椅回座碰桌震倒笔筒旧笔滚出桌沿", "pen_holder_suite",
         False, False,
-        ("回座撞倒笔筒", "小臂碰倒笔筒", "旧黄笔滚出桌沿"),
+        ("回座撞倒笔筒", "拉椅撞桌震倒笔筒", "膝盖碰桌震倒笔筒", "旧黄笔滚出桌沿"),
         (),
-        "呀 不小心碰到笔筒了 那支旧笔滚下去了", "笔筒倒了 那支黄色的笔掉去你那边了",
+        "呀 刚拉椅子坐下不小心撞到桌子把笔筒震倒了", "桌子震了一下笔筒倒了 那支黄色的笔掉去你那边了",
         legacy_react="surprised", legacy_face="surprised_small",
         clip_name="act1_return_knock_holder_spill",
     ),
