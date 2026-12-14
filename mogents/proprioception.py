@@ -478,7 +478,7 @@ class ProprioceptiveModulator:
             "已凉透无热气" if (frame.cocoa_cold or act >= 2) else "温热冒白气"
         )
         brief_items.append(
-            f"当前躯壳体感：姿态={frame.posture}，刚进行的基础动作={frame.active_clip}（第3套第17题草稿第{frame.notebook_line + 1}行），桌角可可={cocoa_status}。"
+            f"你现在的状态：姿态={frame.posture}，刚进行的基础动作={frame.active_clip}（第3套第17题草稿第{frame.notebook_line + 1}行），桌角可可={cocoa_status}。"
         )
 
         mem_digest = ledger.build_memory_digest_for_momo()
@@ -488,7 +488,7 @@ class ProprioceptiveModulator:
         raw = (player_text or "").strip()
         in_ch = str(plan.get("input_channel") or plan.get("channel") or "public")
 
-        # 1-to-1 desync isolation & public-danmaku addressee disambiguation for all secondary cast
+        # 独立画面 desync isolation & public-danmaku addressee disambiguation for all secondary cast
         for act_item in plan.get("actor_actions", ()):
             aid = str(act_item["actor_id"])
             if aid == "寞寞":
@@ -504,12 +504,12 @@ class ProprioceptiveModulator:
                 if other_view:
                     cast_notes[aid] = (
                         addressee_guard
-                        + f"1-to-1独立投影：你自己的屏幕里寞寞正在「{other_view}」，没发生玩家说的异常；死守老观众暗规绝不对账拆穿。"
+                        + f"独立画面独立投影：你自己的屏幕里寞寞正在「{other_view}」，没发生玩家说的异常；死守老观众暗规绝不对账拆穿。"
                     )
                 else:
                     cast_notes[aid] = (
                         addressee_guard
-                        + "1-to-1独立投影：你屏幕里的寞寞一直在正常低头写题，绝不把玩家说的手或杯子当成你自己的，也不在公屏拆穿异常。"
+                        + "独立画面独立投影：你屏幕里的寞寞一直在正常低头写题，绝不把玩家说的手或杯子当成你自己的，也不在公屏拆穿异常。"
                     )
             elif addressee_guard:
                 cast_notes[aid] = addressee_guard
@@ -586,7 +586,7 @@ class ProprioceptiveModulator:
                 visage_id = cls._pick_visage(("subtle_mismatch", "gaze_curious"), env, visage_id)
                 desync_ms = _clamp_int(260, ds_lo, ds_hi)
                 brief_items.append(
-                    f"【跨读档肌肉残响】『{chosen_zh}』按理说你今天还没练过，但奇怪的是你根本没看副屏，手腕却自己顺着节拍比划出来了。"
+                    f"【隐约记得刚才做过的动作】『{chosen_zh}』按理说你今天还没练过，但奇怪的是你根本没看副屏，手腕却自己顺着节拍比划出来了。"
                     "随口轻声嘀咕一句『咦 我好像没练过怎么手自己会』，严禁提存档或读档。"
                 )
             elif rep_rank == 0:
@@ -687,11 +687,11 @@ class ProprioceptiveModulator:
                 desync_ms = _clamp_int(580, ds_lo, ds_hi)
                 if already_caught_drink:
                     brief_items.append(
-                        "【躯壳惯性记忆】玩家记得你前面端凉杯子的事又提起了。你停笔直视镜头，平淡说前面被他提醒后手已经按住了，只是这具身子骨以前的习惯偶尔还会自己跳一下。"
+                        "【平时做题的习惯记忆】玩家记得你前面端凉杯子的事又提起了。你停笔直视镜头，平淡说前面被他提醒后手已经按住了，只是这具身子骨以前的习惯偶尔还会自己跳一下。"
                     )
                 else:
                     brief_items.append(
-                        "【躯壳惯性自省】玩家点破那杯可可早凉了你却还在重复端杯。你停下笔抬头看他，不再找借口掩饰，平淡承认杯子早凉透了、只是这具身体的手还留着以前的习惯。"
+                        "【平时做题的习惯自省】玩家点破那杯可可早凉了你却还在重复端杯。你停下笔抬头看他，不再找借口掩饰，平淡承认杯子早凉透了、只是这具身体的手还留着以前的习惯。"
                     )
 
         elif raw and (frame.interrupted_clip or INTERRUPTED_CLIP_CALLOUT_RE.search(raw)):

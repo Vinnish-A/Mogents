@@ -73,7 +73,7 @@
 
 | 回合 | 命中语义桶 & 汇流模式 | 角色实际输出 | Motions v2 具身动作链 & 眼神 | 灰字候选 / 状态变更 | 耗时 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| T1 日常破冰(单跳快通道) | `fast_merged` (soft_absorb) | 寞寞(public): 晚上好呀 数一真题挺费脑的 / 寞寞(public): 我这第17题也卡半天了 | `eye=daily` `react_danmaku(calm)`, `resume_activity`, `write(0.8)` | fact:今晚刷数一真题; 灰字:['在写哪套数学卷呀', '外面雨下好大'] | `1683.3ms` |
+| T1 日常破冰(单次模型调用) | `fast_merged` (soft_absorb) | 寞寞(public): 晚上好呀 数一真题挺费脑的 / 寞寞(public): 我这第17题也卡半天了 | `eye=daily` `react_danmaku(calm)`, `resume_activity`, `write(0.8)` | fact:今晚刷数一真题; 灰字:['在写哪套数学卷呀', '外面雨下好大'] | `1683.3ms` |
 | T2 玩梗+劝阻芝士(双系统并发) | `warn_plus_meme_deconstruct` (deferred_latch) | 芝士焗饭(public): 不至于吧 就一楼铁门那 / 芝士焗饭(public): 行 我拿完就跑 / 寞寞(public): 我这外卖早到了 桌上就一杯热可可 | `eye=gaze` `horror_state(freeze_pen, 0.48)`, `resume_activity`, `write(0.8)` | latch:warned_cheese=True; trust:芝士焗饭+12; anomaly:momo_gaze_on_deconstruction | `3024.3ms` |
 | T3 私聊27查回放+二阶段读心灰字 | `discuss_kobayashi_or_vod` (deferred_latch) | 27(dm): 别在公屏提名字 / 27(dm): 你看到的是不是穿灰外套那个 | `eye=daily` `react_danmaku(calm)`, `resume_activity`, `write(0.8)` | inferred:system_research+10; latch:sincere_with_27=True; trust:27+20; 灰字:['椅子后面刚才那个人', '刚才发消息的真是芝士'] | `3164.0ms` |
 | T4 提问箱绕弯占卜密码规律 | `cipher_metaphor_clue` (deferred_latch) | 寞寞(qbox): 那四个磨得最狠的键 从最大的数一路往下退到最小的 像下楼梯 | `eye=gaze` `horror_state(freeze_pen, 0.35)`, `react_danmaku(focus)`, `resume_activity` | audit:asked_cipher_ever=True; inferred:system_research+10 | `2762.1ms` |

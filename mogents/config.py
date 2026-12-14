@@ -12,7 +12,7 @@ class LLMConfig:
     base_url: str
     api_key: str
     model: str = "deepseek-flash"
-    timeout_sec: float = 25.0
+    timeout_sec: float = 12.0
 
 
 def load_llm_config(secrets_path: str | os.PathLike[str] | None = None) -> LLMConfig:
