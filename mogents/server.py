@@ -2,7 +2,8 @@
 
 Exposes both:
 1. Decoupled `Monet` Agent Node Executor endpoints (`/classify-choice`, `/execute-node`) where `Monet` owns all
-   finite-state branching and `Mogents` executes bounded node classification, speech realization, & motion plans.
+   finite-state branching and `Mogents` executes bounded node classification, proprioceptive modulation,
+   5-layer session memory updates, speech realization, & motion plans.
 2. Backward-compatible `Momo` v5 session endpoints (`/session`, `/turn`, `/qbox`, `/nickname`, `/ghost-pen`,
    `/checkpoint`, `/verify-door`, `/forget`).
 """
@@ -40,13 +41,19 @@ class SessionInitReq(BaseModel):
 
 
 class ClassifyChoiceReq(BaseModel):
-    """Stateless `Monet -> Mogents` node-scoped choice classification request."""
+    """`Monet -> Mogents` node-scoped choice classification request."""
 
+    sid: str = ""
     node_id: str
     text: str = ""
     channel: str = "public"
     candidates: list[dict[str, Any]] | None = None
     recent_context: list[str] = Field(default_factory=list)
+
+    @field_validator("sid", mode="before")
+    @classmethod
+    def _v_sid(cls, v: Any) -> str:
+        return _clip(v, 48)
 
     @field_validator("node_id", mode="before")
     @classmethod
@@ -60,13 +67,21 @@ class ClassifyChoiceReq(BaseModel):
 
 
 class ExecuteNodeReq(BaseModel):
-    """Stateless `Monet -> Mogents` `AgentNodeExecutionPlan` realization request."""
+    """`Monet -> Mogents` `AgentNodeExecutionPlan` realization request with optional `sid` & 60 Hz `proprioception`."""
 
+    sid: str = ""
     choice_id: str = ""
     plan: dict[str, Any] | None = None
     text: str = ""
     epistemic_views: dict[str, list[str]] = Field(default_factory=dict)
     possessed_actors: list[str] = Field(default_factory=list)
+    proprioception: dict[str, Any] | None = None
+    detected_player_fact: str | None = None
+
+    @field_validator("sid", mode="before")
+    @classmethod
+    def _v_sid(cls, v: Any) -> str:
+        return _clip(v, 48)
 
     @field_validator("choice_id", mode="before")
     @classmethod
@@ -99,6 +114,7 @@ class MogentsTurnReq(BaseModel):
     alive: list[str] | None = None
     facts: list[str] | None = None
     state: dict[str, Any] | None = None
+    proprioception: dict[str, Any] | None = None
 
     @field_validator("sid", mode="before")
     @classmethod
@@ -178,10 +194,12 @@ def create_mogents_router(
             "ok": True,
             "engine": "mogents",
             "role": "agent_node_executor",
-            "version": "0.3.0",
+            "version": "0.4.0",
             "monet_schema": bundle["schema_version"],
             "monet_nodes": len(bundle["nodes"]),
             "monet_choice_plans": len(bundle["choice_execution_templates"]),
+            "monet_motions": len(bundle.get("motions", {})),
+            "monet_visages": len(bundle.get("visages", {})),
             "corpus_triggers": len(mgr.shared_prechecker.exact_map),
             "copypasta_templates": len(mgr.shared_prechecker.templates),
             "active_sessions": mgr.active_session_count,
@@ -197,6 +215,7 @@ def create_mogents_router(
                 channel=req.channel,
                 candidates=req.candidates,
                 recent_context=req.recent_context,
+                sid=req.sid,
             )
         except UnregisteredMonetContractError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -211,6 +230,9 @@ def create_mogents_router(
                 player_text=req.text,
                 epistemic_views=req.epistemic_views,
                 possessed_actors=req.possessed_actors,
+                sid=req.sid,
+                proprioception=req.proprioception,
+                detected_player_fact=req.detected_player_fact,
             )
         except UnregisteredMonetContractError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -246,6 +268,7 @@ def create_mogents_router(
             alive_regulars=req.alive,
             known_facts=req.facts,
             momo_state=req.state,
+            proprioception=req.proprioception,
         )
 
     @router.post("/qbox")
@@ -268,6 +291,7 @@ def create_mogents_router(
             alive_regulars=req.alive,
             known_facts=req.facts,
             momo_state=req.state,
+            proprioception=req.proprioception,
         )
 
     @router.post("/nickname")
