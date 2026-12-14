@@ -227,7 +227,7 @@ def test_catalog_has_all_84_unique_codes_breakdowns_and_spoken_replies() -> None
         assert len(b_steps) >= 2
         assert b_steps[0].startswith("①")
         for txt in (spec.normal_reply, spec.anomaly_reply):
-            assert "，" not in txt and "。" not in txt and "～" not in txt
+            assert " " not in txt and "。" not in txt and "～" not in txt
             diag = linter.clean_line(txt, actor_name="寞寞")
             assert not diag.hard_rejected, f"{spec.code} rejected by linter: {txt}"
             assert diag.cleaned == txt, f"{spec.code} modified by linter: {txt} -> {diag.cleaned}"
@@ -272,7 +272,7 @@ def test_every_single_84_action_via_session_manager(code: str) -> None:
 
     replies = res["beat"]["reply"]
     assert len(replies) == 1
-    assert "，" not in replies[0] and "。" not in replies[0]
+    assert " " not in replies[0] and "。" not in replies[0]
 
 
 def test_small_model_parallel_breakdown_decomposer_llm_and_compositional() -> None:
