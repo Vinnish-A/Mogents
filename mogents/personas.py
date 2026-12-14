@@ -2,8 +2,8 @@
 
 Decoupled responsibility:
 - Character identities, drives, epistemic blindspots, taboo words, and punctuation budgets live solely in `Monet`.
-- `Mogents` only compiles prefix-cache-friendly 'Speak Like a Real Person' (`说人话`) realization prompts
-  for executing `ActorSpeechAction` tasks.
+- `Mogents` compiles prefix-cache-friendly 'Speak Like a Real Person' (`说人话`) realization prompts
+  enriched with live proprioceptive & session-memory context for executing `ActorSpeechAction` tasks.
 """
 from __future__ import annotations
 
@@ -152,7 +152,12 @@ def get_persona_spec(actor_name: str) -> PersonaSpec:
     return PERSONAS[canonical]
 
 
-def build_character_system_prompt(actor_name: str, *, possessed: bool = False) -> str:
+def build_character_system_prompt(
+    actor_name: str,
+    *,
+    possessed: bool = False,
+    proprioceptive_note: str = "",
+) -> str:
     """Builds a prefix-cache-friendly system prompt from Monet's registered PersonaSpec."""
     spec = get_persona_spec(actor_name)
     possessed_override = ""
@@ -162,6 +167,11 @@ def build_character_system_prompt(actor_name: str, *, possessed: bool = False) -
             "此刻并不是活人本人在打字，而是直播间背后的东西借这个账号发一句报平安或宽慰的话。"
             "字面极其平静、通顺、礼貌，彻底去掉该角色平时的口癖（如不打 w、不抱怨），短促干净得让人发毛。"
         )
+    prop_block = (
+        f"\n【本拍具身体感与记忆上下文】\n{proprioceptive_note}\n"
+        if proprioceptive_note
+        else ""
+    )
     blindspot_block = "；".join(spec.blindspots)
     return (
         f"【角色：{spec.name}】\n{spec.who}\n"
@@ -169,7 +179,7 @@ def build_character_system_prompt(actor_name: str, *, possessed: bool = False) -
         f"认知边界：{blindspot_block}\n\n"
         f"{COMMON_HUMAN_CHINESE_RULES}\n\n"
         f"【{spec.name}的打字契约（Monet 注册）】\n{spec.typing_habit}\n\n"
-        f"{spec.contrastive_examples}{possessed_override}\n\n"
+        f"{spec.contrastive_examples}{prop_block}{possessed_override}\n\n"
         "【输出要求】\n"
         "只输出一个 JSON 对象：\n"
         '{"replies": ["短句1"], "recall_immediately": false, '
@@ -180,11 +190,18 @@ def build_character_system_prompt(actor_name: str, *, possessed: bool = False) -
     )
 
 
-def build_actor_action_prompt(action: dict[str, Any], *, possessed: bool = False) -> str:
+def build_actor_action_prompt(
+    action: dict[str, Any],
+    *,
+    possessed: bool = False,
+    proprioceptive_note: str = "",
+    own_recent_lines: list[str] | None = None,
+) -> str:
     """Builds a self-contained realization prompt directly from a Monet `ActorSpeechAction` dict."""
     actor_id = str(action["actor_id"])
+    canonical_id = resolve_monet_actor_id(actor_id)
     vl = action["voice_linter"]
-    examples = _SURFACE_CONTRAST_EXAMPLES.get(resolve_monet_actor_id(actor_id), "")
+    examples = _SURFACE_CONTRAST_EXAMPLES.get(canonical_id, "")
     forb = "".join(vl["forbidden_chars"])
     blindspots = "；".join(action.get("blindspots", ()))
     truth = action.get("truth_payload")
@@ -198,6 +215,23 @@ def build_actor_action_prompt(action: dict[str, Any], *, possessed: bool = False
             + (f"- 允许感官细节：{cues}\n" if cues else "")
             + f"- 绝对禁令：{truth['strict_ban']}\n"
         )
+
+    prop_section = ""
+    if proprioceptive_note:
+        header = (
+            "【本拍本体感知与记忆账本（身体动作已先行生效，台词必须与身体动作及记忆100%对齐）】"
+            if canonical_id == "寞寞"
+            else "【本拍现场因果与独立屏幕视角约束】"
+        )
+        prop_section = f"\n{header}\n{proprioceptive_note}\n"
+
+    anti_repeat_section = ""
+    if own_recent_lines:
+        prev_str = " / ".join(f"「{x}」" for x in own_recent_lines[-3:])
+        anti_repeat_section = (
+            f"\n【防复读记忆】你前几拍刚说过：{prev_str}；本拍换个自然角度回应，绝不原样复读上一句。\n"
+        )
+
     possessed_override = (
         "\n【异常接管态】非本人打字，彻底剥离日常口癖，平静短促。\n" if possessed else ""
     )
@@ -208,6 +242,6 @@ def build_actor_action_prompt(action: dict[str, Any], *, possessed: bool = False
         f"{COMMON_HUMAN_CHINESE_RULES}\n\n"
         f"【Monet 口癖契约】单条≤{vl['max_chars']}字；禁用符号：{forb}；{vl['stress_shift_rule']}\n"
         f"【当前拍倾向与指令】({action['disposition_stance']}) {action['speech_directive']}\n"
-        f"{truth_section}{examples}{possessed_override}\n\n"
+        f"{prop_section}{anti_repeat_section}{truth_section}{examples}{possessed_override}\n\n"
         '只输出 JSON：{"replies": ["一句完整自然短话"], "recall_immediately": false}'
     )

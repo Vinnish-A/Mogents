@@ -1,9 +1,10 @@
 """Dual-Protocol Embodied Motion Bridge (`Momo v5 vocab` <-> `Motions v2 Parallel Breakdown DSL`).
 
 Allows Mogents to drive Momo's legacy `vocab.json` fields while simultaneously compiling continuous
-`flow` step plans, `triggerSignal` preemptions, all 108 verified `requested_action` plans (`M01`–`M108`),
-all 34 physical pen-holder / aloof-cute daily / Act 1–5 horror storyline plans (`A01`–`A08`, `B01`–`B12`, `C01`–`C14`),
-and dynamic small-model 5-channel parallel `decomposed_action` plans for Motions (`mogents-bridge.js`).
+`flow` step plans, `triggerSignal` preemptions, all 109 verified `requested_action` plans (`M01`–`M109`),
+all physical pen-holder / aloof-cute daily / Act 1–5 horror storyline plans (`A01`–`A08`, `B01`–`B12`, `C01`–`C14`, `D01`–`D10`),
+dynamic small-model 5-channel parallel `decomposed_action` plans, and closed-loop proprioceptive `dynamics`,
+`skip_monitor_learn`, and `exclude_idle_groups` directives for Motions (`mogents-bridge.js`).
 """
 from __future__ import annotations
 
@@ -98,8 +99,11 @@ class MotionBridge:
         requested_action: dict[str, Any] | None = None,
         decomposed_action: dict[str, Any] | None = None,
         momo_stance: str | None = None,
+        dynamics: dict[str, Any] | None = None,
+        skip_monitor_learn: bool = False,
+        exclude_idle_groups: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Compiles a Motions `version: 2` plan supporting catalog `requested_action` & small-model `decomposed_action`."""
+        """Compiles a Motions `version: 2` plan supporting catalog `requested_action`, `decomposed_action`, and proprioceptive modulation."""
         steps: list[str] = []
 
         # Micro-desync horror effect: pen freezes while eyes lock onto camera first
@@ -137,6 +141,11 @@ class MotionBridge:
             or (requested_action and requested_action.get("variant") == "anomaly")
             or (decomposed_action and decomposed_action.get("variant") == "anomaly")
         )
+        eff_skip_learn = bool(
+            skip_monitor_learn
+            or (requested_action and requested_action.get("skip_monitor_learn"))
+            or (decomposed_action and decomposed_action.get("skip_monitor_learn"))
+        )
         fixture = "study_room" if leaves_chair else "desk_stream"
         plan: dict[str, Any] = {
             "version": 2,
@@ -149,15 +158,28 @@ class MotionBridge:
             "twisted_perfunctory": is_anomaly,
             "steps": steps,
         }
+        if dynamics:
+            plan["dynamics"] = dict(dynamics)
+        if eff_skip_learn:
+            plan["skip_monitor_learn"] = True
+        if exclude_idle_groups:
+            plan["exclude_idle_groups"] = list(exclude_idle_groups)
+
         if requested_action:
             req_copy = dict(requested_action)
             if is_anomaly:
                 req_copy.setdefault("twisted_perfunctory", True)
+            if eff_skip_learn:
+                req_copy["skip_monitor_learn"] = True
+                req_copy["learn_first"] = False
             plan["requested_action"] = req_copy
         if decomposed_action:
             dec_copy = dict(decomposed_action)
             if is_anomaly:
                 dec_copy.setdefault("twisted_perfunctory", True)
+            if eff_skip_learn:
+                dec_copy["skip_monitor_learn"] = True
+                dec_copy["learn_first"] = False
             plan["decomposed_action"] = dec_copy
         if preempt_reason:
             plan["trigger_signal"] = {

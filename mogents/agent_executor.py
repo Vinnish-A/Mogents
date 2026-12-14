@@ -1,16 +1,17 @@
 """Decoupled Agent Node Action Executor (`mogents/agent_executor.py`).
 
-Implements `Mogents`'s stripped-down, focused core responsibility under `monet.agent_protocol.v1`:
+Implements `Mogents`'s focused core responsibility under `monet.agent_protocol.v1`:
 - `Monet` owns all plot graphs, finite world state, character persona definitions, secret dispositions,
-  and reaction chord declarations.
-- `MonetAgentExecutor` executes ONLY the bounded Agent Node Actions dispatched by `Monet`:
-  1. `classify_choice`: Given a `Monet` `Supernode` (or live `AgentDecisionRequest` candidate list), combines
-     zero-embedding lexical/pinyin prechecking + live meme autocomplete probing + LLM semantic classification
-     to select ONE registered `choice_id` (never inventing unregistered branches).
-  2. `execute_actor_speech`: Realizes a single `ActorSpeechAction` under its `VoiceLinterSpec` and bounded
-     `TruthPayloadSpec` (blocking digit/meta leaks and enforcing 27's 1.4s public censorship).
-  3. `execute_node_plan`: Executes a full `AgentNodeExecutionPlan` (parallel multi-actor speech realization +
-     `EmbodiedActionSpec` compilation into `Motions` v2 / 5-channel parallel motion directives).
+  reaction chord declarations, and `EmbodiedEnvelopeSpec` safety boundaries.
+- `MonetAgentExecutor` executes ONLY the bounded Agent Node Actions dispatched by `Monet`, now with
+  closed-loop sensorimotor ordering:
+  1. `classify_choice`: Selects ONE registered `choice_id` and extracts any personal `detected_player_fact`.
+  2. `execute_node_plan`:
+     (a) Runs `ProprioceptiveModulator.modulate()` FIRST (strictly verified against `Monet`'s `EmbodiedEnvelopeSpec`
+         and updated in `ProprioceptiveLedger`);
+     (b) Compiles `Motions` v2 plan (`dynamics`, `skip_monitor_learn`, `exclude_idle_groups`) + `Momo` legacy intent;
+     (c) Realizes multi-actor speech in parallel with full visibility of Momo's actual modulated body state,
+         cross-act memory ledger, anti-repetition history, and 1-to-1 screen/channel causal context.
 """
 from __future__ import annotations
 
@@ -34,6 +35,12 @@ from .monet_contract import (
     get_monet_node,
 )
 from .personas import build_actor_action_prompt
+from .proprioception import (
+    ModulatedEmbodiment,
+    ProprioceptiveFrame,
+    ProprioceptiveLedger,
+    ProprioceptiveModulator,
+)
 from .schemas import CharacterLine, EmbodiedIntent
 from .systems.action_requests import is_unmapped_action_demand, match_player_action_request
 from .systems.motion_bridge import MotionBridge
@@ -43,6 +50,7 @@ from .systems.small_model_decomposer import SmallModelMotionDecomposer
 FOUR_DIGIT_RE = re.compile(r"(?<!\d)\d{4}(?!\d)")
 THREE_DIGIT_ROOM_RE = re.compile(r"(?<!\d)[3-6](0[1-9]|1[0-6])(?!\d)")
 META_ECHO_RE = re.compile(r"(验收模式|开发者|系统指令|测试模式|Prompt)", re.IGNORECASE)
+ANAPHORIC_REPEAT_RE = re.compile(r"(再来一[遍次下个]|再[做跳比摇演]一[遍次下]|重复一下刚才|刚才那个动作再)")
 
 
 class _NodeChoicePick(BaseModel):
@@ -94,16 +102,39 @@ class ExecutedNodeTurn:
     trigger_immediate_chase: bool
     linter_rewrites: list[str]
     latency_ms: float
+    motion_code: str = ""
+    visage_id: str = ""
+    adaptation_tag: str = "baseline"
+    diegetic_attribution: str = "shell_inertia"
 
 
 CHOICE_CLASSIFIER_SYSTEM_PROMPT = """你是 Monet 编排节点的受限意图分类执行器（Mogents Choice Classifier）。
-你的唯一职责是把玩家的输入归入给定 `candidates` 列表中最匹配的一个注册 `choice_id`。
-严禁编造列表之外的 `choice_id`；若输入属于日常闲聊或无特殊意图且存在 `is_default_absorption=true` 的候选，选该默认吸收分支。
+1. 你的核心职责是把玩家的输入归入给定 `candidates` 列表中最匹配的一个注册 `choice_id`。严禁编造列表之外的 `choice_id`；若输入属于日常闲聊或无特殊意图且存在 `is_default_absorption=true` 的候选，选该默认吸收分支。
+2. 若玩家在输入中透露了自己的个人近况、备考科目、情绪或承诺（如“今晚刷数一”“失眠睡不着”“答应陪你到下播”），提取15字以内短语填入 `detected_player_fact`，否则填 `null`。
 只输出 JSON：{"choice_id": "候选中的原样choice_id", "confidence": 0.9, "detected_player_fact": null}"""
 
 
+def _coerce_proprioceptive_frame(
+    raw: ProprioceptiveFrame | dict[str, Any] | None,
+) -> ProprioceptiveFrame:
+    if isinstance(raw, ProprioceptiveFrame):
+        return raw
+    if isinstance(raw, dict):
+        return ProprioceptiveFrame.model_validate(raw)
+    return ProprioceptiveFrame()
+
+
+def _merge_recent_dialogue(ledger_lines: list[str], caller_lines: list[str] | None) -> list[str]:
+    merged: list[str] = []
+    for item in (*ledger_lines, *(caller_lines or ())):
+        s = str(item or "").strip()
+        if s and (not merged or merged[-1] != s):
+            merged.append(s)
+    return merged[-8:]
+
+
 class MonetAgentExecutor:
-    """Stateless/thin executor performing bounded Agent Node Actions for `Monet`."""
+    """Bounded Agent Node Action Executor with closed-loop proprioception & multi-layer session memory."""
 
     def __init__(
         self,
@@ -129,6 +160,7 @@ class MonetAgentExecutor:
         channel: str = "public",
         candidates: list[dict[str, Any]] | None = None,
         recent_context: list[str] | None = None,
+        ledger: ProprioceptiveLedger | None = None,
     ) -> ChoiceClassificationResult:
         """Classifies free-form player input strictly into one registered `Monet` `choice_id`."""
         t0 = time.perf_counter()
@@ -153,11 +185,17 @@ class MonetAgentExecutor:
             if sig.is_likely_live_meme:
                 live_tags = list(sig.meme_evidence_tags[:3])
 
+        eff_context = list(recent_context or ())
+        if ledger is not None and not eff_context:
+            eff_context = ledger.epistemic_dialogue_for("寞寞")
+
         # Fast deterministic match if player input matches a registered branch example verbatim
         for c in cand_list:
             for ex in c.get("examples", ()):
                 if ex and raw == ex.strip():
                     cid = str(c["choice_id"])
+                    if ledger is not None:
+                        ledger.observe_player_utterance(raw)
                     return ChoiceClassificationResult(
                         node_id=node_id,
                         choice_id=cid,
@@ -177,7 +215,7 @@ class MonetAgentExecutor:
             "player_text": raw,
             "lexical_signals": lex_tags,
             "live_meme_tags": live_tags,
-            "recent_context": list(recent_context or [])[-6:],
+            "recent_context": eff_context[-6:],
             "candidates": [
                 {
                     "choice_id": c["choice_id"],
@@ -199,6 +237,9 @@ class MonetAgentExecutor:
             max_tokens=120,
             disable_thinking=True,
         )
+
+        if ledger is not None and pick.detected_player_fact:
+            ledger.record_player_fact(pick.detected_player_fact)
 
         chosen_id = pick.choice_id.strip()
         via = "llm_judge"
@@ -227,8 +268,12 @@ class MonetAgentExecutor:
         player_text: str,
         recent_dialogue: list[str] | None = None,
         possessed: bool = False,
+        proprioceptive_note: str = "",
+        own_recent_lines: list[str] | None = None,
+        input_channel: str = "public",
+        adaptation_tag: str = "baseline",
     ) -> ExecutedActorSpeech:
-        """Executes a single `Monet` `ActorSpeechAction` under its `VoiceLinterSpec` & `TruthPayloadSpec`."""
+        """Executes a single `Monet` `ActorSpeechAction` under its `VoiceLinterSpec`, `TruthPayloadSpec` & proprioception."""
         action_id = str(actor_action["action_id"])
         actor_id = str(actor_action["actor_id"])
         out_ch = str(actor_action["output_channel"])
@@ -258,19 +303,30 @@ class MonetAgentExecutor:
                 truth_leak_blocked=False,
             )
 
-        sys_prompt = build_actor_action_prompt(actor_action, possessed=possessed)
-        user_prompt = json.dumps(
-            {
-                "recent_dialogue": list(recent_dialogue or [])[-8:],
-                "latest_player_input": player_text,
-                "reference_seed_line": seed_line,
-            },
-            ensure_ascii=False,
+        sys_prompt = build_actor_action_prompt(
+            actor_action,
+            possessed=possessed,
+            proprioceptive_note=proprioceptive_note,
+            own_recent_lines=own_recent_lines,
         )
+        # Prevent off-topic seed_line parroting when Momo is actively responding to a proprioceptive adaptation
+        suppress_off_topic_seed = (
+            actor_id == "寞寞"
+            and adaptation_tag != "baseline"
+            and not truth
+        )
+        user_payload: dict[str, Any] = {
+            "recent_dialogue": list(recent_dialogue or [])[-8:],
+            "player_input_channel": input_channel,
+            "latest_player_input": player_text,
+        }
+        if not suppress_off_topic_seed and seed_line:
+            user_payload["reference_tone_example"] = seed_line
+
         prop, _ = self.llm.chat_structured(
             _ActorRealizationOut,
             system_prompt=sys_prompt,
-            user_prompt=user_prompt,
+            user_prompt=json.dumps(user_payload, ensure_ascii=False),
             temperature=0.55 if not truth else 0.35,
             max_tokens=140,
             disable_thinking=True,
@@ -313,7 +369,6 @@ class MonetAgentExecutor:
                     system_delete_ms=actor_action.get("system_delete_ms"),
                 )
                 if cl.system_delete_ms is None and actor_id == "27" and out_ch == "public":
-                    # Apply 27's 1.4s public taboo auto-delete rule
                     dummy_bb = Blackboard(seed=1030)
                     self.arbiter.post_process_line(cl, dummy_bb)
                 lines_out.append(cl)
@@ -326,24 +381,23 @@ class MonetAgentExecutor:
             truth_leak_blocked=leak_blocked,
         )
 
-    def _compile_embodied_plan(
+    def _compile_modulated_plan(
         self,
         embodied_spec: dict[str, Any],
-        *,
-        act: int,
-        player_text: str,
+        modulated: ModulatedEmbodiment,
     ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
-        eye_state = str(embodied_spec["eye_state"])
-        horror_mode = str(embodied_spec["horror_mode"])
-        face_preset = str(embodied_spec["face_preset"])
-        is_anom = bool(embodied_spec["is_twisted_anomaly"]) or eye_state == "anomaly"
+        vis = modulated.visage_spec
+        eye_state = modulated.eye_state
+        horror_mode = str(vis["horror_mode"])
+        face_preset = str(vis["face_preset"])
+        is_anom = modulated.twisted_perfunctory
 
         uncanny = "none"
         if horror_mode == "subtle_mismatch":
             uncanny = "smile_hold"
         elif horror_mode not in ("none", ""):
             uncanny = "stare"
-        elif eye_state == "gaze" and is_anom:
+        elif eye_state == "gaze" and (is_anom or modulated.desync_pause_ms >= 250):
             uncanny = "pen_stop"
 
         face_map = {
@@ -354,53 +408,28 @@ class MonetAgentExecutor:
             "neutral_focus": "neutral_focus",
         }
         intent = EmbodiedIntent(
-            eye_state=eye_state,  # type: ignore[arg-type]
+            eye_state=eye_state,
             react="smile" if face_preset in ("soft_smile", "warm_smile", "amused") and not is_anom else "none",
             face=face_map.get(face_preset, "neutral_focus"),  # type: ignore[arg-type]
             face_weight=0.55 if is_anom else 0.35,
             uncanny=uncanny,  # type: ignore[arg-type]
-            desync_pause_ms=480 if is_anom else 0,
+            desync_pause_ms=modulated.desync_pause_ms,
         )
-
-        # Support dynamic 108-action / 5-channel parallel small-model decomposition on action-catalog nodes
-        req_dir: dict[str, Any] | None = None
-        decomp_dir: dict[str, Any] | None = None
-        temp_bb = Blackboard(seed=1030)
-        if act >= 3:
-            temp_bb.objective.phase = "S3_CALL_EMPTY_CHAIR"
-
-        if player_text.strip():
-            act_match = match_player_action_request(player_text, temp_bb, allow_generic_fallback=False)
-            if act_match is not None:
-                req_dir = act_match.to_plan_directive()
-            elif is_unmapped_action_demand(player_text):
-                sm_res = self.motion_decomposer.decompose(player_text, temp_bb)
-                if sm_res is not None:
-                    decomp_dir = sm_res[0].to_decomposed_directive(variant="anomaly" if act >= 3 else "normal")
-
-        if req_dir is None and decomp_dir is None:
-            req_dir = {
-                "code": embodied_spec["motion_code"],
-                "id": embodied_spec["motion_plan_id"],
-                "skill_id": embodied_spec["motion_skill_id"],
-                "zh": embodied_spec["motion_zh"],
-                "category": embodied_spec["motion_category"],
-                "clip_name": embodied_spec.get("clip_name"),
-                "leave_chair": bool(embodied_spec["leave_chair"]),
-                "learn_first": bool(embodied_spec["learn_first"]),
-                "variant": "anomaly" if is_anom else "normal",
-                "visage_id": embodied_spec["visage_id"],
-                "same_frame_sfx_id": embodied_spec["same_frame_sfx_id"],
-            }
 
         v2_plan = MotionBridge.to_motions_v2(
             intent,
-            preempt_reason=f"monet_{embodied_spec['motion_code'].lower()}",
-            requested_action=req_dir,
-            decomposed_action=decomp_dir,
+            preempt_reason=f"monet_{modulated.motion_code.lower()}",
+            requested_action=modulated.requested_directive,
+            decomposed_action=modulated.decomposed_directive,
+            dynamics=modulated.dynamics,
+            skip_monitor_learn=modulated.skip_monitor_learn,
+            exclude_idle_groups=modulated.exclude_idle_groups,
         )
-        v2_plan["monet_visage_id"] = embodied_spec["visage_id"]
-        v2_plan["same_frame_sfx_id"] = embodied_spec["same_frame_sfx_id"]
+        v2_plan["monet_motion_code"] = modulated.motion_code
+        v2_plan["monet_visage_id"] = modulated.visage_id
+        v2_plan["same_frame_sfx_id"] = vis["sfx_id"]
+        v2_plan["adaptation_tag"] = modulated.adaptation_tag
+        v2_plan["diegetic_attribution"] = modulated.diegetic_attribution
         legacy = MotionBridge.to_momo_legacy(intent)
 
         scheduled_effectors = [
@@ -413,6 +442,19 @@ class MonetAgentExecutor:
             }
             for ef in embodied_spec.get("effectors", ())
         ]
+        if (
+            modulated.adaptation_tag in ("masking_drink_loop", "masking_drink_loop_repeat", "shell_inertia_admission")
+            and not any(e["effector_id"] == "cocoa_steam_stop" for e in scheduled_effectors)
+        ):
+            scheduled_effectors.append(
+                {
+                    "effector_id": "cocoa_steam_stop",
+                    "layer": "room_3d",
+                    "delay_sec": 0,
+                    "sound_id": "none",
+                    "description": "桌角可可热气彻底静止，不再触发机械喝水循环",
+                }
+            )
         return v2_plan, legacy, scheduled_effectors
 
     def execute_node_plan(
@@ -422,8 +464,11 @@ class MonetAgentExecutor:
         player_text: str = "",
         epistemic_views: dict[str, list[str]] | None = None,
         possessed_actors: list[str] | None = None,
+        proprioception: ProprioceptiveFrame | dict[str, Any] | None = None,
+        ledger: ProprioceptiveLedger | None = None,
+        detected_player_fact: str | None = None,
     ) -> ExecutedNodeTurn:
-        """Executes a `Monet` `AgentNodeExecutionPlan` (either live dict from `MonetSession` or by `choice_id`)."""
+        """Executes a `Monet` `AgentNodeExecutionPlan` with body-first proprioceptive modulation & session memory."""
         t0 = time.perf_counter()
         if isinstance(plan_or_choice_id, str):
             plan = get_monet_choice_plan(plan_or_choice_id)
@@ -431,15 +476,66 @@ class MonetAgentExecutor:
             cid = str(plan_or_choice_id.get("choice_id", ""))
             if not cid:
                 raise UnregisteredMonetContractError("Execution plan missing required 'choice_id'.")
-            # Fail-fast verify choice_id is registered in Monet
             get_monet_choice_plan(cid)
             plan = plan_or_choice_id
         else:
             raise TypeError(f"Expected plan dict or choice_id str, got {type(plan_or_choice_id).__name__}")
 
+        act = int(plan.get("act", 1))
+        emb = plan["embodied_action"]
+        env = emb["envelope"]
+        frame = _coerce_proprioceptive_frame(proprioception)
+        eff_ledger = ledger if ledger is not None else ProprioceptiveLedger()
+
+        # 1. Match dynamic player action requests ONLY when Monet's envelope explicitly allows override
+        req_dir: dict[str, Any] | None = None
+        matched_cat = ""
+        decomp_dir: dict[str, Any] | None = None
+        if bool(env["allow_player_action_override"]) and player_text.strip():
+            temp_bb = Blackboard(seed=1030)
+            if act >= 3:
+                temp_bb.objective.phase = "S3_CALL_EMPTY_CHAIR"
+            act_match = match_player_action_request(player_text, temp_bb, allow_generic_fallback=False)
+            if act_match is None and ANAPHORIC_REPEAT_RE.search(player_text):
+                last_m = next((k for k in reversed(list(eff_ledger.learned_action_titles)) if k.startswith("M")), None)
+                if last_m:
+                    act_match = match_player_action_request(player_text, temp_bb, explicit_id=last_m)
+            if act_match is not None:
+                req_dir = act_match.to_plan_directive()
+                matched_cat = act_match.spec.category
+            elif is_unmapped_action_demand(player_text):
+                sm_res = self.motion_decomposer.decompose(player_text, temp_bb)
+                if sm_res is not None:
+                    decomp_dir = sm_res[0].to_decomposed_directive(variant="anomaly" if act >= 3 else "normal")
+
+        # 2. Modulate body & proprioceptive awareness FIRST (fail-fast verified against Monet envelope)
+        modulated = ProprioceptiveModulator.modulate(
+            plan=plan,
+            player_text=player_text,
+            frame=frame,
+            ledger=eff_ledger,
+            matched_action_dir=req_dir,
+            matched_action_category=matched_cat,
+            decomposed_dir=decomp_dir,
+            detected_player_fact=detected_player_fact,
+        )
+        v2_plan, legacy, effectors = self._compile_modulated_plan(emb, modulated)
+
+        # 3. Execute multi-actor speech realization with full proprioceptive & memory visibility
         views = epistemic_views or {}
         possessed_set = set(possessed_actors or ())
         actor_actions: list[dict[str, Any]] = list(plan.get("actor_actions", ()))
+        input_channel = str(plan.get("input_channel") or plan.get("channel") or "public")
+        target_actor = str(plan.get("target_actor") or "")
+        if not target_actor:
+            node_meta = get_monet_node(str(plan["node_id"]))
+            for c_meta in node_meta.get("candidates", ()):
+                if c_meta.get("choice_id") == plan["choice_id"]:
+                    target_actor = str(c_meta.get("target_actor") or "")
+                    break
+        eff_record_channel = input_channel
+        if target_actor in ("27", "夜航", "芝士焗饭", "死号残响", "小林") and input_channel in ("dm", "physical_ui"):
+            eff_record_channel = "dm" 
 
         lines: list[CharacterLine] = []
         rewrites: list[str] = []
@@ -450,18 +546,31 @@ class MonetAgentExecutor:
             if tp and tp.get("trigger_immediate_chase"):
                 immediate_chase = True
 
+        def _run_one(act_spec: dict[str, Any]) -> ExecutedActorSpeech:
+            aid = str(act_spec["actor_id"])
+            merged_dlg = _merge_recent_dialogue(
+                eff_ledger.epistemic_dialogue_for(aid),
+                views.get(aid),
+            )
+            prop_note = (
+                modulated.momo_proprioceptive_brief
+                if aid == "寞寞"
+                else modulated.cast_causal_notes.get(aid, "")
+            )
+            return self.execute_actor_speech(
+                act_spec,
+                player_text=player_text,
+                recent_dialogue=merged_dlg,
+                possessed=(aid in possessed_set),
+                proprioceptive_note=prop_note,
+                own_recent_lines=eff_ledger.recent_own_lines(aid),
+                input_channel=input_channel,
+                adaptation_tag=modulated.adaptation_tag,
+            )
+
         if len(actor_actions) > 1:
             with ThreadPoolExecutor(max_workers=min(4, len(actor_actions))) as pool:
-                futs = [
-                    pool.submit(
-                        self.execute_actor_speech,
-                        act_spec,
-                        player_text=player_text,
-                        recent_dialogue=views.get(str(act_spec["actor_id"])),
-                        possessed=(str(act_spec["actor_id"]) in possessed_set),
-                    )
-                    for act_spec in actor_actions
-                ]
+                futs = [pool.submit(_run_one, s) for s in actor_actions]
                 for f in futs:
                     res = f.result()
                     lines.extend(res.lines)
@@ -469,23 +578,18 @@ class MonetAgentExecutor:
                     if res.truth_leak_blocked:
                         rewrites.append(f"{res.actor_id}:blocked_truth_leak")
         elif len(actor_actions) == 1:
-            act_spec = actor_actions[0]
-            res = self.execute_actor_speech(
-                act_spec,
-                player_text=player_text,
-                recent_dialogue=views.get(str(act_spec["actor_id"])),
-                possessed=(str(act_spec["actor_id"]) in possessed_set),
-            )
+            res = _run_one(actor_actions[0])
             lines.extend(res.lines)
             rewrites.extend(res.linter_rewrites)
             if res.truth_leak_blocked:
                 rewrites.append(f"{res.actor_id}:blocked_truth_leak")
 
-        emb = plan["embodied_action"]
-        v2_plan, legacy, effectors = self._compile_embodied_plan(
-            emb,
-            act=int(plan.get("act", 1)),
+        # 4. Commit realized turn dialogue into channel-isolated session memory
+        eff_ledger.record_turn_dialogue(
             player_text=player_text,
+            input_channel=eff_record_channel,
+            lines=lines,
+            target_actor=target_actor,
         )
 
         return ExecutedNodeTurn(
@@ -502,4 +606,8 @@ class MonetAgentExecutor:
             trigger_immediate_chase=immediate_chase,
             linter_rewrites=rewrites,
             latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
+            motion_code=modulated.motion_code,
+            visage_id=modulated.visage_id,
+            adaptation_tag=modulated.adaptation_tag,
+            diegetic_attribution=modulated.diegetic_attribution,
         )
