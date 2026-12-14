@@ -214,7 +214,7 @@ class MinimalLLMClient:
 
         t0 = time.perf_counter()
         last_err: Exception | None = None
-        for _attempt in range(2):
+        for _attempt in range(4):
             conn = self._checkout()
             try:
                 conn.request("POST", f"{self.base_path}/chat/completions", body=body_bytes, headers=headers)

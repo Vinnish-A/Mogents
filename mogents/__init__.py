@@ -1,4 +1,4 @@
-"""Mogents: Decoupled Agent Node Action Executor & Live Meme/Surface Kernel for Monet, Momo v5 & Motions v2."""
+"""Mogents: Decoupled Agent Node Action Executor, Proprioception & Multi-Layer Memory Kernel for Monet, Momo v5 & Motions v2."""
 from .agent_executor import (
     ChoiceClassificationResult,
     ExecutedActorSpeech,
@@ -14,12 +14,23 @@ from .judge import SemanticJudge
 from .linter import ChineseSurfaceLinter, audit_chinese_naturalness
 from .live_meme_probe import LiveMemeSignal, LiveMemeSuggestProbe
 from .llm_client import MinimalLLMClient
-from .monet_contract import UnregisteredMonetContractError, load_monet_bundle
+from .monet_contract import (
+    UnregisteredMonetContractError,
+    get_monet_motion,
+    get_monet_visage,
+    load_monet_bundle,
+)
 from .nickname import NicknameGatekeeper, NicknameReviewResult, NicknameSessionState
+from .proprioception import (
+    ModulatedEmbodiment,
+    ProprioceptiveFrame,
+    ProprioceptiveLedger,
+    ProprioceptiveModulator,
+)
 from .schemas import EmbodiedIntent, TurnOutcome, UtteranceState
 from .templates import BucketDirective, ConfluenceRouter, EventNodeContract
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "__version__",
@@ -29,6 +40,12 @@ __all__ = [
     "ExecutedNodeTurn",
     "UnregisteredMonetContractError",
     "load_monet_bundle",
+    "get_monet_motion",
+    "get_monet_visage",
+    "ProprioceptiveFrame",
+    "ProprioceptiveLedger",
+    "ModulatedEmbodiment",
+    "ProprioceptiveModulator",
     "Blackboard",
     "ObjectiveLedger",
     "InferredLedger",
