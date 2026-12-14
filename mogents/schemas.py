@@ -21,7 +21,6 @@ MOMO_GESTURES = (
 )
 MOMO_UNCANNY = ("none", "stare", "smile_hold", "pen_stop", "echo")
 EYE_STATES = ("daily", "gaze", "anomaly")
-MOMO_STANCES = ("clingy_plea", "contract_stillness", "alien_curiosity", "shell_rejection")
 
 SPEECH_ACTS = (
     "greet",           # 打招呼 / 报到
@@ -87,7 +86,7 @@ class UtteranceState(BaseModel):
             v = [v]
         if not isinstance(v, list):
             return ["寞寞"]
-        alias = {"雾雾": "寞寞", "主播": "寞寞", "Momo": "寞寞", "芝士": "芝士焗饭"}
+        alias = {"主播": "寞寞", "Momo": "寞寞", "芝士": "芝士焗饭"}
         out: list[str] = []
         for item in v:
             mapped = alias.get(str(item).strip(), str(item).strip())

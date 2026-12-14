@@ -674,7 +674,7 @@ class V6SessionEngine:
         # ------------------------------------------------------------------
         if channel == "nickname_gate":
             n = clean_text.lower()
-            if n in ("寞寞", "momo", "雾雾"):
+            if n in ("寞寞", "momo"):
                 working.nickname_status = "SCARRED_NAMED"
                 mutations["nickname_status"] = "SCARRED_NAMED"
                 bubbles, dec, motion_code, visage_id = ["那是我的名字"], "curse_trap", "C05", "bleeding_eye_tier3"

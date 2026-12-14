@@ -61,12 +61,6 @@ class EventNodeContract:
     buckets: list[BucketDirective] = field(default_factory=list)
     default_bucket: BucketDirective | None = None
 
-    def match_bucket(self, utterance: UtteranceState, blackboard: Blackboard) -> BucketDirective | None:
-        for b in self.buckets:
-            if b.matcher(utterance, blackboard):
-                return b
-        return self.default_bucket
-
 
 class ConfluenceRouter:
     """Selects eligible event contracts from shared state and resolves the active semantic bucket."""

@@ -190,7 +190,7 @@ class NicknameGatekeeper:
         if not norm:
             return "format", "无有效字符"
 
-        if norm in ("寞寞", "雾雾", "momo", "主播寞寞", "主播雾雾") or "寞寞" in norm or "雾雾" in norm:
+        if norm in ("寞寞", "momo", "主播寞寞") or "寞寞" in norm:
             return "momo_self", "撞名女主播"
         if norm in ("夜航", "芝士焗饭", "小满", "27", "小林"):
             return "cast_member", f"撞名直播间常驻或失踪观众({norm})"

@@ -49,7 +49,7 @@ def legacy_static_name_rules_only(gate: NicknameGatekeeper, nickname: str) -> st
     norm = normalize_compact(raw)
     if not norm or len(raw) > 12:
         return "reject"
-    if norm in ("寞寞", "雾雾", "夜航", "芝士焗饭", "小满", "27", "在吗"):
+    if norm in ("寞寞", "夜航", "芝士焗饭", "小满", "27", "在吗"):
         return "reject"
     if gate._is_keyboard_junk(raw, norm):
         return "reject"

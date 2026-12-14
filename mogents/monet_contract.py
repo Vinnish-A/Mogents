@@ -57,10 +57,6 @@ def get_monet_persona(actor_id: str) -> dict[str, Any]:
     return personas[canonical]
 
 
-def get_monet_voice_linter(actor_id: str) -> dict[str, Any]:
-    return get_monet_persona(actor_id)["voice_linter"]
-
-
 def get_monet_secret_disposition(actor_id: str, secret_id: str) -> dict[str, Any]:
     bundle = load_monet_bundle()
     if secret_id not in bundle["secrets"]:

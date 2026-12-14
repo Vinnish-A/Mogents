@@ -56,7 +56,7 @@ class RequestedActionSpec:
 
 
 # Complete Requested-Action Canonical Catalog (aligned with `Motions/site/plans/requested-actions-catalog.js`)
-ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
+ACTION_CATALOG: tuple[RequestedActionSpec, ...] = (
     # ---- Category 1: 网红 / 抽象 / 鬼畜整活类 (M01-M11) ----
     RequestedActionSpec(
         "M01", "m01_dodge_step", "dodge_step", "闪身步/蝴蝶步", "viral_dance",
@@ -1050,12 +1050,6 @@ ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
     ),
 )
 
-ACTION_CATALOG_70 = ACTION_CATALOG_64
-ACTION_CATALOG_84 = ACTION_CATALOG_64
-ACTION_CATALOG_85 = ACTION_CATALOG_64
-ACTION_CATALOG_90 = ACTION_CATALOG_64
-ACTION_CATALOG_108 = ACTION_CATALOG_64
-ACTION_CATALOG_109 = ACTION_CATALOG_64
 DEFAULT_FALLBACK_ACTION_ID = "m65_nailoong_belly_laugh"
 
 PEN_HOLDER_ACTION_SPECS: tuple[RequestedActionSpec, ...] = (
@@ -1476,7 +1470,7 @@ BRANCH_AND_IB_ACTION_SPECS: tuple[RequestedActionSpec, ...] = (
 )
 
 EXTENDED_ACTION_CATALOG: tuple[RequestedActionSpec, ...] = (
-    ACTION_CATALOG_64
+    ACTION_CATALOG
     + PEN_HOLDER_ACTION_SPECS
     + CUTE_DAILY_ACTION_SPECS
     + HORROR_STORYLINE_ACTION_SPECS

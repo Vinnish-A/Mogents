@@ -9,7 +9,7 @@ from mogents.bridge import MogentsSessionManager
 from mogents.linter import ChineseSurfaceLinter
 from mogents.llm_client import CallMetrics
 from mogents.systems.action_requests import (
-    ACTION_CATALOG_84,
+    ACTION_CATALOG,
     DEFAULT_FALLBACK_ACTION_ID,
     match_player_action_request,
     resolve_action_or_belly_laugh_fallback,
@@ -207,22 +207,22 @@ class _SmallModelDecomposerStubLLM(_FakeLLMClient):
 
 
 def test_catalog_has_all_84_unique_codes_breakdowns_and_spoken_replies() -> None:
-    assert len(ACTION_CATALOG_84) == 109
-    codes = [s.code for s in ACTION_CATALOG_84]
+    assert len(ACTION_CATALOG) == 109
+    codes = [s.code for s in ACTION_CATALOG]
     assert codes == [f"M{i:02d}" for i in range(1, 110)]
     assert DEFAULT_FALLBACK_ACTION_ID == "m65_nailoong_belly_laugh"
 
-    nailoong_specs = [s for s in ACTION_CATALOG_84 if s.category == "nailoong_meme"]
+    nailoong_specs = [s for s in ACTION_CATALOG if s.category == "nailoong_meme"]
     assert len(nailoong_specs) == 6
     assert all(s.high_frequency for s in nailoong_specs)
     assert nailoong_specs[0].is_default_fallback is True
 
-    street_specs = [s for s in ACTION_CATALOG_84 if s.category == "street_popular_dance"]
+    street_specs = [s for s in ACTION_CATALOG if s.category == "street_popular_dance"]
     assert len(street_specs) == 16
     assert all(s.learn_first and s.leave_chair and (s.parallel_channels >= 2 or s.code == "M109") for s in street_specs)
 
     linter = ChineseSurfaceLinter()
-    for spec in ACTION_CATALOG_84:
+    for spec in ACTION_CATALOG:
         b_steps = spec.resolved_breakdown_steps()
         assert len(b_steps) >= 2
         assert b_steps[0].startswith("①")

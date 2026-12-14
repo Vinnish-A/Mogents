@@ -3372,7 +3372,7 @@
           "channel": "nickname_gate",
           "target_actor": "寞寞",
           "touched_secret": null,
-          "label": "起名直接填主播自己的名字「寞寞 / Momo / 雾雾」",
+          "label": "起名直接填主播自己的名字「寞寞 / Momo」",
           "examples": [
             "寞寞",
             "Momo"

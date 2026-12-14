@@ -8,7 +8,7 @@ from mogents.bridge import MogentsSessionManager
 from mogents.linter import ChineseSurfaceLinter
 from mogents.schemas import EmbodiedIntent
 from mogents.systems.action_requests import (
-    ACTION_CATALOG_84,
+    ACTION_CATALOG,
     BRANCH_AND_IB_ACTION_SPECS,
     CUTE_DAILY_ACTION_SPECS,
     EXTENDED_ACTION_CATALOG,
@@ -23,7 +23,7 @@ from tests.test_server_and_bridge import _FakeLLMClient
 
 
 def test_extended_catalog_counts_codes_and_chinese_linter() -> None:
-    assert len(ACTION_CATALOG_84) == 109
+    assert len(ACTION_CATALOG) == 109
     assert [s.code for s in PEN_HOLDER_ACTION_SPECS] == [f"A{i:02d}" for i in range(1, 9)]
     assert [s.code for s in CUTE_DAILY_ACTION_SPECS] == [f"B{i:02d}" for i in range(1, 13)]
     assert [s.code for s in HORROR_STORYLINE_ACTION_SPECS] == [f"C{i:02d}" for i in range(1, 15)]
