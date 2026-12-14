@@ -496,6 +496,7 @@ class MogentsSessionManager:
         qbox_history: list[dict[str, str]] | None = None,
         forwarded_qbox: dict[str, str] | None = None,
         proprioception: ProprioceptiveFrame | dict[str, Any] | None = None,
+        paid: bool = False,
     ) -> dict[str, Any]:
         """Executes a unified Arch_D narrative harness turn with 60Hz proprioception & epistemic lookup; zero raw text logged."""
         entry = self.get_or_create_session(sid)
@@ -520,6 +521,7 @@ class MogentsSessionManager:
                 qbox_history=qbox_history,
                 forwarded_qbox=forwarded_qbox,
                 proprioception=proprioception,
+                paid=paid,
                 commit=True,
             )
             log.info(

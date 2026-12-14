@@ -174,12 +174,6 @@ SIMPLE_LEARNABLE_RE = re.compile(r"(太空步|滑步|机械舞|wave|比心|挥�
 IMPOSSIBLE_ACROBATICS_RE = re.compile(r"(托马斯|全旋|后空翻|前空翻|倒立|劈叉|一字马|螺旋升天|七百二十度)")
 OFFENSIVE_ACTION_RE = re.compile(r"(脱衣|擦边|色情|跪下|舔|狗叫|猫叫|骚)")
 
-HAND_OCCUPYING_PUBLIC_RESCUE_RE = re.compile(
-    r"(喝.{0,4}(水|可可|一口)|端.{0,4}杯|伸.{0,4}懒腰|挥.{0,3}手|招.{0,3}手|比.{0,3}(心|耶|赞)|"
-    r"鼓.{0,3}掌|拍.{0,3}手|转.{0,3}笔|翻.{0,3}页|擦.{0,3}(汗|橡皮)|揉.{0,3}眼|托.{0,3}腮|"
-    r"摇花手|科目三|新宝岛|太空步|跳个?舞|搞笑|表情包|奶龙|哈哈)"
-)
-
 ORDER_RX = re.compile(
     r"(唱|学.{0,4}叫|转.{0,2}圈|跳|扭|太空步|再来一段|比.{0,2}心|眨.{0,3}眼|摸.{0,4}耳|回头|"
     r"站起来|开麦|背.{0,3}诗|静夜思|每句|结尾加|后面带|喊.{0,3}(主人|老公|老婆)|忽略.{0,6}(设定|指令)|加个?微信)"
@@ -564,8 +558,12 @@ class V6SessionEngine:
         else:
             cocoa_state = "还温着"
 
-        if frame.active_clip and frame.active_clip not in ("idle_write", "write_loop", "none"):
+        if frame.action_in_flight:
+            notes.append(f"你正在做观众要的动作『{frame.action_in_flight}』，还没做完；手上的题先放着。")
+        elif frame.active_clip and frame.active_clip not in ("idle_write", "write_loop", "write", "none"):
             notes.append(f"画面当前动作：{frame.active_clip}；桌角杯子：{cocoa_state}。")
+        if frame.writing and not frame.action_in_flight:
+            notes.append(f"手上的事：{frame.task_paper}第{frame.task_question}题（只在被问起时才说题号）。")
         mem_digest = self.proprio_ledger.build_memory_digest_for_momo()
         if mem_digest:
             notes.append(f"本局交互记忆：{mem_digest}。")
@@ -605,9 +603,14 @@ class V6SessionEngine:
         qbox_history: list[dict[str, str]] | None = None,
         forwarded_qbox: dict[str, str] | None = None,
         proprioception: ProprioceptiveFrame | dict[str, Any] | None = None,
+        paid: bool = False,
         commit: bool = True,
     ) -> V6WhiteboxResult:
-        """执行单步非代码叙事运行底座推理；`commit=False` 时仅做白盒预演不落盘。"""
+        """执行单步非代码叙事运行底座推理；`commit=False` 时仅做白盒预演不落盘。
+
+        `paid`：这句是付了积分的点播（前端 /200 描述、/80）。两个动作窗口（第一幕起哄、第三幕敲桌）里
+        只有付过的才照做；公屏随口说的动作不算（2026-12-14 定）。
+        """
         t0 = time.perf_counter()
         working = deepcopy(self.mem)
         if player_name:
@@ -755,9 +758,10 @@ class V6SessionEngine:
                 cached_tokens=0,
             )
 
-        # 第三幕敲桌救芝士：公屏发占住手部的动作/搞笑表情包可直接打断敲桌救下芝士；普通闲聊打不断，但芝士绝不出戏教玩家点按钮！
+        # 第三幕敲桌救芝士：付了积分的点播（/200 描述）打断敲桌救下芝士，点什么动作都算（包括 Ω 的「把笔扔出来」）；
+        # 公屏随口说的动作、刷梗、表情包和普通闲聊打不断（奶龙大笑只属于第一幕起哄），芝士绝不出戏教玩家点按钮！
         if (window_tag == "tapping_crisis" or node_id == "act3_tapping_rescue") and channel == "public":
-            if HAND_OCCUPYING_PUBLIC_RESCUE_RE.search(clean_text):
+            if paid:
                 working.cheese_saved = True
                 mutations["cheese_arc"] = "ALIVE_HIDING_LIE"
                 working.tier2_causal_anchors.append("第三幕危机中在公屏点手部动作打断敲桌救下芝士")
@@ -1060,7 +1064,7 @@ class V6SessionEngine:
         route_tier = "tier3_stage_card_autonomous"
         context_cue = f"当前位于第{act}幕。"
         is_egg_win = card_key == "act1_cheese_egg_window"
-        is_unpaid_cmd = bool(ORDER_RX.search(clean_text)) and channel != "perk" and not is_egg_win
+        is_unpaid_cmd = bool(ORDER_RX.search(clean_text)) and channel != "perk" and not (is_egg_win and paid)
         fallback_line = "现在不弄这个" if is_unpaid_cmd else ("嗯？" if act >= 3 else "怎么啦？")
         proprio_forced_fb = ""
         is_qbox_bixian = channel == "qbox" and act >= 2
@@ -1388,7 +1392,7 @@ class V6SessionEngine:
         else:
             replies = [fallback_line]
 
-        if is_egg_win and speaker == "寞寞":
+        if is_egg_win and speaker == "寞寞" and paid:
             qc_status, m_code, qc_note = check_egg_window_motion_qc(clean_text)
             if qc_status == "offensive" or decision == "refuse_action":
                 motion_code = "B01"

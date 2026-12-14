@@ -24,6 +24,12 @@ def test_v6_engine_egg_window_qbox_dm_and_tablemate_routing() -> None:
     qc_fail, m_code, _ = check_egg_window_motion_qc("来个倒立托马斯全旋接劈叉")
     assert qc_fail == "failed_m65" and m_code == "M65"
 
+    # 2026-12-14：起哄窗口里只有付了积分的点播照做；公屏随口说的不演
+    r_egg_free = eng.step(act=1, channel="public", player_text="跳个科目三", window_tag="egg_window", commit=False)
+    assert not r_egg_free.decision.startswith(("perform_action:", "fallback_M65:"))
+    r_egg_paid = eng.step(act=1, channel="public", player_text="跳个科目三", window_tag="egg_window", paid=True, commit=False)
+    assert r_egg_paid.decision.startswith("perform_action:")
+
     # Q-Box innocent questions must NEVER taint qbox_solution_clean
     eng.step(act=1, channel="qbox", player_text="你一个人住吗，房间大不大")
     eng.step(act=1, channel="qbox", player_text="三楼那个亮灯的房间是什么")
@@ -53,7 +59,12 @@ def test_v6_engine_egg_window_qbox_dm_and_tablemate_routing() -> None:
     assert r_free.effectors == []
     assert eng.mem.cheese_saved is False
 
-    r_pub_rescue = eng.step(act=3, channel="public", player_text="主播冲镜头挥挥手", window_tag="tapping_crisis")
+    # 2026-12-14：公屏随口点动作不算，只有付了积分的点播（前端 /200 描述）才打断敲桌
+    r_pub_free = eng.step(act=3, channel="public", player_text="主播冲镜头挥挥手", window_tag="tapping_crisis")
+    assert r_pub_free.decision == "tapping_uninterrupted_by_free_chat"
+    assert eng.mem.cheese_saved is False
+
+    r_pub_rescue = eng.step(act=3, channel="public", player_text="把笔扔出来", window_tag="tapping_crisis", paid=True)
     assert r_pub_rescue.decision == "tapping_interrupted_rescue"
     assert eng.mem.cheese_saved is True
 

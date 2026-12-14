@@ -109,6 +109,17 @@ class ProprioceptiveFrame(BaseModel):
     draft_backspace_count: int = 0
     composer_adopted_this_turn: bool = False
     tab_away_count: int = 0
+    # 她手上的事与正在做的动作（Momo v5/site/js/world/momo.js 上传）
+    task_paper: str = "数学模拟卷第3套"
+    task_question: int = 17
+    task_total: int = 22
+    writing: bool = True
+    pen_location: str = "hand"
+    hands_busy: str | None = None
+    action_in_flight: str | None = None
+    action_is_slot: bool = False
+    scene: str = "stream_room"
+    lamp: str = "on"
 
 
 @dataclass
@@ -478,7 +489,7 @@ class ProprioceptiveModulator:
             "已凉透无热气" if (frame.cocoa_cold or act >= 2) else "温热冒白气"
         )
         brief_items.append(
-            f"你现在的状态：姿态={frame.posture}，刚进行的基础动作={frame.active_clip}（第3套第17题草稿第{frame.notebook_line + 1}行），桌角可可={cocoa_status}。"
+            f"你现在的状态：姿态={frame.posture}，刚进行的基础动作={frame.active_clip}（{frame.task_paper}第{frame.task_question}题草稿第{frame.notebook_line + 1}行），桌角可可={cocoa_status}。"
         )
 
         mem_digest = ledger.build_memory_digest_for_momo()
