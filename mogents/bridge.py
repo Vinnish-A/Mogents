@@ -30,6 +30,7 @@ from .live_meme_probe import LiveMemeSuggestProbe
 from .llm_client import MinimalLLMClient
 from .nickname import NicknameGatekeeper, NicknameReviewResult
 from .proprioception import ProprioceptiveFrame, ProprioceptiveLedger
+from .v6_stage_engine import V6SessionEngine
 from .schemas import TurnOutcome
 from .slices.reference_slices import build_reference_router
 from .templates import ConfluenceRouter
@@ -259,6 +260,7 @@ class MogentsSessionEntry:
     sid: str
     harness: MogentsHarness
     proprio_ledger: ProprioceptiveLedger = field(default_factory=ProprioceptiveLedger)
+    v6_engine: V6SessionEngine | None = None
     born: float = field(default_factory=time.time)
     seen: float = field(default_factory=time.time)
     calls: int = 0
@@ -373,6 +375,7 @@ class MogentsSessionManager:
                 sid=clean_sid,
                 harness=self._build_harness(seed=seed, proprio_ledger=ledger),
                 proprio_ledger=ledger,
+                v6_engine=V6SessionEngine(llm_client=self.llm, proprio_ledger=ledger),
             )
             self._sessions[clean_sid] = entry
             return entry
@@ -475,6 +478,96 @@ class MogentsSessionManager:
             )
             return MomoProtocolAdapter.to_momo_turn_response(outcome, target_at=clean_at)
 
+
+    def run_v6_step(
+        self,
+        *,
+        sid: str,
+        act: int,
+        channel: str,
+        player_text: str,
+        node_id: str = "",
+        window_tag: str = "",
+        player_name: str | None = None,
+        day0_seen: bool | None = None,
+        visited_underworld: bool | None = None,
+        door_pin: str | None = None,
+        true_room_code: str | None = None,
+        qbox_history: list[dict[str, str]] | None = None,
+        forwarded_qbox: dict[str, str] | None = None,
+        proprioception: ProprioceptiveFrame | dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Executes a unified Arch_D narrative harness turn with 60Hz proprioception & epistemic lookup; zero raw text logged."""
+        entry = self.get_or_create_session(sid)
+        with entry.lock:
+            if entry.v6_engine is None:
+                entry.v6_engine = V6SessionEngine(llm_client=self.llm, proprio_ledger=entry.proprio_ledger)
+            if not entry.allow_call(per_min=max(60, self.per_min), per_session=self.per_session):
+                return {"ok": False, "why": "budget"}
+            eff_visited = visited_underworld if visited_underworld is not None else entry.harness.blackboard.objective.visited_underworld
+            eff_pin = door_pin or entry.harness.blackboard.objective.secrets.door_password
+            wb = entry.v6_engine.step(
+                act=max(0, min(5, int(act))),
+                channel=channel,
+                player_text=player_text,
+                node_id=node_id,
+                window_tag=window_tag,
+                player_name=player_name,
+                day0_seen=day0_seen,
+                visited_underworld=eff_visited,
+                door_pin=eff_pin,
+                true_room_code=true_room_code,
+                qbox_history=qbox_history,
+                forwarded_qbox=forwarded_qbox,
+                proprioception=proprioception,
+                commit=True,
+            )
+            log.info(
+                "v6_step act=%d ch=%s card=%s dec=%s motion=%s ms=%.1f cache=%d/%d",
+                act,
+                channel,
+                wb.stage_card_key,
+                wb.decision,
+                wb.motion_code,
+                wb.latency_ms,
+                wb.cached_tokens,
+                wb.prompt_tokens,
+            )
+            return {
+                "ok": True,
+                "sid": entry.sid,
+                "route_tier": wb.route_tier,
+                "stage_card_key": wb.stage_card_key,
+                "action_compliance": wb.action_compliance,
+                "decision": wb.decision,
+                "speaker": wb.speaker,
+                "channel": wb.output_channel,
+                "reply": list(wb.bubbles),
+                "extra_lines": list(wb.extra_lines),
+                "composer_gray": wb.composer_gray,
+                "motion_code": wb.motion_code,
+                "visage_id": wb.visage_id,
+                "effectors": list(wb.effectors),
+                "mutations": dict(wb.state_mutations),
+                "ms": int(round(wb.latency_ms)),
+                "prompt_tokens": wb.prompt_tokens,
+                "cached_tokens": wb.cached_tokens,
+                "beat": {
+                    "reply": list(wb.bubbles),
+                    "speaker": wb.speaker,
+                    "channel": wb.output_channel,
+                    "decision": wb.decision,
+                    "motion_code": wb.motion_code,
+                    "visage_id": wb.visage_id,
+                    "composer_gray": wb.composer_gray,
+                },
+                "motions_v2_plan": {
+                    "monet_motion_code": wb.motion_code,
+                    "monet_visage_id": wb.visage_id,
+                    "effectors": list(wb.effectors),
+                },
+            }
+
     def review_nickname(self, *, sid: str, nickname: str) -> dict[str, Any]:
         """Reviews a player nickname via local rules + live Bilibili/Baidu suggest + LLM; never logs raw nickname."""
         entry = self.get_or_create_session(sid)
@@ -523,6 +616,8 @@ class MogentsSessionManager:
             if action == "save":
                 snap = bb.save_checkpoint()
                 snap["proprio_ledger"] = entry.proprio_ledger.to_checkpoint_dict()
+                if entry.v6_engine is not None:
+                    snap["v6_snap"] = entry.v6_engine.snapshot()
                 entry.checkpoints[clean_slot] = snap
                 return {
                     "ok": True,
@@ -539,6 +634,8 @@ class MogentsSessionManager:
                 bb.restore_checkpoint(snap)
                 if "proprio_ledger" in snap:
                     entry.proprio_ledger.restore_from_checkpoint_dict(snap["proprio_ledger"])
+                if "v6_snap" in snap and entry.v6_engine is not None:
+                    entry.v6_engine.restore(snap["v6_snap"], preserve_audit_taints=True, restore_proprio_ledger=False)
                 return {
                     "ok": True,
                     "action": "restore",

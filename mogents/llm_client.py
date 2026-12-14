@@ -246,6 +246,8 @@ class MinimalLLMClient:
                     conn.close()
                 except Exception:
                     pass
+                if _attempt < 3:
+                    time.sleep(0.55 * (2 ** _attempt))
         raise RuntimeError(f"LLM request failed after retry: {last_err}") from last_err
 
     def chat_structured(

@@ -48,7 +48,7 @@ class _CapturingStubLLM:
                 return schema_cls(replies=["我这边看她正常写字呢 别乱刷？"]), metrics
             if "【角色：27】" in sys_p:
                 return schema_cls(replies=["椅子后面那道影子你也看见了。"]), metrics
-            if "跨读档肌肉残响" in sys_p:
+            if ("跨读档肌肉残响" in sys_p or "隐约记得刚才做过的动作" in sys_p):
                 return schema_cls(replies=["咦 这动作没练过怎么手自己会"]), metrics
             if "体感记忆·反向审视" in sys_p:
                 return schema_cls(replies=["第三遍了 你一直试我想看什么"]), metrics

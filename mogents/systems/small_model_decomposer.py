@@ -448,7 +448,7 @@ def decompose_compositional_clauses(player_text: str) -> SmallModelMotionDecompo
         learn_first=True,
         learn_topic=f"{title[:10]}中割分解",
         stage_target="stage_center",
-        momo_reply="等一下 我先看眼副屏把动作拆成两拍再并行做",
+        momo_reply="等一下 我先看眼副屏我看着旁边屏幕慢慢比划一下",
         breakdowns=steps,
     )
 

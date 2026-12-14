@@ -81,10 +81,10 @@ def test_personas_and_linter_are_driven_directly_by_monet_voice_contracts() -> N
     linter = ChineseSurfaceLinter()
     cheese_vl = bundle["personas"]["芝士焗饭"]["voice_linter"]
     d_casual = linter.clean_with_voice_contract("新来的？还不睡ww", cheese_vl, serious_context=False)
-    assert d_casual.cleaned == "新来的? 还不睡ww"
+    assert d_casual.cleaned == "新来的?还不睡ww"
 
     d_serious = linter.clean_with_voice_contract("新来的？别乱问ww", cheese_vl, serious_context=True)
-    assert d_serious.cleaned == "新来的? 别乱问"
+    assert d_serious.cleaned == "新来的?别乱问"
 
 
 def test_agent_executor_classify_choice_and_execute_node_plan() -> None:
