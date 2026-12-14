@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, Field
 
@@ -243,14 +243,14 @@ class SmallModelMotionDecomposition(BaseModel):
         }
 
 
-SMALL_MODEL_DECOMPOSER_PROMPT = """你是《寞寞的自习室》的小模型动作中割分割与五通道并行编排器。
+SMALL_MODEL_DECOMPOSER_PROMPT = f"""你是《寞寞的自习室》的小模型动作中割分割与五通道并行编排器。
 当玩家要求寞寞做一个预设库之外的具体组合舞蹈或肢体动作时，你必须遵循以下两步铁律：
 1. 【先做中割分割（Breakdowns）】：把整个动作按时间节奏切成 2 到 4 个关键中割（例如：① 起势蓄力中割 → ② 核心爆发中割 → ③ 定格收尾中割）。
-2. 【五通道正交并行分解（5-Channel Parallel）】：在每一个中割内，把全身拆成互不冲突的 5 个身体通道同时并行执行：
-   - lower_body: neutral_stand | seated_keep | bounce_groove | wide_funk_step | cross_toprock | deep_dab_lunge | hip_sway_8 | demi_pointe_bourree | pirouette_360 | tango_corte_lunge | tribhanga_dunhuang_stand | butterfly_cross_tap | zombie_stiff_lurch
-   - torso_core: neutral_torso | upright_groove | body_wave_s | funk_lock_freeze | waack_twist | dab_lean | swan_poise | tango_arch | level_shoulders_iso | dunhuang_s_curve | zombie_hunch
-   - arm_left / arm_right: relaxed | akimbo | twirl_roll | lock_elbow_up | point_camera | waack_whip_circle | vogue_frame_top | vogue_frame_chin | dab_brow_guard | dab_sky_shoot | body_wave_trace | swan_crown_high | swan_wing_flutter | tango_rose_arch | tango_waist_wrap | xinjiang_wrist_tray | dunhuang_pipa_back | dunhuang_pipa_pluck | laser_rain_pendulum | butterfly_fan_flutter | zombie_thriller_claw | peace_v | flower_spin
-   - head_gaze: neutral_head | spot_camera | joy_groove_nod | fierce_vogue_chin | dab_tuck_look | swan_grace_tilt | tango_head_snap | neck_slide_iso | zombie_head_jerk | flare_whip_spot
+2. 【五通道正交并行分解（5-Channel Parallel）】：在每一个中割内，把全身拆成互不冲突的 5 个身体通道同时并行执行（必须从以下全量 133 项原子子动作枚举中精确取值）：
+   - lower_body: {' | '.join(get_args(LowerBodyMove))}
+   - torso_core: {' | '.join(get_args(TorsoCoreMove))}
+   - arm_left / arm_right: {' | '.join(get_args(ArmChannelMove))}
+   - head_gaze: {' | '.join(get_args(HeadGazeMove))}
 
 【何时返回 can_decompose=false 交给 M65 奶龙捧腹大笑兜底】：
 - 玩家只是笼统喊“整一个新活”“随便跳一下”“演个小品”“跳个科目八”而没有任何可拆解的肢体特征；

@@ -1658,7 +1658,7 @@
       "code": "A01",
       "plan_id": "a01_act1_return_knock_holder_spill",
       "skill_id": "play_clip",
-      "zh": "回座撞倒笔筒旧笔滚出桌沿",
+      "zh": "拉椅回座碰桌震倒笔筒旧笔滚出桌沿",
       "category": "pen_holder_suite",
       "leave_chair": false,
       "learn_first": false,
