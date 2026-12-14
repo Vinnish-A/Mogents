@@ -39,7 +39,7 @@ def test_extended_catalog_counts_codes_and_chinese_linter() -> None:
         assert REQUESTED_ACTIONS_BY_ID[spec.plan_id] == spec
         assert REQUESTED_ACTIONS_BY_ID[spec.clip_name] == spec
         for txt in (spec.normal_reply, spec.anomaly_reply):
-            assert "，" not in txt and "。" not in txt and "～" not in txt
+            assert " " not in txt and "。" not in txt and "～" not in txt
             diag = linter.clean_line(txt, actor_name="寞寞")
             assert not diag.hard_rejected, f"{spec.code} rejected by linter: {txt} ({diag.violations})"
             assert diag.cleaned == txt, f"{spec.code} modified by linter: {txt!r} -> {diag.cleaned!r}"

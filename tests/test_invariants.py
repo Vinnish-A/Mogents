@@ -49,22 +49,30 @@ class MogentsInvariantTests(unittest.TestCase):
     def test_chinese_surface_linter_enforces_human_typing_and_serious_w_strip(self) -> None:
         linter = ChineseSurfaceLinter()
 
-        d1 = linter.clean_line("其实，我觉得这道题挺难的，先这样吧，拜拜～", actor_name="寞寞")
-        self.assertNotIn("，", d1.cleaned)
+        d1 = linter.clean_line("其实这道题挺难的，拜拜～", actor_name="寞寞")
+        self.assertIn("，", d1.cleaned)
+        self.assertNotIn(" ", d1.cleaned)
         self.assertNotIn("～", d1.cleaned)
         self.assertNotIn("拜拜", d1.cleaned)
         self.assertIn("早点睡", d1.cleaned)
+
+        d_space = linter.clean_line("行 就比划两下", actor_name="寞寞")
+        self.assertEqual(d_space.cleaned, "行，就比划两下")
+
+        d_preach = linter.clean_line("数一先啃真题 别贪多", actor_name="寞寞", fallback_line="数一确实磨人")
+        self.assertTrue(d_preach.hard_rejected)
+        self.assertEqual(d_preach.cleaned, "数一确实磨人")
 
         d2 = linter.clean_line("家人们谁懂啊，太有画面感了属于是！", actor_name="芝士焗饭", fallback_line="刚才那声啥动静?")
         self.assertTrue(d2.hard_rejected)
         self.assertEqual(d2.cleaned, "刚才那声啥动静?")
 
         casual = linter.clean_line("新来的？这会儿还不睡w", actor_name="芝士焗饭", serious_context=False)
-        self.assertEqual(casual.cleaned, "新来的? 这会儿还不睡w")
+        self.assertEqual(casual.cleaned, "新来的?这会儿还不睡w")
 
         serious = linter.clean_line("没事，就在一楼铁门那，拿完就跑ww", actor_name="芝士焗饭", serious_context=True)
         self.assertFalse(serious.cleaned.endswith("w"))
-        self.assertNotIn("，", serious.cleaned)
+        self.assertIn("，", serious.cleaned)
 
         lone = linter.clean_line("。", actor_name="27")
         self.assertEqual(lone.cleaned, "。")

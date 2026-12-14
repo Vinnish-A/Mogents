@@ -10,7 +10,7 @@ Before closed-loop sensorimotor & memory coupling, live runs against `deepseek-f
 | **F2** | Visuo-Verbal Split & Channel Confusion | On `act3_tapping_rescue` (`快摇个花手`), 3D body compiled `M04` while Momo said `"花手不会"` and Cheese (`dm`) said `"摇啥花手"` | Speech ran *before* embodied resolution and passed raw public text to DM actors without causal context |
 | **F3** | Blindness to Mechanical Loops & Interrupted Clips | Calling out cold cocoa (`cocoa_cold=True`) or a mid-way interrupted `page_turn` caused Momo to claim `"刚倒的"` or echo off-topic weather `seed_line`, while `"drink"` idle clips kept firing | No 60 Hz `ProprioceptiveFrame` upload, no `exclude_idle_groups` loop suppression, and unconditional `seed_line` injection |
 | **F4** | Omniscient Designer-Note Leak | `死号残响` leaked `"快翻第1天回放"` in Act 2 (`act2_passerby_curse`) | `Monet` `compile_truth_payload` fell back to `SecretTopicSpec.description` when an actor lacked a disposition |
-| **F5** | Public Addressee & 1-to-1 Screen Confusion | On public danmaku `"你怎么还在端凉杯子"` / `"手还在写字"`, secondary viewers (`小满`) replied `"别管我"` / `"我手一直在写"` | Unaddressed `"你"` on public danmaku was not disambiguated as addressing streamer `寞寞`, nor anchored to 1-to-1 independent projection |
+| **F5** | Public Addressee & 独立画面 Screen Confusion | On public danmaku `"你怎么还在端凉杯子"` / `"手还在写字"`, secondary viewers (`小满`) replied `"别管我"` / `"我手一直在写"` | Unaddressed `"你"` on public danmaku was not disambiguated as addressing streamer `寞寞`, nor anchored to 独立画面 independent projection |
 
 ## 2. Implemented Architecture Across `Monet`, `Motions`, `Mogents` & `Momo`
 

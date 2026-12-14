@@ -177,7 +177,7 @@ class MonetAgentExecutor:
 
         raw = (player_text or "").strip()
         lex_hits = self.prechecker.scan(raw)
-        lex_tags = [f"{h.category}:{h.matched_text}" for h in lex_hits[:6]]
+        lex_tags = [f"{h.category}:{getattr(h, 'matched_span', getattr(h, 'matched_text', ''))}" for h in lex_hits[:6]]
 
         live_tags: list[str] = []
         if not lex_hits and self.enable_live_probe and self.live_probe.should_probe(raw):

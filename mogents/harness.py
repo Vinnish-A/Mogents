@@ -398,6 +398,42 @@ class MogentsHarness:
             state_deltas.append(f"live_radar:{live_sig.meme_evidence_tags[0][:22]}")
         self._apply_global_inferred_updates(utterance, state_deltas)
 
+        if (
+            utterance.meme_usage == "hostile_abuse"
+            or (
+                "troll_harass" in utterance.speech_acts
+                and utterance.sincerity == 0
+                and utterance.meme_usage not in ("disruptive_meme", "horror_shield")
+            )
+        ) and channel.startswith("dm:"):
+            dm_actor = channel.split(":", 1)[1]
+            dm_reply_map = {
+                "27": "别发这种话 拉黑了",
+                "夜航": "神经病",
+                "芝士焗饭": "你有病吧",
+                "小满": "别这样说话",
+            }
+            dm_line = CharacterLine(
+                speaker=dm_actor,
+                text=dm_reply_map.get(dm_actor, "别发了"),
+                channel=channel,  # type: ignore[arg-type]
+            )
+            state_deltas.append(f"dm_hostile_isolated:{dm_actor}")
+            self.proprio_ledger.record_turn_dialogue(player_text=player_text, input_channel=channel, lines=[dm_line])
+            return TurnOutcome(
+                turn_id=bb.turn_id,
+                matched_node_id="system:dm_hostile_isolated",
+                matched_bucket=f"dm_block_{dm_actor}",
+                confluence_action="soft_absorb",
+                utterance=utterance,
+                lines=[dm_line],
+                momo_legacy_action=MotionBridge.to_momo_legacy(EmbodiedIntent()),
+                motions_v2_plan=MotionBridge.to_motions_v2(EmbodiedIntent()),
+                linter_rewrites=linter_rewrites,
+                state_deltas=state_deltas,
+                latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
+            )
+
         if utterance.meme_usage == "hostile_abuse" or (
             "troll_harass" in utterance.speech_acts and utterance.sincerity == 0 and utterance.meme_usage not in ("disruptive_meme", "horror_shield")
         ):

@@ -1,9 +1,13 @@
 """Deterministic Chinese Surface Linter & Spoiler Guard driven by `Monet` `VoiceLinterSpec`.
 
 Enforces three hard guarantees at sub-millisecond cost before any LLM line reaches UI or TTS:
-1. Syntactic & anti-AI-ese / anti-Tieba-'大肥鱼' check (nominalizations, literary clichés, comment-bot slang).
-2. Per-character punctuation & length fingerprint shaping compiled directly from `Monet`'s `VoiceLinterSpec`.
-3. Lore & Ending C/Ω anti-spoiler blocking.
+1. Syntactic & anti-AI-ese / anti-Tieba-'大肥鱼' / anti-preachy-coach check.
+2. True Chinese spoken punctuation & grammar:
+   - Never turns grammatical Chinese commas `，` into ASCII spaces (space-for-comma is ungrammatical
+     and reserved exclusively for Day 655 Era-C historical VOD clues).
+   - Repairs stray LLM space-for-comma between Chinese characters into `，`, strips trailing stiff `。`,
+     and enforces character-specific traits (`芝士焗饭` halfwidth `?` & stress-stripped `w`, `27` lone `。`).
+3. Lore & Ending C/纯白终章 anti-spoiler blocking.
 """
 from __future__ import annotations
 
@@ -19,6 +23,7 @@ AI_FLAVOR_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("ai_service_host", re.compile(r"(欢迎来到|很高兴认识|有什么可以帮|作为(一个|一名)?(主播|AI|助手)|祝你好梦|元气满满|最大的动力)")),
     ("literary_aphorism", re.compile(r"(某种意义上|仿佛在|一丝|不禁|手在想事情|灵魂深处|宿命|在这一刻|总而言之|综上所述)")),
     ("therapy_cliche", re.compile(r"(听起来你(很|现在)|我能理解你的感受|每个人都有自己的节奏|身体是革命的本钱)")),
+    ("study_coach_preach", re.compile(r"(先啃真题|先刷真题|别贪多|打牢基础|打好基础|循序渐进|劳逸结合)")),
     ("echo_question_prefix", re.compile(r"^(关于你问的|针对你的问题|对于这个问题)")),
 )
 
@@ -28,13 +33,15 @@ TIEBA_CLICHE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 
 DEFAULT_FORBIDDEN_FAREWELL_RE = re.compile(r"(拜拜|再见|886|下次再来|先下了)")
 BLUNT_SPOILER_RE = re.compile(
-    r"(笔仙|两个人一起送|一起送(她|它|走)|我帮你送|通关|攻略|隐藏结局|A结局|B结局|C结局|Ω结局|第一步你应该|系统提示)"
+    r"(笔仙|两个人一起送|一起送(她|它|走)|我帮你送|通关|攻略|隐藏结局|A结局|B结局|C结局|Ω结局|纯白终章|第一步你应该|系统提示)"
 )
 
-STAGE_BRACKET_RE = re.compile(r"[（(](?!小声[）)])[^）)]{1,16}[）)]")
+STAGE_BRACKET_RE = re.compile(r"[（(](?!小声[）)])[^）)]{1,120}[）)]")
 EMOJI_OR_KAOMOJI_RE = re.compile(r"[~～✨🌟😊😂😭🥺🙏💪❤️]|(\^\^)|(>_<)|(T_T)", re.UNICODE)
-MULTI_COMMA_RE = re.compile(r"[，,][^！？!?。]{1,12}[，,]")
+MULTI_COMMA_RE = re.compile(r"[，,][^！？!?。]{1,14}[，,][^！？!?。]{1,14}[，,]")
 CHOPPY_PERIOD_RE = re.compile(r"[^。]{1,8}。[^。]{1,8}。")
+MID_ZH_SPACE_RE = re.compile(r"(?<=[\u4e00-\u9fff]{2}) +(?=[\u4e00-\u9fff]{2})|(?<=[\u4e00-\u9fff]) +(?=[\u4e00-\u9fff]{3})")
+ASCII_COMMA_BETWEEN_ZH_RE = re.compile(r"(?<=[\u4e00-\u9fff])\s*[,;；、]\s*(?=[\u4e00-\u9fff])")
 
 
 def _build_taboo_re(policy: PunctuationPolicy) -> re.Pattern[str]:
@@ -58,7 +65,7 @@ def audit_chinese_naturalness(
     *,
     policy_override: PunctuationPolicy | None = None,
 ) -> list[str]:
-    """Pure diagnostic check against human Chinese typing rules and Monet's registered VoiceLinterSpec."""
+    """Pure diagnostic check against human Chinese grammar & Monet's registered VoiceLinterSpec."""
     issues: list[str] = []
     s = (text or "").strip()
     if not s:
@@ -77,6 +84,8 @@ def audit_chinese_naturalness(
         issues.append("punctuation:multi_comma_splice")
     if CHOPPY_PERIOD_RE.search(s):
         issues.append("punctuation:choppy_periods")
+    if MID_ZH_SPACE_RE.search(s):
+        issues.append("punctuation:space_for_comma")
     if not policy.allow_comma and ("，" in s or "," in s):
         issues.append("punctuation:forbidden_comma")
     if not policy.allow_period and "。" in s and not (policy.allow_lone_period and s == "。"):
@@ -118,6 +127,7 @@ class ChineseSurfaceLinter:
             "ai_flavor:ai_service_host",
             "ai_flavor:literary_aphorism",
             "ai_flavor:therapy_cliche",
+            "ai_flavor:study_coach_preach",
             "tieba_cliche:dafeiyu_slang",
         }
         if any(v in hard_triggers for v in violations):
@@ -142,31 +152,37 @@ class ChineseSurfaceLinter:
         if policy.allow_lone_period and s == "。":
             return LintDiagnostics(original=raw, cleaned="。", violations=violations)
 
+        s = ASCII_COMMA_BETWEEN_ZH_RE.sub("，", s)
+        if MID_ZH_SPACE_RE.search(s):
+            s = MID_ZH_SPACE_RE.sub("，", s)
+
         if policy.halfwidth_qmark:
             s = s.replace("？", "?")
-            s = re.sub(r"\?(?=[\u4e00-\u9fff])", "? ", s)
+            s = re.sub(r"\?\s+(?=[\u4e00-\u9fff])", "?", s)
         else:
             s = s.replace("?", "？")
 
         if not policy.allow_comma:
-            s = re.sub(r"[，,、；;]+", " ", s)
+            s = re.sub(r"[，,、；;]+", "", s)
         if not policy.allow_period:
-            s = re.sub(r"[。！!]+", " ", s)
+            s = re.sub(r"(?<=.)[。！!]+(?=.)", "，", s)
+            s = re.sub(r"[。！!]+$", "", s)
 
         if serious_context or not policy.allow_trailing_w:
             s = re.sub(r"(?<=[0-9\u4e00-\u9fff\?…\s])w{1,4}$", "", s, flags=re.IGNORECASE)
 
-        s = re.sub(r"\s{2,}", " ", s).strip()
+        s = re.sub(r"^[，,、；;]+|[，,、；;]+$", "", s)
+        s = re.sub(r" {2,}", " ", s).strip()
         if len(s) > policy.max_chars:
-            parts = s.split(" ")
+            parts = s.split("，")
             acc = ""
             for part in parts:
-                cand = f"{acc} {part}".strip() if acc else part
+                cand = f"{acc}，{part}" if acc else part
                 if len(cand) <= policy.max_chars:
                     acc = cand
                 else:
                     break
-            s = acc if len(acc) >= 4 else s[: policy.max_chars].rstrip()
+            s = acc if len(acc) >= 4 else s[: policy.max_chars].rstrip("，, ")
 
         return LintDiagnostics(original=raw, cleaned=s, violations=violations, hard_rejected=False)
 
