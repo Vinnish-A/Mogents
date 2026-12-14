@@ -447,7 +447,7 @@ ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
     RequestedActionSpec(
         "M53", "m53_turing_touch_nose_blink3", "turing_touch_nose_blink3", "摸鼻子摸耳朵眨眼三次", "turing_verify",
         False, False,
-        ("摸鼻子眨眼", "摸下鼻子", "连眨三次眼", "眨三次眼证明", "摸鼻子摸耳朵"),
+        ("摸鼻子眨眼", "摸下鼻子", "连眨三次眼", "眨三次眼证明", "眨三下眼", "眨左眼", "眨右眼", "摸鼻子摸耳朵", "捏一下左耳", "捏耳垂", "摸耳朵"),
         ("摸个鼻子", "眨眼三次"),
         "鼻子耳朵都摸了 眼也眨了三次 放心了吧", "一 二 三 数对了吗",
     ),
@@ -1632,6 +1632,11 @@ def match_player_action_request(
         if not raw or len(raw) > 56 or LORE_OR_MEME_GUARD_RE.search(raw):
             return None
         norm = re.sub(r"\s+", "", raw.lower())
+        norm_deinfixed = re.sub(
+            r"([摇跳比做扭摆转拍眨捂托捏举伸弯点晃敲摸揉擦])(?:一|两|三|几)?(?:次|遍|下|拍|个|段|回)",
+            r"\1",
+            norm,
+        )
         has_request_cue = bool(REQUEST_CUE_RE.search(raw)) or len(norm) <= 8
 
         best_spec: RequestedActionSpec | None = None
@@ -1640,13 +1645,13 @@ def match_player_action_request(
         for spec in EXTENDED_ACTION_CATALOG:
             for kw in spec.strong_phrases:
                 kw_l = kw.lower()
-                if kw_l in norm and len(kw_l) > best_len:
+                if (kw_l in norm or kw_l in norm_deinfixed) and len(kw_l) > best_len:
                     best_spec = spec
                     best_len = len(kw_l)
             if has_request_cue:
                 for kw in spec.contextual_phrases:
                     kw_l = kw.lower()
-                    if kw_l in norm and len(kw_l) > best_len:
+                    if (kw_l in norm or kw_l in norm_deinfixed) and len(kw_l) > best_len:
                         best_spec = spec
                         best_len = len(kw_l)
 

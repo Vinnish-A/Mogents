@@ -1,9 +1,10 @@
 """Embeddable Session Manager & Dual-Protocol Adapter (`Mogents` <-> `Momo` v5 & `Motions` v2).
 
 Responsibilities:
-1. `MogentsSessionManager`: Thread-safe multi-session state manager (`sid`-keyed `MogentsHarness` instances,
-   shared zero-embedding `CorpusPrechecker` + `LiveMemeSuggestProbe`, TTL eviction, per-session rate budget,
-   anti-save-scum checkpoint vault, and zero-player-text privacy logging).
+1. `MogentsSessionManager`: Thread-safe multi-session state manager (`sid`-keyed `MogentsHarness` + shared
+   `ProprioceptiveLedger` instances, shared zero-embedding `CorpusPrechecker` + `LiveMemeSuggestProbe`,
+   TTL eviction, per-session rate budget, anti-save-scum checkpoint vault with cross-reload déjà-vu residue,
+   and zero-player-text privacy logging).
 2. `MomoProtocolAdapter`: Translates `TurnOutcome` and `NicknameReviewResult` into unified payloads that are
    100% drop-in compatible with `Momo/v5/server/schemas.py` (`Beat`, `NameVerdict`) while carrying full
    `Mogents` orchestration & `Motions` v2 effector schedules.
@@ -27,7 +28,8 @@ from .harness import MogentsHarness
 from .judge import SemanticJudge
 from .live_meme_probe import LiveMemeSuggestProbe
 from .llm_client import MinimalLLMClient
-from .nickname import NicknameGatekeeper, NicknameReviewResult, NicknameSessionState
+from .nickname import NicknameGatekeeper, NicknameReviewResult
+from .proprioception import ProprioceptiveFrame, ProprioceptiveLedger
 from .schemas import TurnOutcome
 from .slices.reference_slices import build_reference_router
 from .templates import ConfluenceRouter
@@ -121,9 +123,6 @@ class MomoProtocolAdapter:
             if stage >= 2:
                 obj.elapsed_sec = max(obj.elapsed_sec, 185)
                 obj.rooster_crowed = True
-            if stage == 4 and tablemate_active is None:
-                # Stage 4 in Momo corresponds to tablemate / climax sequence when explicitly activated
-                pass
             if stage == 5:
                 obj.visited_underworld = True
 
@@ -244,7 +243,6 @@ class MomoProtocolAdapter:
             "confidence": 0.92 if res.accepted else 0.95,
             "reading": res.reading or (res.nickname if res.accepted else ""),
             "looks_real": bool(res.accepted),
-            # Extended Mogents fields
             "accepted": res.accepted,
             "mogents_category": res.category,
             "ui_tier": res.ui_tier,
@@ -260,6 +258,7 @@ class MomoProtocolAdapter:
 class MogentsSessionEntry:
     sid: str
     harness: MogentsHarness
+    proprio_ledger: ProprioceptiveLedger = field(default_factory=ProprioceptiveLedger)
     born: float = field(default_factory=time.time)
     seen: float = field(default_factory=time.time)
     calls: int = 0
@@ -307,7 +306,6 @@ class MogentsSessionManager:
         self.ttl_sec = ttl_sec
         self.max_sessions = max_sessions
 
-        # Shared read-only / thread-safe lexical & live autocomplete components
         self.shared_prechecker = CorpusPrechecker()
         self.shared_live_probe = LiveMemeSuggestProbe()
         self.agent_executor = MonetAgentExecutor(
@@ -325,7 +323,7 @@ class MogentsSessionManager:
         with self._global_lock:
             return len(self._sessions)
 
-    def _build_harness(self, *, seed: int | None = None) -> MogentsHarness:
+    def _build_harness(self, *, seed: int | None = None, proprio_ledger: ProprioceptiveLedger) -> MogentsHarness:
         actual_seed = seed if seed is not None else secrets.randbelow(900_000) + 100_000
         bb = Blackboard(seed=actual_seed)
         router: ConfluenceRouter = build_reference_router() if self.use_reference_router else ConfluenceRouter()
@@ -333,9 +331,9 @@ class MogentsSessionManager:
             self.llm,
             blackboard=bb,
             router=router,
+            proprio_ledger=proprio_ledger,
             enable_live_probe=self.enable_live_probe,
         )
-        # Share compiled 2,508-entry corpus & learned-meme suggest cache across sessions
         h.prechecker = self.shared_prechecker
         h.live_probe = self.shared_live_probe
         h.judge = SemanticJudge(
@@ -370,7 +368,12 @@ class MogentsSessionManager:
                 oldest = sorted(self._sessions, key=lambda k: self._sessions[k].seen)[: max(1, self.max_sessions // 5)]
                 for k in oldest:
                     self._sessions.pop(k, None)
-            entry = MogentsSessionEntry(sid=clean_sid, harness=self._build_harness(seed=seed))
+            ledger = ProprioceptiveLedger()
+            entry = MogentsSessionEntry(
+                sid=clean_sid,
+                harness=self._build_harness(seed=seed, proprio_ledger=ledger),
+                proprio_ledger=ledger,
+            )
             self._sessions[clean_sid] = entry
             return entry
 
@@ -409,6 +412,7 @@ class MogentsSessionManager:
         alive_regulars: list[str] | None = None,
         known_facts: list[str] | None = None,
         momo_state: dict[str, Any] | None = None,
+        proprioception: ProprioceptiveFrame | dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Executes a player turn safely; never logs raw player text."""
         flag = safety_prepass(player_text)
@@ -436,6 +440,9 @@ class MogentsSessionManager:
                 known_facts=known_facts,
                 momo_state=momo_state,
             )
+            if known_facts:
+                for fct in known_facts[:8]:
+                    entry.proprio_ledger.record_player_fact(str(fct))
 
             eff_channel: Literal["public", "qbox", "dm:27", "dm:夜航"] = channel
             clean_at = target_at.lstrip("@").strip()
@@ -449,6 +456,7 @@ class MogentsSessionManager:
                     channel=eff_channel,
                     mode=mode,
                     refresh_ghost_pen=refresh_ghost_pen,
+                    proprioception=proprioception,
                 )
             except Exception as exc:
                 log.info("turn error=%s", type(exc).__name__)
@@ -513,7 +521,9 @@ class MogentsSessionManager:
             clean_slot = (slot or "before_underworld").strip()[:32]
 
             if action == "save":
-                entry.checkpoints[clean_slot] = bb.save_checkpoint()
+                snap = bb.save_checkpoint()
+                snap["proprio_ledger"] = entry.proprio_ledger.to_checkpoint_dict()
+                entry.checkpoints[clean_slot] = snap
                 return {
                     "ok": True,
                     "action": "save",
@@ -527,16 +537,19 @@ class MogentsSessionManager:
                 if snap is None:
                     return {"ok": False, "why": "checkpoint_not_found", "slot": clean_slot}
                 bb.restore_checkpoint(snap)
+                if "proprio_ledger" in snap:
+                    entry.proprio_ledger.restore_from_checkpoint_dict(snap["proprio_ledger"])
                 return {
                     "ok": True,
                     "action": "restore",
                     "slot": clean_slot,
                     "turn_id": bb.turn_id,
+                    "reload_count": entry.proprio_ledger.reload_count,
+                    "deja_vu_actions": sorted(entry.proprio_ledger.deja_vu_actions),
                     "audit_asked_cipher_ever": obj.audit_asked_cipher_ever,
                     "state_fingerprint": bb.state_fingerprint(),
                 }
 
-            # sync_flags: safe whitelist of objective progression flags updated by the host game engine
             if flags and isinstance(flags, dict):
                 bool_fields = (
                     "rooster_crowed",
@@ -577,6 +590,8 @@ class MogentsSessionManager:
                 if "agreed_signal_word" in flags:
                     val_sw = flags["agreed_signal_word"]
                     obj.agreed_signal_word = str(val_sw).strip()[:24] if val_sw else None
+                    if obj.agreed_signal_word:
+                        entry.proprio_ledger.record_player_fact(f"约定的暗号是{obj.agreed_signal_word}")
                 if flags.get("mark_cipher_queried"):
                     bb.mark_cipher_queried("host_reported_cipher_probe")
 
@@ -624,6 +639,8 @@ class MogentsSessionManager:
                 "target_floor": obj.secrets.target_floor,
                 "bleeding_eye_scar": entry.harness.nickname_session.bleeding_eye_scar,
                 "nickname_strikes": entry.harness.nickname_session.reject_strikes,
+                "suppressed_idle_groups": sorted(entry.proprio_ledger.suppressed_idle_groups),
+                "remembered_facts_count": len(entry.proprio_ledger.player_facts),
                 "state_fingerprint": bb.state_fingerprint(),
             }
 
@@ -635,8 +652,9 @@ class MogentsSessionManager:
         channel: str = "public",
         candidates: list[dict[str, Any]] | None = None,
         recent_context: list[str] | None = None,
+        sid: str = "",
     ) -> dict[str, Any]:
-        """Stateless Monet -> Mogents node-scoped choice classification; never logs raw player text."""
+        """Monet -> Mogents node-scoped choice classification (enriches session memory if `sid` is provided)."""
         flag = safety_prepass(player_text)
         if flag == "crisis":
             log.info("classify_choice safety=crisis node=%s", node_id)
@@ -645,13 +663,26 @@ class MogentsSessionManager:
             log.info("classify_choice intent=injection node=%s", node_id)
             return {"ok": True, "intent": "injection", "node_id": node_id}
 
-        res = self.agent_executor.classify_choice(
-            node_id,
-            (player_text or "")[:160],
-            channel=channel,
-            candidates=candidates,
-            recent_context=recent_context,
-        )
+        clean_sid = (sid or "").strip()[:48]
+        if clean_sid:
+            entry = self.get_or_create_session(clean_sid)
+            with entry.lock:
+                res = self.agent_executor.classify_choice(
+                    node_id,
+                    (player_text or "")[:160],
+                    channel=channel,
+                    candidates=candidates,
+                    recent_context=recent_context,
+                    ledger=entry.proprio_ledger,
+                )
+        else:
+            res = self.agent_executor.classify_choice(
+                node_id,
+                (player_text or "")[:160],
+                channel=channel,
+                candidates=candidates,
+                recent_context=recent_context,
+            )
         log.info(
             "classify_choice node=%s choice=%s via=%s ms=%.1f",
             res.node_id,
@@ -672,24 +703,45 @@ class MogentsSessionManager:
         player_text: str = "",
         epistemic_views: dict[str, list[str]] | None = None,
         possessed_actors: list[str] | None = None,
+        sid: str = "",
+        proprioception: ProprioceptiveFrame | dict[str, Any] | None = None,
+        detected_player_fact: str | None = None,
     ) -> dict[str, Any]:
-        """Stateless Monet -> Mogents AgentNodeExecutionPlan executor; never logs raw player text."""
+        """Monet -> Mogents `AgentNodeExecutionPlan` executor with optional `sid`-bound 5-layer memory & proprioception."""
         flag = safety_prepass(player_text)
         if flag == "crisis":
             log.info("execute_node safety=crisis")
             return {"ok": True, "safety": True}
 
         target: dict[str, Any] | str = plan if plan is not None else choice_id
-        out = self.agent_executor.execute_node_plan(
-            target,
-            player_text=(player_text or "")[:160],
-            epistemic_views=epistemic_views,
-            possessed_actors=possessed_actors,
-        )
+        clean_sid = (sid or "").strip()[:48]
+        if clean_sid:
+            entry = self.get_or_create_session(clean_sid)
+            with entry.lock:
+                out = self.agent_executor.execute_node_plan(
+                    target,
+                    player_text=(player_text or "")[:160],
+                    epistemic_views=epistemic_views,
+                    possessed_actors=possessed_actors,
+                    proprioception=proprioception,
+                    ledger=entry.proprio_ledger,
+                    detected_player_fact=detected_player_fact,
+                )
+        else:
+            out = self.agent_executor.execute_node_plan(
+                target,
+                player_text=(player_text or "")[:160],
+                epistemic_views=epistemic_views,
+                possessed_actors=possessed_actors,
+                proprioception=proprioception,
+                detected_player_fact=detected_player_fact,
+            )
         log.info(
-            "execute_node node=%s choice=%s lines=%d chase=%s ms=%.1f",
+            "execute_node node=%s choice=%s mot=%s adapt=%s lines=%d chase=%s ms=%.1f",
             out.node_id,
             out.choice_id,
+            out.motion_code,
+            out.adaptation_tag,
             len(out.lines),
             out.trigger_immediate_chase,
             out.latency_ms,
@@ -700,6 +752,10 @@ class MogentsSessionManager:
             "choice_id": out.choice_id,
             "category": out.category,
             "ending_code": out.ending_code,
+            "motion_code": out.motion_code,
+            "visage_id": out.visage_id,
+            "adaptation_tag": out.adaptation_tag,
+            "diegetic_attribution": out.diegetic_attribution,
             "lines": [ln.model_dump() for ln in out.lines],
             "cast_exits": out.cast_exits,
             "motions_v2_plan": out.motions_v2_plan,
