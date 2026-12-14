@@ -447,7 +447,7 @@ ACTION_CATALOG_64: tuple[RequestedActionSpec, ...] = (
     RequestedActionSpec(
         "M53", "m53_turing_touch_nose_blink3", "turing_touch_nose_blink3", "摸鼻子摸耳朵眨眼三次", "turing_verify",
         False, False,
-        ("摸鼻子眨眼", "摸下鼻子", "连眨三次眼", "眨三次眼证明", "摸鼻子摸耳朵"),
+        ("摸鼻子眨眼", "摸下鼻子", "连眨三次眼", "眨三次眼证明", "眨三下眼", "眨左眼", "眨右眼", "摸鼻子摸耳朵", "捏一下左耳", "捏耳垂", "摸耳朵"),
         ("摸个鼻子", "眨眼三次"),
         "鼻子耳朵都摸了 眼也眨了三次 放心了吧", "一 二 三 数对了吗",
     ),
@@ -1494,6 +1494,18 @@ for _sp in EXTENDED_ACTION_CATALOG:
         REQUESTED_ACTIONS_BY_ID[_sp.clip_name] = _sp
         REQUESTED_ACTIONS_BY_ID[_sp.clip_name.lower()] = _sp
 
+WRAITH_ACTION_SPEC = RequestedActionSpec(
+    "W01", "w01_horror_wraith_stalk_4beat", "play_clip", "中式白衣女鬼四拍步态：非对称拖行×抽帧碎念×借黑瞬移扑抓", "wraith_climax",
+    True, False,
+    ("女鬼四拍步态", "白衣女鬼拖行扑抓"),
+    (),
+    "……", "抓到你了",
+    legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="stare",
+    clip_name="horror_wraith_stalk",
+)
+for _wk in ("W01", "w01", "w01_horror_wraith_stalk_4beat", "horror_wraith_stalk"):
+    REQUESTED_ACTIONS_BY_ID[_wk] = WRAITH_ACTION_SPEC
+
 # Cues confirming the player is asking Momo to perform/do something when matching `contextual_phrases`
 REQUEST_CUE_RE = re.compile(
     r"(来个|来一|跳个|跳一|做个|做一|整一个|整活|表演|演示|比划|试试|试下|看看|看一眼|给我|帮我|能不能|可以吗|好不好|请你|你去|去把|快去|主播)"
@@ -1632,6 +1644,11 @@ def match_player_action_request(
         if not raw or len(raw) > 56 or LORE_OR_MEME_GUARD_RE.search(raw):
             return None
         norm = re.sub(r"\s+", "", raw.lower())
+        norm_deinfixed = re.sub(
+            r"([摇跳比做扭摆转拍眨捂托捏举伸弯点晃敲摸揉擦])(?:一|两|三|几)?(?:次|遍|下|拍|个|段|回)",
+            r"\1",
+            norm,
+        )
         has_request_cue = bool(REQUEST_CUE_RE.search(raw)) or len(norm) <= 8
 
         best_spec: RequestedActionSpec | None = None
@@ -1640,13 +1657,13 @@ def match_player_action_request(
         for spec in EXTENDED_ACTION_CATALOG:
             for kw in spec.strong_phrases:
                 kw_l = kw.lower()
-                if kw_l in norm and len(kw_l) > best_len:
+                if (kw_l in norm or kw_l in norm_deinfixed) and len(kw_l) > best_len:
                     best_spec = spec
                     best_len = len(kw_l)
             if has_request_cue:
                 for kw in spec.contextual_phrases:
                     kw_l = kw.lower()
-                    if kw_l in norm and len(kw_l) > best_len:
+                    if (kw_l in norm or kw_l in norm_deinfixed) and len(kw_l) > best_len:
                         best_spec = spec
                         best_len = len(kw_l)
 
