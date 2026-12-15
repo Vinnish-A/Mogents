@@ -133,6 +133,10 @@ def invalid_line(out, session, name, text, action):
         or (out["memory"] and not acceptable(out["memory"], session, name))
     ):
         return "不要提隐私、谜底或扮演其他身份"
+    if re.fullmatch(r"wc[!！?？。]*", text, re.I) and re.search(
+        "厕所|洗手间|卫生间", line
+    ):
+        return "对方只是吃了一惊，没有说要离开。"
     if EXCUSE.search(line) or (STUDY.search(line) and not ASK_STUDY.search(text)):
         return "别主动提卷子或拿做题当借口，直接接对方的话"
     if action == "照做" and re.search(
@@ -245,8 +249,12 @@ async def respond(
     text = latest["text"] if latest else ""
     # Never ask a character to repeat a number the output validator must withhold.
     if leaks_solution(text):
-        text="对方在问你认不认识一个门牌号。" if channel.startswith("dm:") else "对方在打听门牌或密码。"
-    history=[x for x in history if not leaks_solution(x["text"])]
+        text = (
+            "对方在问你认不认识一个门牌号。"
+            if channel.startswith("dm:")
+            else "对方在打听门牌或密码。"
+        )
+    history = [x for x in history if not leaks_solution(x["text"])]
     history = history[-4:]
     index = next(
         (i for i, x in enumerate(ctx["examples"]) if intent and x["intent"] == intent),
@@ -352,7 +360,9 @@ async def respond(
         and channel.startswith("dm:")
         and actor not in current.signals
     ):
-        data["进展"] = "你们还没约定退网暗号。只谈眼下的事，别编造以前发生的事。"
+        data["进展"] = (
+            "你还没有答应退网。只能表达犹豫、追问或要证据，不能答应、确认暗号或承诺下线。"
+        )
     if example:
         data["要表达的意思"] = example["text"]
     if action:
@@ -380,7 +390,8 @@ async def respond(
                     out["line"], record_seen, intent, session.state.node
                 )
                 if "进展" in data and re.search(
-                    r"暗号.{0,4}(?:定过|约好|说好|定好)|退网.{0,6}说好了", out["line"]
+                    r"暗号.{0,6}(?:定过|约好|说好|定好|记|知道)|退网.{0,6}说好了|就这么定|说定了|我(?:答应|同意)|我.{0,4}(?:就|会|马上|立刻)(?:退|断网|下线|关网页)|^(?:行|好|可以|没问题)[，。！! ]",
+                    out["line"],
                 ):
                     issue = data["进展"]
                 if (

@@ -3,11 +3,11 @@
 import re
 
 QUESTIONS = {
-    "old_pen": r"(旧笔|那支笔|这支笔|掉下来的笔).*(谁|你的吗|原来|写得|出水)",
+    "old_pen": r"(?:旧笔|[那这][支只根]笔|掉下来的笔).*(?:谁|你的吗|原来|写得|出水|能写|写不出)|笔是你(?:自己)?的[吗么]",
     "inside": r"怎么进(去|楼|来)|拿到.{0,6}笔.{0,8}(进|门)|能进.{0,3}楼",
     "alone": r"一个人.{0,8}(送|可以|行吗)|几个人.{0,4}送",
     "xiaolin": r"小林.{0,6}(还在|在线|去哪|怎么样|有人陪|活着)",
-    "calendar": r"小满.{0,8}(哪年|今年|考研|考试)",
+    "calendar": r"小满.{0,8}(哪年|今年|考研|考试|考了几年)",
     "missing": r"(失踪|不见|消失).{0,8}(人|账号)|他们.{0,6}(不在|去哪|死了)",
     "forgive": r"原谅|还生.{0,2}气",
     "real": r"是真人吗|真的是人吗",
@@ -29,16 +29,16 @@ def question_event(text, events):
     if re.search("名次|排行|第几名|排第|陪伴榜|亲密度|哪天考试|不想看|不要找", text):
         return ""
     if not re.search(
-        "回放|哪天|哪一天|哪场|跳过|找不到|藏|隐藏|没公开|缺了|不见|失踪|怎么没|视频",
+        "回放|录像|录相|最后那场|那场直播|那天|那期|那晚|哪天|哪一天|哪场|跳过|找不到|藏|隐藏|没公开|缺了|不见|失踪|怎么没|视频",
         text,
     ):
         return ""
     return unique(
         text,
         {
-            "ask_868": r"第?868天|小林.{0,8}(走|回放|不来|哪天|失踪)",
-            "ask_655": r"第?655天|阿柚.{0,8}(走|回放|不来|哪天|失踪)",
-            "ask_412": r"第?412天|橘子汽水.{0,8}(走|回放|不来|哪天|失踪)",
+            "ask_868": r"第?868(?:那?天|那期|那晚)|小林.{0,8}(走|回放|最后那场|不来|哪天|失踪)",
+            "ask_655": r"第?655(?:那?天|那期|那晚)|阿柚.{0,8}(走|回放|最后那场|不来|哪天|失踪)",
+            "ask_412": r"第?412(?:那?天|那期|那晚)|橘子汽水.{0,8}(走|回放|最后那场|不来|哪天|失踪)",
             "ask_hidden": r"还有.{0,7}(藏|隐藏|没公开|别的回放|其他回放)|有没有.{0,5}(被藏|隐藏).{0,4}(视频|回放)",
             "ask_hidden_late": r"还有.{0,7}(藏|隐藏|没公开|别的回放|其他回放)|有没有.{0,5}(被藏|隐藏).{0,4}(视频|回放)",
         },
@@ -97,10 +97,8 @@ def choice_for(text, channel, choices):
     )
 
 
-def evidence(session, req, events):
-    """A quoted question and its displayed answer must be adjacent in this run."""
-    if not req.channel.startswith("dm:"):
-        return "", {}
+def forwarded_key(session, req):
+    """None means absent, an empty key means genuine but not registered evidence."""
     rows = session.dialogue
     if req.forwarded_qbox:
         q, a = (req.forwarded_qbox.get(k) for k in ("q", "a"))
@@ -117,7 +115,7 @@ def evidence(session, req, events):
             record = session.records[rows[i]["at"] - 1]
             cmd = record["command"]
             if cmd["op"] != "display":
-                return "", {}
+                return ""
             node = next(
                 c["node"]
                 for c in reversed(session.checkpoints)
@@ -125,8 +123,19 @@ def evidence(session, req, events):
             )
             key = session.script.beats[node].examples[cmd["index"]].qa
             if session.state.qa.get(key) != a:
-                return "", {}
-            return verified_event(session, events, "qa", key, a)
+                return ""
+            return key
+    return None
+
+
+def evidence(session, req, events):
+    """A quoted question and its displayed answer must be adjacent in this run."""
+    if not req.channel.startswith("dm:"):
+        return "", {}
+    if req.forwarded_qbox is not None:
+        key = forwarded_key(session, req)
+        if key:
+            return verified_event(session, events, "qa", key, session.state.qa[key])
         return "", {}
     if re.search("去看|去翻|自己查|翻一下|查一下", req.text) and "提问箱" in req.text:
         key = unique(req.text, QUESTIONS, session.state.qa)

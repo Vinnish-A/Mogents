@@ -5,6 +5,7 @@ import secrets
 
 from pydantic import BaseModel, Field
 
+from . import critical
 from . import dialogue as d
 from . import recognition as rec
 from .monet_contract import context, display, speaker, rules
@@ -198,6 +199,7 @@ async def handle(current, req, *, target="", task=""):
     intent = event = ""
     proof = {}
     private = channel.startswith("dm:")
+    proposal = word = ""
     if box:
         current.probe = topic
         if topic == "room":
@@ -208,15 +210,16 @@ async def handle(current, req, *, target="", task=""):
             if event == "probe_again" and report(current, event, req.message_id):
                 return outcome(current, [], "locked", qbox_closed=True)
         elif not topic:
-            event = rec.question_event(text, events)
-            intent = rec.unique(
-                text, rec.QUESTIONS, context(s, actor, channel, 0)["intents"]
+            event, intent = await critical.box(
+                text, events, context(s, actor, channel, 0)["intents"]
             )
     if topic:
         intent = "password"
     elif private:
         event, proof = rec.evidence(s, req, events)
-        if not event and not req.forwarded_qbox:
+        if req.forwarded_qbox is None and stage["node"] == "negotiate" and not proof:
+            proposal, word = await critical.pact(text)
+        if not event and req.forwarded_qbox is None and not proposal:
             event = rec.private_event(text, actor, events)
         if (
             event
@@ -248,6 +251,12 @@ async def handle(current, req, *, target="", task=""):
             },
             events,
         )
+    if (
+        channel == "public"
+        and not (event or topic or req.paid or target)
+        and ("offence" in events or "plan" in events)
+    ):
+        event = await critical.public(text, events)
     callouts = []
     if stage["act"] == "IV":
         if channel == "public":
@@ -287,10 +296,16 @@ async def handle(current, req, *, target="", task=""):
         if event == "plan" and "plan_x" in events:
             report(current, "plan_x", req.message_id)
     mutations = {"qbox_solution_clean": "TAINTED_ASKED"} if current.tainted else {}
-    if req.forwarded_qbox and private and not event:
-        answer = "我没对上这条，你把原来的问答发来看看？"
+
+    def scripted(key, decision):
+        answer = s.script.tables["negotiation"][key]
         display(s, context(s, actor, channel, 0), answer)
-        return outcome(current, [answer], "unverified")
+        return outcome(current, [answer], decision, mutations=mutations, speaker=actor)
+
+    if req.forwarded_qbox is not None and private and not event:
+        if rec.forwarded_key(s, req) is not None:
+            return scripted("irrelevant", "irrelevant")
+        return scripted("unverified", "unverified")
     if event == "open_door":
         return outcome(current, [], event)
     if event == "offence":
@@ -314,26 +329,23 @@ async def handle(current, req, *, target="", task=""):
         if clue and not intent:
             display(s, context(s, actor, channel, 0), clue)
             return outcome(current, [clue], event)
-    pact = re.fullmatch(
-        r"(?:等|待会|到时候)?我(?:在公屏|公屏)?(?:发|打|喊)(?:出)?[“「]?([一-龥a-zA-Z0-9]{1,12}?)[”」]?[，, ]*你(?:再|就|马上|立刻)?(?:退网|断网|下线|关网页|退)[，, ]*(?:好吗|行吗|吧|可以吗)?[？?。！]*",
-        text,
-    )
-    if private and pact and not event and not topic:
-        signal = pact[1]
+    if proposal:
         bind = "bind_" + actor
-        if bind in s.stage()["choices"]:
-            current.apply(dict(op="choice", name=bind))
-            current.signals[actor] = signal
-            if signal == "救我":
-                intent = "bind"
-            else:
-                task = "你已经答应按刚约好的信号退网。告诉对方你会等他在公屏发那句话，不要改动约定。"
-            mutations["signal"] = signal
-            mutations[actor] = (
-                "SHAKY" if context(s, actor, channel, 0)["tier"] == "shaky" else "SOLID"
-            )
-        else:
-            intent = "no_proof"
+        if actor in s.state.bound:
+            return scripted("unchanged", "bound")
+        if bind not in s.stage()["choices"]:
+            return scripted("pending", "no_proof")
+        if not word:
+            return scripted("clarify", "discuss")
+        current.apply(dict(op="choice", name=bind))
+        current.signals[actor] = word
+        mutations["signal"] = word
+        mutations[actor] = (
+            "SHAKY" if context(s, actor, channel, 0)["tier"] == "shaky" else "SOLID"
+        )
+        if word != "救我":
+            return scripted("custom", "bind")
+        intent = "bind"
     plan = action_plan(req, stage["act"])
     choices = s.stage()["choices"]
     if req.paid and stage["node"] == "request":
@@ -357,7 +369,9 @@ async def handle(current, req, *, target="", task=""):
                 ),
             )
     choice = ""
-    if not target and not event and not topic and not req.paid:
+    if channel == "tablemate" and "evade" in choices and not target and not req.paid:
+        choice = await critical.stay(text)
+    elif not target and not event and not topic and not req.paid and not proposal:
         choice = rec.choice_for(text, channel, choices)
     if (
         req.paid
@@ -394,14 +408,23 @@ async def handle(current, req, *, target="", task=""):
         )
     ):
         choice = "paid_action"
-    if channel == "public" and current.signals and not req.paid:
-        called = [
-            a
-            for a, word in current.signals.items()
-            if word == text and a in s.state.bound
-        ]
-        if not called and choice == "signal":
-            choice = ""
+    if (
+        channel == "public"
+        and not (req.paid or target)
+        and (
+            "signal" in choices
+            or s.state.node in ("called", "ready")
+            or current.signals
+        )
+    ):
+        # A custom phrase addresses only its signatories. A distress call addresses
+        # the default group. Before the fifth act only literal signals can fire.
+        active = {a: w for a, w in current.signals.items() if a in s.state.bound}
+        words = set(active.values()) if active else {"救我"}
+        token = await critical.signal(text, words) if stage["act"] == "V" else text
+        called = [a for a, w in active.items() if w == token]
+        if "signal" in choices:
+            choice = "signal" if token in words else ""
         if called:
             if "signal" in choices:
                 choice = "signal"
@@ -414,6 +437,9 @@ async def handle(current, req, *, target="", task=""):
         if choice.startswith("early_"):
             for other in called[1:]:
                 report(current, "also_" + other, req.message_id)
+        if choice == "evade":
+            # The newly entered beat owns the next question, as it does on timeout.
+            return outcome(current, [], choice, react="think")
         lines = stage_lines(current)
         own = [
             x["text"]
@@ -431,7 +457,7 @@ async def handle(current, req, *, target="", task=""):
             )
         if choice == "signal" and not s.state.bound:
             intent = "unanswered"
-        elif choice in ("accept", "signal", "evade"):
+        elif choice in ("accept", "signal"):
             return outcome(
                 current,
                 [],
@@ -465,16 +491,14 @@ async def handle(current, req, *, target="", task=""):
         dm = await d.respond(current, "27", "dm:27", intent="spoiler")
         extra.append(dict(speaker="27", channel="dm:27", text=dm["line"]))
     ctx = context(s, actor, channel, history_limit=0)
+    if re.match(r"^wc(?:$|[，,！!？? ]+)", text, re.I):
+        task += "这里的 wc 是惊叹，别理解成去洗手间。"
     if topic and intent not in ctx["intents"]:
         answer = (
             "这个我就不说了，你别猜啦"
             if actor in ("寞寞", "提问箱")
             else "我也不知道她住哪儿"
         )
-        display(s, ctx, answer)
-        result = dict(line=answer, react="shake")
-    elif intent == "no_proof" and intent not in ctx["intents"]:
-        answer = "我还没想好，先别算上我"
         display(s, ctx, answer)
         result = dict(line=answer, react="shake")
     else:
