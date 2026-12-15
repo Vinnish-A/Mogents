@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from . import dialogue as d
 from . import recognition as rec
-from .monet_contract import context, display, speaker
+from .monet_contract import context, display, speaker, rules
 from .questions import probe
 from .systems.action_requests import match_player_action_request
 from .systems.small_model_decomposer import decompose_compositional_clauses
@@ -98,6 +98,11 @@ async def handle(current, req, *, target="", task=""):
     channel = "public" if req.channel == "perk" else req.channel
     if channel == "public" and stage["node"] in ("stay1", "stay2", "stay3"):
         channel = "tablemate"
+    if channel in ("replay:412", "replay:655", "replay:868"):
+        day = channel.split(":")[1]
+        if report(current, "dm_" + day, req.message_id):
+            return outcome(current, [rules.replay_message(s, int(day))], "replay")
+        return outcome(current, ["这条私信发不出去"], "unavailable")
     actor = speaker(s, channel, target)
     if not actor:
         raise ValueError("unknown speaker")
@@ -135,9 +140,17 @@ async def handle(current, req, *, target="", task=""):
     if topic:
         intent = "password"
     elif private:
-        event, proof = rec.evidence(s, req, actor, events)
+        event, proof = rec.evidence(s, req, events)
         if not event and not req.forwarded_qbox:
             event = rec.private_event(text, actor, events)
+        if (
+            event
+            and not proof
+            and event.startswith("next_")
+            and actor == "小满"
+            and "panic" in events
+        ):
+            event = ""
         if re.search("别开门|不要开门|千万别开", text):
             intent = "warn"
         if re.search("你在哪|去哪了|在哪儿", text):
@@ -151,6 +164,8 @@ async def handle(current, req, *, target="", task=""):
             text,
             {
                 "spoiler": r"小林.{0,4}(死了|已经死|失踪)|你是笔仙",
+                "plan": r"等我进.{0,5}你们.{0,5}(断网|退网|关网页)",
+                "taunt": r"他说得对.{0,5}(废物|蠢货|傻逼)",
                 "leak27": r"27.{0,6}(私聊|发我|截图|跟我说)",
                 "urge_leave": r"快关网页|赶紧关掉直播|快退出去",
                 "offence": r"^(?:你|主播|寞寞)?(?:就是|真是|是个|是)?(?:傻逼|煞笔|废物|蠢货|去死吧)[！!。]*$",
@@ -160,6 +175,8 @@ async def handle(current, req, *, target="", task=""):
         )
     if line:
         report(current, event, req.message_id, line, **proof)
+        if event == "plan" and "plan_x" in events:
+            report(current, "plan_x", req.message_id)
     mutations = {"qbox_solution_clean": "TAINTED_ASKED"} if current.tainted else {}
     if req.forwarded_qbox and private and not event:
         answer = "我没对上这条，你把原来的问答发来看看？"
@@ -178,23 +195,29 @@ async def handle(current, req, *, target="", task=""):
         intent = event
     if box and re.search(r"第[零0]天", text) and not event and not topic:
         task = "对方在问第零天。只解释试播不算第一天，不替对方解锁回放。"
+    if event in ("ask_hidden", "ask_hidden_late"):
+        intent = event
+        task = "他找到了之前没公开的试播。告诉他还有一场试播，别透露时长。"
     if event.startswith("ask_"):
         clue = s.script.tables.get("clues", {}).get(event[4:])
         if clue and not intent:
             display(s, context(s, actor, channel, 0), clue)
             return outcome(current, [clue], event)
-    if (
-        private
-        and re.search(
-            r"(?:我发|公屏|信号|约好).{0,10}救我|救我.{0,8}(?:退网|断网|下线|关网页)",
-            text,
-        )
-        and not re.search("不要|别退|不退|别关", text)
-    ):
+    pact = re.fullmatch(
+        r"(?:等|待会|到时候)?我(?:在公屏|公屏)?(?:发|打|喊)(?:出)?[“「]?([一-龥a-zA-Z0-9]{1,12}?)[”」]?[，, ]*你(?:再|就|马上|立刻)?(?:退网|断网|下线|关网页|退)[，, ]*(?:好吗|行吗|吧|可以吗)?[？?。！]*",
+        text,
+    )
+    if private and pact and not event and not topic:
+        signal = pact[1]
         bind = "bind_" + actor
         if bind in s.stage()["choices"]:
             current.apply(dict(op="choice", name=bind))
-            intent = "bind"
+            current.signals[actor] = signal
+            if signal == "救我":
+                intent = "bind"
+            else:
+                task = "你已经答应按刚约好的信号退网。告诉对方你会等他在公屏发那句话，不要改动约定。"
+            mutations["signal"] = signal
             mutations[actor] = (
                 "SHAKY" if context(s, actor, channel, 0)["tier"] == "shaky" else "SOLID"
             )
@@ -215,8 +238,26 @@ async def handle(current, req, *, target="", task=""):
         choice = "throw_pen"
     elif plan and "paid_action" in choices:
         choice = "paid_action"
+    if channel == "public" and current.signals and not req.paid:
+        called = [
+            a
+            for a, word in current.signals.items()
+            if word == text and a in s.state.bound
+        ]
+        if not called and choice == "signal":
+            choice = ""
+        if called:
+            if "signal" in choices:
+                choice = "signal"
+            elif "early_" + called[0] in choices:
+                choice = "early_" + called[0]
+            if choice == "signal" or s.state.node in ("called", "ready"):
+                current.called = list(dict.fromkeys(current.called + called))
     if choice:
         current.apply(dict(op="choice", name=choice))
+        if choice.startswith("early_"):
+            for other in called[1:]:
+                report(current, "also_" + other, req.message_id)
         lines = stage_lines(current)
         own = [
             x["text"]
@@ -236,7 +277,11 @@ async def handle(current, req, *, target="", task=""):
             intent = "unanswered"
         elif choice in ("accept", "signal", "evade"):
             return outcome(
-                current, [], choice, react="nod" if choice == "accept" else "think"
+                current,
+                [],
+                choice,
+                react="nod" if choice == "accept" else "think",
+                departures=rules.departures(s, current.called),
             )
     extra = []
     if event == "spoiler" and s.stage()["active"] == ("insert", "early_dm27"):

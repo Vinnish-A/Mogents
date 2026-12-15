@@ -26,6 +26,13 @@ def unique(text, patterns, allowed):
 
 
 def question_event(text, events):
+    if re.search("名次|排行|第几名|排第|陪伴榜|亲密度|哪天考试|不想看|不要找", text):
+        return ""
+    if not re.search(
+        "回放|哪天|哪一天|哪场|跳过|找不到|藏|隐藏|没公开|缺了|不见|失踪|怎么没|视频",
+        text,
+    ):
+        return ""
     return unique(
         text,
         {
@@ -76,7 +83,7 @@ def choice_for(text, channel, choices):
     )
 
 
-def evidence(session, req, actor, events):
+def evidence(session, req, events):
     """A quoted question and its displayed answer must be adjacent in this run."""
     if not req.channel.startswith("dm:"):
         return "", {}
@@ -107,9 +114,33 @@ def evidence(session, req, actor, events):
                 return "", {}
             return verified_event(session, events, "qa", key, a)
         return "", {}
+    if re.search("去看|去翻|自己查|翻一下|查一下", req.text) and "提问箱" in req.text:
+        key = unique(req.text, QUESTIONS, session.state.qa)
+        if key:
+            return verified_event(session, events, "qa", key, session.state.qa[key])
     for key, value in session.script.tables.get("vod", {}).items():
         if value in req.text and (key in req.text or key.split(":")[0] in req.text):
             return verified_event(session, events, "vod", key, value)
+    if re.search("回放|视频|去看|去翻", req.text) and not re.search(
+        r"\d+秒|\d+:\d+|不看|别看|没看", req.text
+    ):
+        ref = unique(
+            req.text,
+            {
+                "868:end": r"868.{0,6}(最后|结尾|片尾|椅背)",
+                "868:chat": r"868.{0,6}(弹幕|口癖|口头禅)",
+                "412:exam": r"412.{0,6}考研",
+                "655:exam": r"655.{0,6}考研",
+                "412:end": r"412.{0,6}(最后|结尾|片尾)",
+                "655:end": r"655.{0,6}(最后|结尾|片尾)",
+                "0:pen": r"试播.{0,6}笔筒",
+            },
+            session.script.tables.get("vod", {}),
+        )
+        if ref:
+            return verified_event(
+                session, events, "vod", ref, session.script.tables["vod"][ref]
+            )
     return "", {}
 
 
@@ -127,17 +158,24 @@ def verified_event(session, events, table, key, value):
 
 
 def private_event(text, actor, events):
+    if re.search("(40|四十)秒.{0,10}(下楼|来回|外卖|回来)", text):
+        return next((k for k in ("expose40", "lie_芝士焗饭") if k in events), "")
     if re.search("别|不要|不能|没开|不许|千万不|[?？]", text):
         return ""
     return unique(
         text,
         {
-            "open_door": r"^(?:你|那你|快|去|赶紧|可以|你去|去把|把)*(?:开门|开一下门|开下门|把门打开|关网页|关掉网页|退出直播间)(?:看看|吧|啊|呀|呗|！|。)*$",
-            "expose40": r"四十岁|40岁",
+            "open_door": r"^(?:你|那你|快|去|赶紧|可以|你去|去把|把)*(?:开门|开一下门|开下门|把门打开|关网页|关掉网页|退出直播间)(?:看看|看|是谁|吧|啊|呀|呗|！|。)*$",
             "warned_" + actor: r"等下.{0,6}提问箱|我准备问她",
             "appeal_27": r"替小林|为了小林",
             "remember_芝士焗饭": r"还记得.{0,8}敲门|救过你",
-            "together_小满": r"陪你.{0,6}考|一起.{0,6}考",
+            "together_小满": r"陪你.{0,4}退|我.{0,5}一起.{0,4}(退|断网|关网页)",
+            "next_" + actor: r"下一个就是你|下一个轮到你",
+            "warm_27": r"陪你.{0,4}(走|退网)|你还有我",
+            "cold_27": r"你想和小林一样|你也想被她带走",
+            "threat_芝士焗饭": r"公屏.{0,5}(揭穿|说出).{0,4}(外卖|谎)",
+            "callout_夜航": r"公屏.{0,6}(点你的名|喊你名字)",
+            "panic": r"下一个就是你|下一个轮到你",
             "thousand_夜航": r"一千多天|一千零三十天|1030天",
         },
         events,

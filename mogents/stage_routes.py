@@ -15,7 +15,7 @@ from .monet_contract import (
     room,
     rooms,
     script,
-    settlement,
+    rules,
     world,
 )
 from .nickname import NicknameGatekeeper, NicknameSessionState
@@ -37,6 +37,7 @@ async def locked(sid):
             if len(current.recent) >= int(os.getenv("MOMO_PER_MIN", "120")):
                 raise HTTPException(429, "请求太频繁了")
             current.recent.append(now)
+            current.advance()
             yield current
     except (ValueError, FileNotFoundError) as exc:
         raise HTTPException(400, "无效的会话、操作或存档") from exc
@@ -176,6 +177,8 @@ async def step(req: Step):
 @router.post("/qbox/reopen")
 async def reopen(req: SessionRequest):
     async with locked(req.sid) as current:
+        if current.session.state.values.get("box") == "open":
+            return dict(ok=True, stage=current.view())
         ok = report(current, "dark_done", secrets.token_hex(10))
         if ok:
             current.probe = ""
@@ -197,7 +200,7 @@ def state(current):
         exited_actors=current.exited,
         qbox_solution_not_asked=not current.tainted,
         taints=dict(qboxSolutionNotAsked=not current.tainted),
-        **settlement(current.session),
+        **(rules.outcome(current.session) if current.session.stage()["ending"] else {}),
     )
 
 
@@ -207,11 +210,11 @@ async def sync(req: Sync):
         if req.seed and not current.session.records:
             current.session = Session(script(), req.seed)
         if req.exited_actors is not None:
-            for actor in req.exited_actors:
-                if actor not in current.exited and report(
-                    current, "exit_" + actor, secrets.token_hex(10)
-                ):
-                    current.exited.append(actor)
+            for actor in rules.departures(
+                current.session,
+                [actor for actor in req.exited_actors if actor in current.called],
+            ):
+                report(current, "exit_" + actor, secrets.token_hex(10))
         current.tainted |= not req.qbox_solution_not_asked
         return state(current)
 
@@ -241,12 +244,8 @@ async def verify(req: Door):
             )
         elif stage["node"] == "stairs" and req.entered_room:
             correct = room_number == door
-            if correct:
-                fast = time.time_ns() - current.store.started < 1800 * 10**9
-                choice = "under_30" if fast else "true_door"
-            else:
-                choice = "safe" if room_number == "0314" else "trap"
-            current.apply(dict(op="choice", name=choice))
+            rules.push_door(current.session, current.store, int(room_number))
+            current.reset_clock()
         elif req.code == pin:
             correct = room_number == door
         return dict(

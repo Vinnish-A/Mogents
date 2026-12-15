@@ -235,3 +235,36 @@ def test_normal_ending_requires_time_and_a_bound_receipt(room):
     request = dict(sid=SID, pid="sample-browser-0001", ending="C")
     assert client.post("/api/regs/ended", json=request).json()["ok"]
     model.chat.assert_not_called()
+
+
+@pytest.mark.parametrize("word", ["救我", "111"])
+def test_signal_is_bound_to_the_actor_and_slot(room, word):
+    client, model = room
+    game = current(SID)
+    s = game.session
+    for cmd in s.script.summaries["IV"].proofs["all_firm"].commands:
+        if cmd.get("name") == "bind_27":
+            break
+        s.apply(cmd)
+    answer = submit(client, f"我在公屏发{word}，你就断网，好吗？", "dm:27")
+    assert answer["mutations"]["signal"] == word
+    game.save(1)
+    game.signals.clear()
+    game.restore(1)
+    assert game.signals == {"27": word}
+    assert submit(client, word)["stage"]["node"] == "premature"
+
+
+def test_replay_is_once_and_not_in_public_context(room):
+    client, model = room
+    game = current(SID)
+    s = game.session
+    for cmd in s.script.summaries["IV"].proofs["all_firm"].commands:
+        if s.state.node == "visitor":
+            break
+        s.apply(cmd)
+    assert submit(client, "阿柚的回放在哪里？", "qbox")["decision"] == "ask_655"
+    count = len(s.dialogue)
+    assert submit(client, "在吗", "replay:655")["reply"] == [world(s.seed)[0][:2]]
+    assert submit(client, "还在吗", "replay:655")["decision"] == "unavailable"
+    assert len(s.dialogue) == count

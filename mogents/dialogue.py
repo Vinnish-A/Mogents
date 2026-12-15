@@ -138,6 +138,10 @@ def invalid_line(out, session, name, text, action):
         return "不要提隐私、谜底或扮演其他身份"
     if EXCUSE.search(line) or (STUDY.search(line) and not ASK_STUDY.search(text)):
         return "别主动提卷子或拿做题当借口，直接接对方的话"
+    if action == "照做" and re.search(
+        r"还得拿笔|腾不开|手没空|懒得|下次吧|不方便", line
+    ):
+        return "已经答应了，别拿手里的东西当理由推脱"
     if out["action"] != action or (
         action == "照做" and re.search("不会|不做|不了|不想|等会|再说", line)
     ):
@@ -236,6 +240,12 @@ async def respond(
                     speech=True,
                 )
                 issue = invalid_line(out, session, name, text, action)
+                if (
+                    not issue
+                    and intent in ("ask_hidden", "ask_hidden_late")
+                    and "试播" not in out["line"]
+                ):
+                    issue = "明确告诉他还有一场试播，不要否认。"
                 if issue:
                     data["重写"] = issue
                     raise ValueError("invalid response")
@@ -264,6 +274,8 @@ async def respond(
         line = {"拒绝": "这个我不会，换一个行吗？", "照做": "好，等我一下"}.get(
             action, "刚才走神了，你说到哪儿了？"
         )
+        if intent in ("ask_hidden", "ask_hidden_late"):
+            line = "还有一场试播，那天还没正式开播呢"
         result = exact(example) if example else dict(line=line, react="tilt", memory="")
         result["fallback"] = True
         result["action"] = action

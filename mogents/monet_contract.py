@@ -12,14 +12,16 @@ from functools import cache
 from hashlib import sha256
 from pathlib import Path
 
-from monet import Session, Store, context, load, ring, settlement, validate_line
+from monet import Session, Store, context, load, ring, validate_line
+from scripts.momo import rules
+from scripts.momo.rules import world
 
 __all__ = [
     "Session",
     "Store",
     "context",
     "ring",
-    "settlement",
+    "rules",
     "validate_line",
     "script",
     "room",
@@ -50,7 +52,9 @@ class Room:
         self.replies = {}
         self.recent = deque()
         self.cues = {}
-        self.exited = []
+        self.landed = None
+        self.signals = {}
+        self.called = []
         self.probe = ""
         self.tainted = self.store.meta.with_name("asked-room").exists()
         self.reset_clock()
@@ -63,6 +67,14 @@ class Room:
     def store(self):
         return Store(Path(os.environ["MOMO_STATE"]) / "story", self.sid)
 
+    @property
+    def exited(self):
+        return rules.exited(self.session)
+
+    def advance(self):
+        if self.landed is not None:
+            rules.advance_visits(self.session, int(time.time() - self.landed))
+
     def view(self):
         stage = self.session.stage()
         stage.pop("events")
@@ -73,6 +85,8 @@ class Room:
     def apply(self, command):
         previous = self.session.state.node
         self.session.apply(command)
+        if self.session.state.node == "landing" and previous != "landing":
+            self.landed = time.time()
         if not (previous == "called" and self.session.state.node == "ready"):
             self.reset_clock()
         return self.view()
@@ -93,7 +107,9 @@ class Room:
                 memory=self.memory,
                 probe=self.probe,
                 digest=sha256(store.slot(slot).read_bytes()).hexdigest(),
-                exited=self.exited,
+                landed=self.landed,
+                signals=self.signals,
+                called=self.called,
             ),
         )
         return dict(self.view(), slot=slot)
@@ -105,10 +121,12 @@ class Room:
         if sha256(store.slot(slot).read_bytes()).hexdigest() != meta["digest"]:
             raise ValueError("memory mismatch")
         self.session = session
-        self.memory, self.probe, self.exited = (
+        self.signals = meta["signals"]
+        self.called = meta["called"]
+        self.memory, self.probe, self.landed = (
             meta["memory"],
             meta["probe"],
-            meta["exited"],
+            meta["landed"],
         )
         self.cues.clear()
         self.replies.clear()
@@ -135,25 +153,6 @@ async def forget(sid):
         rooms.pop(sid, None)
         shutil.rmtree(current.store.root)
     return True
-
-
-def world(seed):
-    """Same Mulberry32 draws and Fisher-Yates order as site/js/vod.js."""
-    t = seed & 0xFFFFFFFF or 20261213
-
-    def draw(size):
-        nonlocal t
-        t = (t + 0x6D2B79F5) & 0xFFFFFFFF
-        r = ((t ^ (t >> 15)) * (1 | t)) & 0xFFFFFFFF
-        r ^= (r + (r ^ (r >> 7)) * (61 | r)) & 0xFFFFFFFF
-        return ((r ^ (r >> 14)) * size) >> 32
-
-    door = (3 + draw(4)) * 100 + 3 + draw(12)
-    ranks = list(range(1, 10))
-    for i in range(8, 0, -1):
-        j = draw(i + 1)
-        ranks[i], ranks[j] = ranks[j], ranks[i]
-    return "".join(map(str, ranks[:4])), f"{311 if door == 314 else door:04}"
 
 
 def speaker(session, channel, target=""):
