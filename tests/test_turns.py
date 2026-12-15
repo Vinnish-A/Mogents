@@ -221,6 +221,12 @@ def test_normal_ending_requires_time_and_a_bound_receipt(room):
     pin, door = world(session.seed)
     client.post(BASE + "verify-door", json=dict(sid=SID, code=pin)).raise_for_status()
     settle()
+    assert client.post(story + "/retry").status_code == 409
+    started = game.store.started
+    choose("caught")
+    assert game.view()["node"] == "dead"
+    assert client.post(story + "/retry").json()["node"] == "stairs"
+    assert game.store.started == started
     # Simulate a long game in this test's private temporary Store.
     game.store.write(game.store.meta, dict(started=time.time_ns() - 1801 * 10**9))
     client.post(

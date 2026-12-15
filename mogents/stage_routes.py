@@ -179,6 +179,19 @@ async def timer(sid: str, op: str, body: dict | None = None):
     async with locked(sid) as current:
         if body and body.get("ticket") and body["ticket"] != current.ticket:
             raise HTTPException(409, "过期的操作")
+        if op == "retry":
+            session = current.session
+            if current.landed is None or session.state.node != "dead":
+                raise HTTPException(409, "当前不能重试筒子楼")
+            checkpoint = next(
+                row
+                for row in reversed(session.checkpoints)
+                if row["node"] in ("stairs", "gate")
+            )
+            current.session = session.restore_checkpoint(checkpoint["at"])
+            current.reset_clock()
+            current.advance()
+            return current.view()
         if op == "touch":
             view = current.view()
             if "cross" not in view["choices"]:
