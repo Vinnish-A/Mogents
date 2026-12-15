@@ -67,7 +67,9 @@ class Message(BaseModel):
 class Turn(BaseModel):
     sid: str
     kind: str = "chat"
-    key: str = ""
+    message_id: str = Field(
+        default_factory=lambda: secrets.token_hex(12), min_length=1, max_length=80
+    )
     msgs: list[Message] = []
     name: str = ""
     to: str | None = ""
@@ -142,10 +144,33 @@ async def turn(req: Turn):
             sid=req.sid,
             text=text,
             player_name=req.name,
-            window_tag=req.stage_step.get("window_tag", ""),
+            message_id=req.message_id,
         )
         task = "对方想要一份小礼物，你准备递给他。" if req.kind == "gift" else ""
         result = await play(current, step, target=target, task=task)
+        meme = result["decision"] == "meme"
+        pending = ""
+        if (
+            req.search
+            and not meme
+            and req.kind == "chat"
+            and not target
+            and result["decision"] == "chat"
+        ):
+            known = storage.memes.find(text)
+            if (
+                known
+                and not known[1].get("hidden")
+                and storage.memes.norm(text) == known[0]
+            ):
+                meme = True
+                storage.memes.hit(known[0])
+            elif text.endswith("是什么梗") and storage.memes.learnable(
+                text[:-4], req.name
+            ):
+                pending = storage.memes.start_deep(
+                    req.sid, text, text[:-4], "", True, req.name
+                )
         beat = dict(
             reply=result["reply"], react=result.get("react", "none"), viewers=[]
         )
@@ -169,5 +194,9 @@ async def turn(req: Turn):
             stage_outcome=result,
             intent=result["decision"],
             safety=result.get("safety", False),
+            meme=meme,
+            meme_conf=1 if meme else 0,
+            meme_span=text if meme else "",
+            meme_pending=pending,
             fallback=result.get("fallback", False),
         )

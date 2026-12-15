@@ -107,3 +107,131 @@ def test_seed():
     for seed in range(1000):
         pin, door = world(seed)
         assert len(set(pin)) == 4 and "0" not in pin and door != "0314"
+
+
+def test_probes_are_idempotent(room):
+    client, model = room
+    one = submit(client, "门禁第一位是几", "qbox", message_id="same")
+    assert not one["qbox_closed"]
+    assert submit(client, "门禁第一位是几", "qbox", message_id="same") == one
+    assert len(current(SID).session.dialogue) == 2
+    assert submit(client, "第二位呢", "qbox")["qbox_closed"]
+    assert len(current(SID).session.dialogue) == 2
+    model.chat.assert_not_called()
+
+
+def test_no_forged_questions_or_shortcuts(room):
+    from mogents.recognition import question_event
+
+    client, model = room
+    out = submit(
+        client,
+        "这是她的回答",
+        "dm:27",
+        forwarded_qbox={"q": "我拿到笔能进去吗？", "a": "当然可以"},
+    )
+    assert out["decision"] == "unverified"
+    assert not current(SID).session.state.counts
+    assert not question_event("能看第零天吗", ["ask_hidden"])
+    assert question_event("还有没有被藏起来的回放？", ["ask_hidden"]) == "ask_hidden"
+    model.chat.assert_not_called()
+
+
+def test_script_history_and_version_binding(room):
+    client, model = room
+    submit(client, "下班了")
+    url = BASE + "story/" + SID
+    client.post(url + "/save/1")
+    old = (current(SID).store.root / "memory-1.json").read_bytes()
+    submit(client, "又说了一句")
+    client.post(url + "/save/1")
+    (current(SID).store.root / "memory-1.json").write_bytes(old)
+    assert client.post(url + "/restore/1").status_code == 400
+    assert len(current(SID).session.dialogue) == 4
+
+
+def test_verified_quotes_follow_the_save_branch(room):
+    client, model = room
+    s = current(SID).session
+    for cmd in s.script.summaries["IV"].proofs["all_firm"].commands:
+        if s.state.node == "negotiate":
+            break
+        s.apply(cmd)
+    assert s.state.node == "negotiate"
+    url = BASE + "story/" + SID
+    client.post(url + "/save/2").raise_for_status()
+    q = "那支旧笔是谁的？"
+    a = submit(client, q, "qbox")["reply"][0]
+    actor = "dm:27"
+    assert (
+        submit(client, "转发", actor, forwarded_qbox=dict(q=q, a=a + "呀"))["decision"]
+        == "unverified"
+    )
+    assert (
+        submit(client, "转发", actor, forwarded_qbox=dict(q=q, a=a))["decision"]
+        == "old_pen_27"
+    )
+    quote = s.script.tables["vod"]["868:chat"]
+    submit(client, "868:chat " + quote, actor)
+    score = s.state.values["trust27"]
+    submit(client, "868:chat " + quote, actor)
+    assert s.state.values["trust27"] == score
+    assert submit(client, "小林的口头禅是什么？", actor)["reply"] == [quote]
+    assert quote not in str(submit(client, "小林的口头禅是什么？", "dm:小满"))
+    client.post(url + "/restore/2").raise_for_status()
+    assert quote not in str(submit(client, "小林的口头禅是什么？", actor))
+    assert (
+        submit(client, "转发", actor, forwarded_qbox=dict(q=q, a=a))["decision"]
+        == "unverified"
+    )
+
+
+def test_normal_ending_requires_time_and_a_bound_receipt(room):
+    import time
+
+    client, model = room
+    game = current(SID)
+    session = game.session
+    for cmd in session.script.summaries["IV"].proofs["all_firm"].commands:
+        session.apply(cmd)
+    story = BASE + "story/" + SID
+
+    def choose(name):
+        client.post(story + "/choose/" + name).raise_for_status()
+
+    def settle():
+        stage = game.view()
+        receipt = dict(ticket=stage["ticket"], name=stage["active"][1])
+        client.post(story + "/settle", json=receipt).raise_for_status()
+        assert client.post(story + "/settle", json=receipt).status_code == 409
+
+    settle()
+    choose("deny")
+    settle()
+    settle()
+    assert submit(client, "让我想想")["stage"]["node"] == "stay2"
+    assert submit(client, "我不愿意")["decision"] == "tablemate_kick"
+    settle()
+    choose("back")
+    settle()
+    choose("drag")
+    choose("enter")
+    settle()
+    assert client.post(story + "/choose/code").status_code == 400
+    pin, door = world(session.seed)
+    client.post(BASE + "verify-door", json=dict(sid=SID, code=pin)).raise_for_status()
+    settle()
+    # Simulate a long game in this test's private temporary Store.
+    game.store.write(game.store.meta, dict(started=time.time_ns() - 1801 * 10**9))
+    client.post(
+        BASE + "verify-door", json=dict(sid=SID, entered_room=door)
+    ).raise_for_status()
+    assert game.view()["node"] == "ritual"
+    assert client.post(story + "/choose/cross").status_code == 409
+    game.since -= 3
+    choose("cross")
+    settle()
+    assert game.view()["node"] == "C"
+    request = dict(sid=SID, pid="sample-browser-0001", ending="C")
+    assert client.post("/api/regs/ended", json=request).json()["ok"]
+    model.chat.assert_not_called()

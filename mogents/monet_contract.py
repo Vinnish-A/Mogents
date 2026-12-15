@@ -9,6 +9,7 @@ import shutil
 import time
 from collections import deque
 from functools import cache
+from hashlib import sha256
 from pathlib import Path
 
 from monet import Session, Store, context, load, ring, settlement, validate_line
@@ -46,6 +47,7 @@ class Room:
         self.sid = sid
         self.session = Session(script(), seed=secrets.randbits(63))
         self.memory = {}
+        self.replies = {}
         self.recent = deque()
         self.cues = {}
         self.exited = []
@@ -69,8 +71,10 @@ class Room:
         return stage
 
     def apply(self, command):
+        previous = self.session.state.node
         self.session.apply(command)
-        self.reset_clock()
+        if not (previous == "called" and self.session.state.node == "ready"):
+            self.reset_clock()
         return self.view()
 
     def report(self, event, line):
@@ -88,8 +92,7 @@ class Room:
             dict(
                 memory=self.memory,
                 probe=self.probe,
-                seed=self.session.seed,
-                at=len(self.session.records),
+                digest=sha256(store.slot(slot).read_bytes()).hexdigest(),
                 exited=self.exited,
             ),
         )
@@ -99,7 +102,7 @@ class Room:
         store = self.store
         session = store.load(slot, script())
         meta = json.loads((store.root / f"memory-{slot}.json").read_text())
-        if (session.seed, len(session.records)) != (meta["seed"], meta["at"]):
+        if sha256(store.slot(slot).read_bytes()).hexdigest() != meta["digest"]:
             raise ValueError("memory mismatch")
         self.session = session
         self.memory, self.probe, self.exited = (
@@ -108,6 +111,7 @@ class Room:
             meta["exited"],
         )
         self.cues.clear()
+        self.replies.clear()
         self.reset_clock()
         return self.view()
 

@@ -428,4 +428,3 @@ def match_player_action_request(
 
     args = _extract_extra_args(matched_spec, re.sub(r"\s+", "", raw.lower()), raw)
     return ActionRequestMatch(matched_spec, "anomaly" if anomaly else "normal", args, is_fallback)
-

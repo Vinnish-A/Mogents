@@ -90,7 +90,10 @@ async def graph(sid: str):
 @router.post("/story/{sid}/choose/{choice}")
 async def choose(sid: str, choice: str):
     async with locked(sid) as current:
+        if choice == "cross" and time.monotonic() - current.since < 3:
+            raise HTTPException(409, "拖动还没满三秒")
         if choice in (
+            "throw_pen",
             "paid_action",
             "drink",
             "code",
@@ -129,6 +132,11 @@ async def settle(sid: str, receipt: Receipt):
         if not active or receipt.ticket != current.ticket or active[1] != receipt.name:
             raise HTTPException(409, "演出回执已过期")
         op = "action_settled" if active[0] == "action" else "finish"
+        if (
+            active == ("action", "rooster")
+            and time.time_ns() - current.store.started < 180 * 10**9
+        ):
+            raise HTTPException(409, "进房还没满三分钟")
         if op == "action_settled":
             stage_lines(current, record=True)
         current.apply(dict(op=op, name=receipt.name))

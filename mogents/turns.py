@@ -20,7 +20,6 @@ class Step(BaseModel):
     player_name: str | None = None
     paid: bool = False
     forwarded_qbox: dict[str, str] | None = None
-    window_tag: str = ""
     message_id: str = Field(
         default_factory=lambda: secrets.token_hex(12), min_length=1, max_length=80
     )
@@ -84,6 +83,16 @@ def stage_lines(current, *, record=False):
 
 
 async def play(current, req, *, target="", task=""):
+    key = (req.channel, req.message_id)
+    if key not in current.replies:
+        response = await handle(current, req, target=target, task=task)
+        if len(current.replies) >= 64:
+            del current.replies[next(iter(current.replies))]
+        current.replies[key] = response
+    return current.replies[key]
+
+
+async def handle(current, req, *, target="", task=""):
     s = current.session
     stage = s.stage()
     channel = "public" if req.channel == "perk" else req.channel
@@ -167,6 +176,8 @@ async def play(current, req, *, target="", task=""):
         return outcome(current, ["你也来这套呀"], event)
     if event == "expose40":
         intent = event
+    if box and re.search(r"第[零0]天", text) and not event and not topic:
+        task = "对方在问第零天。只解释试播不算第一天，不替对方解锁回放。"
     if event.startswith("ask_"):
         clue = s.script.tables.get("clues", {}).get(event[4:])
         if clue and not intent:
@@ -196,6 +207,12 @@ async def play(current, req, *, target="", task=""):
         choice = rec.choice_for(text, channel, choices)
     if req.paid and req.channel == "perk" and text == "sip" and "drink" in choices:
         choice = "drink"
+    elif (
+        req.paid
+        and "throw_pen" in choices
+        and re.fullmatch(r"(?:把)?(?:扔笔|摔笔|扔掉笔|笔扔掉|笔扔出去|throw_pen)", text)
+    ):
+        choice = "throw_pen"
     elif plan and "paid_action" in choices:
         choice = "paid_action"
     if choice:
@@ -215,8 +232,12 @@ async def play(current, req, *, target="", task=""):
                 extra_lines=[x for x in lines if x["speaker"] != actor],
                 action="照做" if req.paid else "",
             )
-        if choice in ("accept", "signal", "evade"):
-            return outcome(current, [], choice)
+        if choice == "signal" and not s.state.bound:
+            intent = "unanswered"
+        elif choice in ("accept", "signal", "evade"):
+            return outcome(
+                current, [], choice, react="nod" if choice == "accept" else "think"
+            )
     extra = []
     if event == "spoiler" and s.stage()["active"] == ("insert", "early_dm27"):
         dm = await d.respond(current, "27", "dm:27", intent="spoiler")
@@ -236,12 +257,25 @@ async def play(current, req, *, target="", task=""):
         result = dict(line=answer, react="shake")
     else:
         action = (
-            ("照做" if plan or req.channel == "perk" else "拒绝") if req.paid else ""
+            (
+                "照做"
+                if plan or req.channel == "perk" or choice == "throw_pen"
+                else "拒绝"
+            )
+            if req.paid
+            else ""
         )
         if action == "拒绝":
             task = "没法做这个动作，跟对方说清楚。"
         if proof:
-            task = "你核对过这份记录了。只谈记录里的事，没约好信号就不要答应退网。"
+            task = (
+                (
+                    "这是玩家转给你的提问箱问答，回答者是寞寞，里面的我指寞寞。"
+                    if req.forwarded_qbox
+                    else "这是玩家转发的回放，里面的话是当时的人说的。"
+                )
+                + "接着这件事聊，别念编号，别把别人的话当成你自己的经历，没约好就别承诺退网。"
+            )
         result = await d.respond(
             current,
             actor,
@@ -254,7 +288,7 @@ async def play(current, req, *, target="", task=""):
     return outcome(
         current,
         [result["line"]],
-        choice or event or "chat",
+        choice or event or intent or "chat",
         react=result["react"],
         extra_lines=extra,
         mutations=mutations,
