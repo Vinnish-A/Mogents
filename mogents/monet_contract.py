@@ -53,6 +53,9 @@ class Room:
         self.recent = deque()
         self.cues = {}
         self.landed = None
+        self.comforted27 = False
+        self.game_receipts = {}
+        self.results = []
         self.signals = {}
         self.called = []
         self.probe = ""
@@ -60,6 +63,7 @@ class Room:
         self.reset_clock()
 
     def reset_clock(self):
+        self.drag_started = None
         self.since = time.monotonic()
         self.ticket = secrets.token_hex(12)
 
@@ -78,8 +82,48 @@ class Room:
     def view(self):
         stage = self.session.stage()
         stage.pop("events")
-        if stage["active"]:
-            stage["ticket"] = self.ticket
+        stage["ticket"] = self.ticket
+        stage["remaining"] = (
+            max(0, stage["timeout"] - (time.monotonic() - self.since))
+            if stage["timeout"]
+            else None
+        )
+        if stage["node"] == "rooster":
+            stage["not_before"] = max(
+                0, 180 - (time.time_ns() - self.store.started) / 1e9
+            )
+        w = self.session.state
+        stage["qbox_closed"] = w.values.get("box") == "locked"
+        stage["qbox_quota"] = w.values.get("quota", 0)
+        stage["comforted27"] = self.comforted27
+        stage["unlocked"] = [
+            d
+            for d, k in (
+                ("d0412", "v412"),
+                ("d0655", "v655"),
+                ("d0868", "v868"),
+                ("d0001", "day0"),
+            )
+            if w.values.get(k)
+        ]
+        stage["exited"] = self.exited
+        if self.landed is not None:
+            stage["found"] = [
+                actor for actor in stage["exited"] if w.counts.get("found_" + actor)
+            ]
+        if self.drag_started is not None:
+            stage["remaining"] = None
+        stage["departures"] = (
+            rules.departures(self.session, self.called) if self.called else []
+        )
+        stage["departure_delays"] = {
+            actor: rules.wait_seconds(self.session, actor, bool(self.exited) or i > 0)
+            for i, actor in enumerate(stage["departures"])
+        }
+        stage["bound"] = sorted(w.bound)
+        if stage["act"] in ("IV", "V"):
+            stage["saved"] = bool(w.values.get("saved"))
+        stage["revision"] = len(self.session.records)
         return stage
 
     def apply(self, command):
@@ -87,7 +131,9 @@ class Room:
         self.session.apply(command)
         if self.session.state.node == "landing" and previous != "landing":
             self.landed = time.time()
-        if not (previous == "called" and self.session.state.node == "ready"):
+        if previous == "called" and self.session.state.node == "ready":
+            self.ticket = secrets.token_hex(12)
+        else:
             self.reset_clock()
         return self.view()
 
@@ -108,7 +154,10 @@ class Room:
                 probe=self.probe,
                 digest=sha256(store.slot(slot).read_bytes()).hexdigest(),
                 landed=self.landed,
+                elapsed=time.monotonic() - self.since,
                 signals=self.signals,
+                comforted27=self.comforted27,
+                results=self.results,
                 called=self.called,
             ),
         )
@@ -121,6 +170,9 @@ class Room:
         if sha256(store.slot(slot).read_bytes()).hexdigest() != meta["digest"]:
             raise ValueError("memory mismatch")
         self.session = session
+        self.comforted27 = meta["comforted27"]
+        self.results = meta["results"]
+        self.game_receipts.clear()
         self.signals = meta["signals"]
         self.called = meta["called"]
         self.memory, self.probe, self.landed = (
@@ -131,6 +183,7 @@ class Room:
         self.cues.clear()
         self.replies.clear()
         self.reset_clock()
+        self.since -= meta["elapsed"]
         return self.view()
 
 

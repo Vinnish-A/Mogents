@@ -228,7 +228,9 @@ def test_normal_ending_requires_time_and_a_bound_receipt(room):
     ).raise_for_status()
     assert game.view()["node"] == "ritual"
     assert client.post(story + "/choose/cross").status_code == 409
-    game.since -= 3
+    client.post(story + "/touch", json={"ticket": game.ticket}).raise_for_status()
+    assert game.view()["remaining"] is None
+    game.drag_started -= 3
     choose("cross")
     settle()
     assert game.view()["node"] == "C"
@@ -268,3 +270,91 @@ def test_replay_is_once_and_not_in_public_context(room):
     assert submit(client, "在吗", "replay:655")["reply"] == [world(s.seed)[0][:2]]
     assert submit(client, "还在吗", "replay:655")["decision"] == "unavailable"
     assert len(s.dialogue) == count
+
+
+def fourth_act():
+    s = current(SID).session
+    for cmd in s.script.summaries["IV"].proofs["all_firm"].commands:
+        if s.state.node == "negotiate":
+            break
+        s.apply(cmd)
+    return s
+
+
+def test_quota_receipts(room):
+    client, _ = room
+    fourth_act()
+
+    def game(result, game_id):
+        return client.post(
+            BASE + "qbox/reopen", json=dict(sid=SID, result=result, game_id=game_id)
+        ).json()["qbox_quota"]
+
+    assert game("cooldown", "a") == 0
+    assert game("lose", "b") == 1
+    assert game("lose", "b") == 1
+    assert game("win", "c") == 4
+    assert game("win", "d") == 5
+    for _ in range(2):
+        assert submit(client, "你好吗", "qbox", message_id="repeat")["qbox_quota"] == 4
+    assert submit(client, "你就是笔仙", "qbox")["qbox_quota"] == 0
+    assert submit(client, "还在吗", "qbox")["qbox_closed"]
+
+
+def test_names_and_comfort(room):
+    client, _ = room
+    fourth_act()
+    assert not submit(client, "第27天")["call_out"]
+    assert submit(client, "把你写进提问箱", "dm:小满")["call_out"] == ["小满"]
+    answer = submit(client, "27别怕，小满和芝士都在")
+    assert set(answer["call_out"]) == {"小满", "27", "芝士焗饭"}
+    assert answer["stage"]["comforted27"]
+    current(SID).save(1)
+    current(SID).comforted27 = False
+    assert current(SID).restore(1)["comforted27"]
+
+
+def test_drag_signal_changes_ticket_without_extending_clock(room):
+    client, _ = room
+    game = current(SID)
+    s = game.session
+    for cmd in s.script.summaries["IV"].proofs["all_firm"].commands:
+        s.apply(cmd)
+    url = BASE + "story/" + SID
+
+    def settle():
+        client.post(
+            url + "/settle",
+            json=dict(ticket=game.ticket, name=game.view()["active"][1]),
+        ).raise_for_status()
+
+    settle()
+    client.post(url + "/choose/deny").raise_for_status()
+    settle()
+    settle()
+    submit(client, "我不愿意")
+    settle()
+    client.post(url + "/choose/back").raise_for_status()
+    settle()
+    game.signals["27"] = "救我"
+    called = submit(client, "救我")["stage"]
+    assert called["departures"] == ["27"]
+    ready = client.post(url + "/choose/drag", json=dict(ticket=called["ticket"])).json()
+    assert "enter" in ready["choices"] and ready["ticket"] != called["ticket"]
+    assert ready["remaining"] <= called["remaining"]
+    assert (
+        client.post(url + "/timeout", json=dict(ticket=called["ticket"])).status_code
+        == 409
+    )
+    client.post(
+        url + "/choose/enter", json=dict(ticket=ready["ticket"])
+    ).raise_for_status()
+    settle()
+    pin, door = world(s.seed)
+    client.post(BASE + "verify-door", json=dict(sid=SID, code=pin)).raise_for_status()
+    settle()
+    client.post(
+        BASE + "verify-door", json=dict(sid=SID, entered_room=door)
+    ).raise_for_status()
+    settle()
+    assert game.view()["node"] == "Ω"

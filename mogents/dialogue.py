@@ -279,6 +279,8 @@ async def respond(
         对话=history,
         新消息=text,
     )
+    if channel == "tablemate":
+        data["同桌"] = "你正靠近他开口说话。只说一两句短话，先说最想告诉他的那句。"
     if task:
         data["此刻"] = task
     record_seen = evidence["key"] if evidence else None
@@ -332,6 +334,15 @@ async def respond(
                     and "试播" not in out["line"]
                 ):
                     issue = "明确告诉他还有一场试播，不要否认。"
+                if (
+                    not issue
+                    and channel == "tablemate"
+                    and len(
+                        [t for t in re.split("[。！？!?]+", out["line"]) if t.strip()]
+                    )
+                    > 2
+                ):
+                    issue = "请用一两句短话说清楚。"
                 if issue:
                     data["重写"] = issue
                     raise ValueError("invalid response")

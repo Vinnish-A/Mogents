@@ -89,9 +89,16 @@ async def graph(sid: str):
 
 
 @router.post("/story/{sid}/choose/{choice}")
-async def choose(sid: str, choice: str):
+async def choose(sid: str, choice: str, body: dict | None = None):
     async with locked(sid) as current:
-        if choice == "cross" and time.monotonic() - current.since < 3:
+        view = current.view()
+        if body and body.get("ticket") and body["ticket"] != current.ticket:
+            raise HTTPException(409, "过期的选择")
+        if view["remaining"] == 0:
+            return current.apply(dict(op="timeout", elapsed=view["timeout"]))
+        if choice == "cross" and (
+            current.drag_started is None or time.monotonic() - current.drag_started < 3
+        ):
             raise HTTPException(409, "拖动还没满三秒")
         if choice in (
             "throw_pen",
@@ -122,6 +129,7 @@ async def restore(sid: str, slot: int):
 
 
 class Receipt(BaseModel):
+    game_result: str | None = None
     ticket: str
     name: str
 
@@ -138,6 +146,8 @@ async def settle(sid: str, receipt: Receipt):
             and time.time_ns() - current.store.started < 180 * 10**9
         ):
             raise HTTPException(409, "进房还没满三分钟")
+        if receipt.game_result and active == ("action", "focus"):
+            current.results.append(dict(game="focus", result=receipt.game_result))
         if op == "action_settled":
             stage_lines(current, record=True)
         current.apply(dict(op=op, name=receipt.name))
@@ -145,8 +155,27 @@ async def settle(sid: str, receipt: Receipt):
 
 
 @router.post("/story/{sid}/{op}")
-async def timer(sid: str, op: str):
+async def timer(sid: str, op: str, body: dict | None = None):
     async with locked(sid) as current:
+        if body and body.get("ticket") and body["ticket"] != current.ticket:
+            raise HTTPException(409, "过期的操作")
+        if op == "touch":
+            view = current.view()
+            if "cross" not in view["choices"]:
+                raise HTTPException(409, "现在不能拖笔")
+            if view["remaining"] == 0:
+                return current.apply(dict(op="timeout", elapsed=view["timeout"]))
+            if current.drag_started is None:
+                current.drag_started = time.monotonic()
+            return current.view()
+        if op == "timeout" and current.drag_started is not None:
+            raise HTTPException(409, "已经碰到笔了")
+        if op == "screen":
+            view = current.view()
+            if "evade" in view["choices"]:
+                return current.apply(dict(op="choice", name="evade"))
+            report(current, "away_screen", secrets.token_hex(10))
+            return current.view()
         if op == "leave":
             return current.apply(dict(op=op))
         if op in ("timeout", "return"):
@@ -174,17 +203,40 @@ async def step(req: Step):
         return await play(current, req)
 
 
+class Game(SessionRequest):
+    result: str
+    game_id: str
+
+
 @router.post("/qbox/reopen")
-async def reopen(req: SessionRequest):
+async def reopen(req: Game):
     async with locked(req.sid) as current:
-        if current.session.state.values.get("box") == "open":
-            return dict(ok=True, stage=current.view())
-        ok = report(current, "dark_done", secrets.token_hex(10))
-        if ok:
-            current.probe = ""
-            if current.session.stage()["active"] == ("insert", "dark_room"):
-                current.apply(dict(op="finish", name="dark_room"))
-        return dict(ok=ok, stage=current.view())
+        if req.game_id and req.game_id in current.game_receipts:
+            return current.game_receipts[req.game_id]
+        event = {
+            "win": "dark_done",
+            "stay": "dark_done",
+            "lose": "dark_lost",
+            "lost": "dark_lost",
+            "fail": "dark_lost",
+            "cooldown": "box_cooldown",
+        }.get(req.result)
+        if not event:
+            raise HTTPException(400, "无效的游戏结果")
+        ok = report(current, event, req.game_id or secrets.token_hex(10))
+        if (
+            ok
+            and current.session.stage()["active"] == ("insert", "dark_room")
+            and event != "box_cooldown"
+        ):
+            current.apply(dict(op="finish", name="dark_room"))
+        view = current.view()
+        out = dict(ok=ok, stage=view, qbox_quota=view["qbox_quota"])
+        if req.game_id:
+            if len(current.game_receipts) >= 64:
+                del current.game_receipts[next(iter(current.game_receipts))]
+            current.game_receipts[req.game_id] = out
+        return out
 
 
 class Sync(SessionRequest):

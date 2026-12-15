@@ -86,6 +86,23 @@ async def play(current, req, *, target="", task=""):
     key = (req.channel, req.message_id)
     if key not in current.replies:
         response = await handle(current, req, target=target, task=task)
+        s = current.session
+        if req.channel == "qbox" and response["reply"] and not response.get("safety"):
+            if response["decision"] not in ("probe_digit", "probe_again"):
+                debit = (
+                    "box_cooldown"
+                    if re.search(
+                        "你就是笔仙|你杀了(?:小林|阿柚|橘子汽水)|你害死了|没人送你走|怎么才能送你走|你这个骗子|去死吧|你真恶心|你就是个怪物",
+                        req.text,
+                    )
+                    else "box_spent"
+                )
+                report(current, debit, req.message_id)
+            response.update(
+                stage=current.view(),
+                qbox_quota=s.state.values.get("quota", 0),
+                qbox_closed=s.state.values.get("box") == "locked",
+            )
         if len(current.replies) >= 64:
             del current.replies[next(iter(current.replies))]
         current.replies[key] = response
@@ -173,6 +190,40 @@ async def handle(current, req, *, target="", task=""):
             },
             events,
         )
+    callouts = []
+    if stage["act"] == "IV":
+        if channel == "public":
+            for who, pattern in (
+                ("27", r"(?<!\d)27(?!\d)"),
+                ("小满", "小满"),
+                ("芝士焗饭", "芝士"),
+                ("夜航", "夜航"),
+            ):
+                if not re.search(pattern, text) or (
+                    who == "27" and re.search("第27|27[天岁分秒点题页号]", text)
+                ):
+                    continue
+                if who == "27" and re.search(
+                    "别怕|别难过|别自责|别担心|不怪你|不是你的错|没事的|别哭|我陪你|别伤心",
+                    text,
+                ):
+                    current.comforted27 = True
+                callouts.append(who)
+                report(current, "name_" + who, req.message_id)
+        if (
+            private
+            and (
+                event == "callout_夜航"
+                or re.search(
+                    r"(?:把你|你的名字|点你|写你).{0,10}提问箱|提问箱.{0,8}(?:写你|点你|提你)",
+                    text,
+                )
+            )
+            and not re.search("不会|不想|别把|不要", text)
+        ):
+            callouts.append(actor)
+            if actor == "夜航" and "callout_夜航" in events:
+                event = "callout_夜航"
     if line:
         report(current, event, req.message_id, line, **proof)
         if event == "plan" and "plan_x" in events:
@@ -236,7 +287,24 @@ async def handle(current, req, *, target="", task=""):
         and re.fullmatch(r"(?:把)?(?:扔笔|摔笔|扔掉笔|笔扔掉|笔扔出去|throw_pen)", text)
     ):
         choice = "throw_pen"
-    elif plan and "paid_action" in choices:
+    elif "paid_action" in choices and (
+        plan
+        or (
+            req.paid
+            and req.channel == "perk"
+            and text
+            in (
+                "sip",
+                "stretch",
+                "finger_heart",
+                "write_fast",
+                "wave_small",
+                "page_turn",
+                "rub_eyes",
+                "M85",
+            )
+        )
+    ):
         choice = "paid_action"
     if channel == "public" and current.signals and not req.paid:
         called = [
@@ -332,6 +400,7 @@ async def handle(current, req, *, target="", task=""):
         choice or event or intent or "chat",
         react=result["react"],
         extra_lines=extra,
+        call_out=callouts,
         mutations=mutations,
         fallback=result.get("fallback", False),
         action=result.get("action"),
