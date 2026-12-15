@@ -86,12 +86,12 @@ class Expr(BaseModel):
 
 class ViewerLine(BaseModel):
     name: str = Field(description='常驻观众的名字，只能用给你的名单里的人')
-    text: str = Field(description='一条弹幕，最多 20 字')
+    text: str = Field(description='一条弹幕')
     meme_used: str = Field('', description='这条里带的梗本身（几个字），没带就空')
 
     @field_validator('text', mode='before')
     @classmethod
-    def _t(cls, v): return clip(v, 24)
+    def _t(cls, v): return str(v or '').strip()
 
     @field_validator('meme_used', mode='before')
     @classmethod
@@ -105,7 +105,7 @@ class Gift(BaseModel):
 
 class Beat(BaseModel):
     """这一拍她做什么。"""
-    reply: list[str] = Field(default_factory=list, description='她这次打的弹幕，0–2 条，每条一句话最多 20 字；空数组 = 这次不打字')
+    reply: list[str] = Field(default_factory=list, description='她这次打的弹幕，0–2 条；空数组 = 这次不打字')
     read: Read = Field(default_factory=Read)
     gaze: Literal['desk', 'monitor', 'window', 'camera_glance'] = Field('monitor', description='看哪：desk 桌面 | monitor 副屏 | window 窗外 | camera_glance 抬眼看一下镜头（很少用）')
     react: Optional[str] = Field(None, description='她看到这条弹幕时的反应，画面里看得见：' + ' | '.join(REACTS))
@@ -124,7 +124,7 @@ class Beat(BaseModel):
     def _r(cls, v):
         if isinstance(v, str): v = [v]
         if not isinstance(v, list): return []
-        return [clip(x, 34) for x in v if str(x or '').strip()][:2]
+        return [str(x).strip() for x in v if str(x or '').strip()][:2]
 
     @field_validator('gaze', mode='before')
     @classmethod
@@ -163,7 +163,7 @@ class Beat(BaseModel):
 
 class Say(BaseModel):
     """她这一下打什么（一次调用，字段越少越快）"""
-    reply: list[str] = Field(default_factory=list, description='她打的弹幕，0–2 条，多数 0 或 1 条，每条几个字')
+    reply: list[str] = Field(default_factory=list, description='她打的弹幕，0–2 条，多数 0 或 1 条')
     react: str = Field('none', description='脸上的反应，多数时候 none：' + ' | '.join(REACTS))
     intent: str = Field('share', description='他想干嘛：' + ' | '.join(INTENTS))
     viewer: Optional[ViewerLine] = Field(None, description='平时 null；这一条写了让谁回才写')
@@ -176,7 +176,7 @@ class Say(BaseModel):
     def _r(cls, v):
         if isinstance(v, str): v = [v]
         if not isinstance(v, list): return []
-        return [clip(x, 34) for x in v if str(x or '').strip()][:2]
+        return [str(x).strip() for x in v if str(x or '').strip()][:2]
 
     @field_validator('meme_used', mode='before')
     @classmethod
@@ -224,7 +224,7 @@ class NpcBatch(BaseModel):
 
 class CrowdBatch(BaseModel):
     """人群这几秒刷的弹幕"""
-    lines: list[str] = Field(default_factory=list, description='3–6 条弹幕，每条最多 12 个字，不同的人说的')
+    lines: list[str] = Field(default_factory=list, description='3–6 条弹幕，不同的人说的')
     memes: list[str] = Field(default_factory=list, description='这批里用到的梗本身（几个字一个），没用就空')
 
     @field_validator('memes', mode='before')
@@ -235,7 +235,7 @@ class CrowdBatch(BaseModel):
     @classmethod
     def _l(cls, v):
         if not isinstance(v, list): return []
-        return [clip(x, 20) for x in v if str(x or '').strip()][:8]
+        return [str(x).strip() for x in v if str(x or '').strip()][:8]
 
 
 class MemeVerdict(BaseModel):
@@ -269,13 +269,13 @@ class CallbackPick(BaseModel):
 
 class Lines(BaseModel):
     """她打的一串弹幕"""
-    lines: list[str] = Field(default_factory=list, description='按顺序的弹幕，每条 2–20 字')
+    lines: list[str] = Field(default_factory=list, description='按顺序的弹幕')
 
     @field_validator('lines', mode='before')
     @classmethod
     def _l(cls, v):
         if not isinstance(v, list): return []
-        return [clip(x, 30) for x in v if str(x or '').strip()][:16]
+        return [str(x).strip() for x in v if str(x or '').strip()][:16]
 
 
 # ---------- requests from the page ----------

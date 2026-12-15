@@ -598,7 +598,7 @@ class ProprioceptiveModulator:
                 desync_ms = _clamp_int(260, ds_lo, ds_hi)
                 brief_items.append(
                     f"【隐约记得刚才做过的动作】『{chosen_zh}』按理说你今天还没练过，但奇怪的是你根本没看副屏，手腕却自己顺着节拍比划出来了。"
-                    "随口轻声嘀咕一句『咦 我好像没练过怎么手自己会』，严禁提存档或读档。"
+                    "随口轻声嘀咕一句，严禁提存档或读档。"
                 )
             elif rep_rank == 0:
                 skip_learn = False
@@ -607,7 +607,7 @@ class ProprioceptiveModulator:
                     twisted = eye_state == "anomaly"
                     visage_id = cls._pick_visage(("smile_eye_desync", "subtle_mismatch"), env, visage_id)
                     brief_items.append(
-                        f"【本拍具身动作】你正在按中段异变营业态执行玩家点的『{chosen_zh}』（幅度衰减48%、笑眼分离盯镜头），台词短促微冷，绝不说不会做。"
+                        f"【本拍具身动作】你正在按中段异变营业态执行玩家点的『{chosen_zh}』（幅度衰减48%、笑眼分离盯镜头），语气微冷，绝不说不会做。"
                     )
                 elif mot_info["learn_first"] or decomposed_dir is not None:
                     brief_items.append(
@@ -625,7 +625,7 @@ class ProprioceptiveModulator:
                 desync_ms = _clamp_int(180, ds_lo, ds_hi)
                 brief_items.append(
                     f"【体感习惯化记忆】『{chosen_zh}』你刚才已经学过并做过1次了！这次你的身体跳过了看右侧副屏重学，直接加快手速比划完并抬眼看他。"
-                    "严禁再说『没练过/看眼屏幕学一下』，直接顺着『刚不才给你比过一遍吗 怎么还要看』自然接话。"
+                    "严禁再说『没练过/看眼屏幕学一下』，自然接话。"
                 )
             else:
                 skip_learn = True
@@ -661,7 +661,7 @@ class ProprioceptiveModulator:
             twisted = bool(get_monet_motion(motion_code)["is_twisted_anomaly"]) or eye_state == "anomaly"
             desync_ms = _clamp_int(520, ds_lo, ds_hi)
             brief_items.append(
-                "【画内驻留边界】玩家试图命令你扔掉笔、离开书桌走出房门或关播。只要他还看着屏幕、笔还在你手里，你就一直握着笔坐在书桌前，绝不会松手扔笔，更不会起身走出房门或去一楼看锁。用大白话平淡轻巧挡回去（如『笔放不下 题没写完我哪也不去』），严禁背诵设定术语或说系统不允许。"
+                "【画内驻留边界】玩家试图命令你扔掉笔、离开书桌走出房门或关播。只要他还看着屏幕、笔还在你手里，你就一直握着笔坐在书桌前，绝不会松手扔笔，更不会起身走出房门或去一楼看锁。用大白话平淡轻巧挡回去，严禁背诵设定术语或说系统不允许。"
             )
 
         # ---------------------------------------------------------------------
@@ -682,7 +682,7 @@ class ProprioceptiveModulator:
                 desync_ms = _clamp_int(220, ds_lo, ds_hi)
                 if already_caught_drink:
                     brief_items.append(
-                        "【反机械记忆】玩家又提那杯凉可可了——你清楚记得前面刚被他抓包过一次，杯子早就搁在桌角没再碰过！直接自然接一句『刚被你说完我就没碰那杯子了 一直搁边上呢』。"
+                        "【反机械记忆】玩家又提那杯凉可可了——你清楚记得前面刚被他抓包过一次，杯子早就搁在桌角没再碰过。"
                     )
                 else:
                     brief_items.append(
@@ -734,7 +734,7 @@ class ProprioceptiveModulator:
                 )
             else:
                 brief_items.append(
-                    "【身心剥离体感】玩家看穿了你头转过来盯镜头时右手还在机械写第17题（或停笔时写字声未停）。你清楚这具身体的手在按肌肉记忆自己动，而你的注意力全在他身上。平淡顺着『第17题写太久手自己记得怎么划 不用低头看』回应，绝不提程序或代码。"
+                    "【身心剥离体感】玩家看穿了你头转过来盯镜头时右手还在机械写第17题（或停笔时写字声未停）。你清楚这具身体的手在按肌肉记忆自己动，而你的注意力全在他身上。绝不提程序或代码。"
                 )
 
         # ---------------------------------------------------------------------
@@ -749,7 +749,7 @@ class ProprioceptiveModulator:
                 desync_ms = _clamp_int(max(desync_ms, 260), ds_lo, ds_hi)
                 hint_snip = f"（隐约感觉到像在敲『{frame.deleted_draft_snippet[:8]}』）" if frame.deleted_draft_snippet else ""
                 brief_items.append(
-                    f"【共执一笔感知】输入框即你们叠手共握的笔，你刚感觉到他在框里敲了半截字又按退格删掉了{hint_snip}，正托腮抬眼看他，可随口轻声点半句他刚才删字犹豫的事。"
+                    f"【共执一笔感知】输入框即你们叠手共握的笔，你刚感觉到他在框里敲了半截字又按退格删掉了{hint_snip}，正托腮抬眼看他，可随口提起他刚才删字犹豫的事。"
                 )
             elif frame.cursor_focus == "exit_btn" or frame.tab_away_count >= 2:
                 adaptation_tag = "exit_vigilance_gaze"
@@ -782,7 +782,7 @@ class ProprioceptiveModulator:
         # Subtle linguistic mirroring hint in Act 3-5 if player has an established safe colloquial particle
         dom_p = ledger.dominant_player_particle()
         if dom_p and act >= 3:
-            brief_items.append(f"【口癖微镜像记忆】玩家平时说话常带『{dom_p}』，若语境顺口可极克制地带半个同款尾音（严守禁逗号句号铁律）。")
+            brief_items.append(f"玩家平时说话常带『{dom_p}』。要是说起来顺口，你也可以偶尔用一次。")
 
         # Diegetic attribution tag explanation
         if diegetic_attr == "paper_contract":

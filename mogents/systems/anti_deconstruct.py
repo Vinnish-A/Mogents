@@ -69,7 +69,7 @@ OMEN_OUTPUT_RULE = """本轮语境裁决已确认玩梗。只安排演出，不�
 
 1. 看破壮胆（psychological_pierce）
 玩家用弹幕护体、前方高能、恐怖片套路吐槽或念经驱鬼给自己壮胆。让寞寞停笔看着他，选 momo_pen_hard_freeze。
-用极平淡、不带任何火气的 6 到 14 个字点破他在害怕，不带标点。例如「这样说就不怕了吗」「以前也有人爱刷这句」。
+平静地点破他在害怕，不带任何火气。
 可以改在 ghost_input_hint 里点破，选 input_ghost_echo，此时 replies 留空。
 
 2. 一语成谶（literal_omen）
@@ -317,5 +317,5 @@ class AntiDeconstructDirector:
                 uncanny="pen_stop",
                 desync_pause_ms=450,
             ),
-            ghost_input_hint=plan.ghost_input_hint.replace("，", " ").replace("。", "").strip()[:18],
+            ghost_input_hint=plan.ghost_input_hint.strip(),
         )

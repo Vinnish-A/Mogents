@@ -2,27 +2,27 @@
 
 Implements the 3-stage folklore UI progression without ever presenting an 'AI Assistant':
 1. `cozy_assist` (0-15m): Handy, natural casual danmaku pre-baked per beat so clicking feels effortless.
-2. `mind_read_half` (15-22m): Unfinished half-clauses mirroring what the player just saw (paused VOD shadow, empty chair).
+2. `mind_read_half` (15-22m): Suggestions mirroring what the player just saw (paused VOD shadow, empty chair).
 3. `pen_contention` (22-29m): Deterministic front-end keystroke struggle sequence (`我` -> delete -> `我留下来`).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
-import re
 from typing import Any, Literal
 
 from ..blackboard import Blackboard
+from ..voice import speech_prompt
 from ..monet_contract import load_monet_bundle
 from ..llm_client import MinimalLLMClient, extract_json_object
 
 GhostStage = Literal["cozy_assist", "mind_read_half", "pen_contention"]
 
-GHOST_PEN_PROMPT = """你负责生成《寞寞的自习室》聊天输入框里自动浮现的浅灰色半截字（对应民俗里『两只手叠在一起握笔』）。
+GHOST_PEN_PROMPT = """你负责生成《寞寞的自习室》聊天输入框里自动浮现的浅灰色候选消息（对应民俗里『两只手叠在一起握笔』）。
 界面上没有任何AI提示，这行灰字必须像玩家自己脑子里刚冒出来的念头。
 
-- 若 mode 为 `cozy_assist`：生成 2 条顺手、自然的直播间日常短句（每条 4 到 10 个字，无标点），比如刚进来问卷子、聊下雨、搭话。
-- 若 mode 为 `mind_read_half`：根据 `recent_triggers` 里玩家刚撞见的诡异细节，生成 2 条**没打完的半截话**（5 到 11 个字，严禁带问号或句号，停在最发毛的半中间，比如 `椅子后面刚才是不是`、`芝士他明明还没`）。
+- 若 mode 为 `cozy_assist`：生成 2 条顺手、自然的直播间日常消息，比如刚进来问卷子、聊下雨、搭话。
+- 若 mode 为 `mind_read_half`：根据 `recent_triggers` 里玩家刚撞见的诡异细节，生成 2 条玩家此刻可能会发的消息。
 只输出 JSON：{"candidates": ["灰字1", "灰字2"]}"""
 
 
@@ -93,7 +93,7 @@ class GhostPenEngine:
         try:
             recent_chat = [f"{e.actor}: {e.text}" for e in blackboard.event_log[-3:] if e.channel == "public"]
             resp = self.llm.chat(
-                system_prompt=GHOST_PEN_PROMPT,
+                system_prompt=speech_prompt(GHOST_PEN_PROMPT),
                 user_prompt=json.dumps(
                     {"mode": stage, "recent_triggers": triggers, "recent_chat": recent_chat},
                     ensure_ascii=False,
@@ -105,11 +105,7 @@ class GhostPenEngine:
             )
             parsed = extract_json_object(resp.content)
             raw_list = parsed.get("candidates", [])
-            cleaned: list[str] = []
-            for item in raw_list:
-                s = re.sub(r"[，,。！？!?~～…\.]+", "", str(item).strip()).strip()
-                if 3 <= len(s) <= 13:
-                    cleaned.append(s)
+            cleaned = [item.strip() for item in raw_list if item.strip()]
             return GhostPenPayload(stage=stage, candidates=cleaned[:2] or fallback)
         except Exception:
             return GhostPenPayload(stage=stage, candidates=fallback)

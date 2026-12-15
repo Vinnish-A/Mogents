@@ -91,4 +91,15 @@ def get_monet_visage(visage_id: str) -> dict[str, Any]:
 
 
 def actor_card(actor_id: str, act: int) -> str:
-    return load_monet_bundle()["actor_cards"][resolve_monet_actor_id(actor_id)][str(act)]
+    card = load_monet_bundle()["actor_cards"][resolve_monet_actor_id(actor_id)][str(act)]
+    return (card
+        .replace("单句连贯直出，句内停顿正常打逗号，句末不打句号，绝不用空格代替逗号，也不粘着具体题号或道具不放", "也不粘着具体题号或道具不放")
+        .replace("短促冰冷", "冰冷")
+        .replace("，绝不打哈哈哈", "")
+        .replace("连贯自然短句，句内停顿正常用逗号，绝不用空格代替标点，句末不打句号，", "")
+        .replace("字数极少，句内偶用逗号或单省略号，句末不打标点；", "")
+        .replace("半句长辈式冷提醒", "冷淡地提醒")
+        .replace("提醒半句", "提醒")
+        .replace("私聊半句提醒", "私聊提醒")
+        .replace("极短冷硬像警告，句内停顿打逗号、正常台词句末不打句号，零语气词零笑意", "冷硬像警告")
+    )

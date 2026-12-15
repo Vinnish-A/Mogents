@@ -54,9 +54,10 @@ def test_ghost_pen_uses_facts_as_context_not_player_lines():
 
 def test_omen_prompt_is_for_an_already_confirmed_meme():
     assert "已确认玩梗" in OMEN_OUTPUT_RULE and "signals.omen" in OMEN_OUTPUT_RULE
-    for rule in ("psychological_pierce", "停笔", "6 到 14", "不带任何火气", "literal_omen",
+    for rule in ("psychological_pierce", "停笔", "不带任何火气", "literal_omen",
                  "4 到 15", "hollow_parrot", "机械复读", "外层 replies"):
         assert rule in OMEN_OUTPUT_RULE
+    assert "6 到 14" not in OMEN_OUTPUT_RULE
     assert "momo_line" not in OMEN_OUTPUT_RULE
 
 

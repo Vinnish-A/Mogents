@@ -22,6 +22,7 @@ from typing import Any, Literal, get_args
 from pydantic import BaseModel, Field
 
 from ..blackboard import Blackboard
+from ..voice import speech_prompt
 from ..schemas import CharacterLine, EmbodiedIntent
 
 LowerBodyMove = Literal[
@@ -256,7 +257,7 @@ SMALL_MODEL_DECOMPOSER_PROMPT = f"""你是《寞寞的自习室》的小模型�
 - 玩家只是笼统喊“整一个新活”“随便跳一下”“演个小品”“跳个科目八”而没有任何可拆解的肢体特征；
 - 或者动作低俗越界、物理完全不可能（如飞天遁地）。此时填 `"can_decompose": false, "breakdowns": []`。
 
-【输出要求】：严格输出 JSON，`momo_reply` 用寞寞清淡口吻（无逗号句号波浪号，表达先看眼副屏分解再做）。"""
+只输出 JSON。在 `momo_reply` 里用寞寞的口吻告诉他，你要先看一眼副屏，把动作拆开再做。"""
 
 
 # Fast compositional clause cues for deterministic local sub-segmentation when player explicitly specifies multi-part moves
@@ -474,7 +475,7 @@ class SmallModelMotionDecomposer:
             try:
                 cand, _ = self.llm.chat_structured(
                     SmallModelMotionDecomposition,
-                    system_prompt=SMALL_MODEL_DECOMPOSER_PROMPT,
+                    system_prompt=speech_prompt(SMALL_MODEL_DECOMPOSER_PROMPT),
                     user_prompt=json.dumps({"player_request": raw}, ensure_ascii=False),
                     temperature=0.35,
                     max_tokens=280,
@@ -499,9 +500,7 @@ class SmallModelMotionDecomposer:
             if is_anomaly
             else (decomp.momo_reply or "等一下 我先看眼副屏把动作拆成几拍再做")
         )
-        # Strip any punctuation to conform strictly to Momo's surface typing habit
-        reply = re.sub(r"[，。！？～、,.!?~]+", " ", reply).strip()
-        reply = re.sub(r"\s+", " ", reply) or "我看眼副屏拆开做一下"
+        reply = reply.strip() or "我看眼副屏拆开做一下"
 
         embodied = EmbodiedIntent(
             eye_state="anomaly" if is_anomaly else "daily",  # type: ignore[arg-type]

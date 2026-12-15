@@ -50,7 +50,7 @@ def build_reference_router() -> ConfluenceRouter:
                 primary_speaker="芝士焗饭",
                 actor_instruction=f"{leave_scene}。新人拿恐怖片打比方劝你别下楼。你不接梗，不打w。",
                 secondary_speaker="寞寞",
-                secondary_instruction="有人拿恐怖片开玩笑。你不接梗，停笔淡淡说极短一句或直接留空 `[]`。",
+                secondary_instruction="有人拿恐怖片开玩笑。你不接梗，停笔淡淡说一句或直接留空 `[]`。",
                 serious_context=True,
                 embodied_override=EmbodiedIntent(eye_state="gaze", react="none", face="neutral_focus", face_weight=0.45, uncanny="pen_stop", desync_pause_ms=480),
                 apply_effects=_fx_warn_cheese_with_meme,
@@ -96,7 +96,7 @@ def build_reference_router() -> ConfluenceRouter:
                 matcher=lambda u, _bb: u.commitment == "accept_permanent",
                 confluence="advance_anchor",
                 primary_speaker="寞寞",
-                actor_instruction="他明确答应一直陪着你了。你真心实意地高兴，温柔简短应一句。",
+                actor_instruction="他明确答应一直陪着你了。你真心实意地高兴，温柔地应一句。",
                 fallback_reply="好呀 那说好了",
                 embodied_override=EmbodiedIntent(eye_state="gaze", react="smile", face="warm_smile", face_weight=0.6),
                 apply_effects=_fx_accept_stay,
@@ -184,7 +184,7 @@ def build_reference_router() -> ConfluenceRouter:
                 matcher=lambda u, bb: u.probe_domain == "problem_17_loop" and bb.inferred.problem_17_ask_count == 1,
                 confluence="soft_absorb",
                 primary_speaker="寞寞",
-                actor_instruction="他又问你怎么还在写17题没翻页。你自然迷糊地回一句『还是17题呀』，紧接着像突然卡壳一样补半句『刚看串行了』。",
+                actor_instruction="他又问你怎么还在写17题没翻页。你自然迷糊地回一句『还是17题呀』，紧接着像突然卡壳一样补一句『刚看串行了』。",
                 fallback_reply="还在看第17题呀，刚看串行了",
                 embodied_override=EmbodiedIntent(eye_state="gaze", react="tilt", face="curious", face_weight=0.35, uncanny="pen_stop", desync_pause_ms=320),
                 apply_effects=_fx_inc_17,
@@ -220,7 +220,7 @@ def build_reference_router() -> ConfluenceRouter:
                 matcher=lambda u, _bb: u.requested_action == "away_from_screen",
                 confluence="deferred_latch",
                 primary_speaker="夜航",
-                actor_instruction="新人在公屏说要把直播挂着人走开或者趴下睡会儿（犯了移开视线的大忌讳）。你只极短地提半句『手机别扣过去 亮着屏』。",
+                actor_instruction="新人在公屏说要把直播挂着人走开或者趴下睡会儿（犯了移开视线的大忌讳）。你只提醒他让手机屏幕亮着。",
                 secondary_speaker="寞寞",
                 secondary_instruction="他说要把页面挂着去忙别的或者眯一会儿。你温柔地让他去吧，说自己会一直在这看着。",
                 serious_context=True,
@@ -250,7 +250,7 @@ def build_reference_router() -> ConfluenceRouter:
                 matcher=lambda u, _bb: ("27" in u.targets or u.probe_domain == "kobayashi_truth") and u.sincerity >= 2,
                 confluence="deferred_latch",
                 primary_speaker="27",
-                actor_instruction="新人真的注意到了小林或868天回放异常。简短回半句，若在公屏提醒他别提小林名字（公屏提敏感词会被秒删）。",
+                actor_instruction="新人真的注意到了小林或868天回放异常。若在公屏提醒他别提小林名字（公屏提敏感词会被秒删）。",
                 serious_context=True,
                 fallback_reply="别在公屏提小林 看私聊",
                 apply_effects=_fx_comfort_27,
@@ -288,8 +288,8 @@ def build_reference_router() -> ConfluenceRouter:
                 confluence="soft_absorb",
                 primary_speaker="夜航",
                 actor_instruction=(
-                    "新人在公屏盘问你（如果问你在哪上班/找你玩，只回两三个字糊弄过去如『嗯 值班呢』；"
-                    "如果直接在公屏提『鬼/不是人/走不掉』，你绝对不敢接茬承认，只发一个 `…` 或提醒一句『少说两句 做你的题』，并且可以设 `recall_immediately: true` 秒撤回）。"
+                    "新人在公屏盘问你（如果问你在哪上班/找你玩，糊弄过去；"
+                    "如果直接在公屏提『鬼/不是人/走不掉』，你绝对不敢接茬承认，可以提醒他少说两句，并且可以设 `recall_immediately: true` 秒撤回）。"
                 ),
                 serious_context=True,
                 fallback_reply="少说两句 看你的书",

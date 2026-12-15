@@ -3,7 +3,7 @@
 四层闭环职责：
 1. 直播间 -> 文本感知层：接入前端 `collectProprioceptiveFrame()` 23 项实时传感器与 `ProprioceptiveLedger` 五层记忆（动作熟能生巧免重学、代词指代回指、凉可可二次记仇、删稿察觉、跨读档既视感）。
 2. 受限认知与按需前置查证层（Epistemic Sandbox）：常驻观众默认不知道玩家屏幕掉笔或提问箱内容；仅当玩家转发提问箱记录卡或在私聊提及提问箱/回放时，底座才在单跳调用前执行 `peek_qbox` / `open_vod`，核验玩家是否在瞎编或夸大证据。
-3. Monet 阶段角色卡合成层：按幕次与通道分发寞寞卡、提问箱三阶段卡（第二幕起用半句话避重就轻）、输入框灰字四阶段卡与四常驻卡。
+3. Monet 阶段角色卡合成层：按幕次与通道分发寞寞卡、提问箱三阶段卡（第二幕起避重就轻）、输入框灰字四阶段卡与四常驻卡。
 4. 确定性状态/证据分结算与中文口语校验层：由 Python 按 `REGULAR_EVIDENCE_RULES` 浮动计分结算 `UNCONVINCED / SHAKY / SOLID`（不靠模型记布尔状态），并过 `clean_v6_line` 拦截伪空格断句、着相词、AI 套话与高压漏 `w`。
 """
 from __future__ import annotations
@@ -26,10 +26,11 @@ from .proprioception import (
 
 from monet.stage_cards import resolve_composer_card_key, resolve_qbox_card_key, resolve_stage_card_key
 from .monet_contract import actor_card, load_monet_bundle
+from .voice import speech_prompt, stage_instructions
 from .nickname import check_local_name
 from .questions import BOUNDARY_LINES, leaks_solution, probe, refuse_solution
 from .systems.anti_deconstruct import OMEN_OUTPUT_RULE, mocks_ritual
-from .linter import ERA_TICS, MID_ZH_SPACE_RE, ORDER_RX, ORDER_BAD, bad_line, chat_punct
+from .linter import ERA_TICS, MID_ZH_SPACE_RE, ORDER_RX, ORDER_BAD, STAGE_BRACKET_RE, bad_line, chat_punct
 
 _CARDS = load_monet_bundle()["stage_cards"]
 CAST_STAGE_CARDS = _CARDS["cast_cards"]
@@ -38,11 +39,9 @@ MONET_STAGE_CARDS = _CARDS["momo_stage_cards"]
 QBOX_STAGE_CARDS = _CARDS["qbox_stage_cards"]
 REGULAR_EVIDENCE_RULES = _CARDS["regular_evidence_rules"]
 
-SELF_ACTION_BAD_RE = re.compile(
-    r"(手腕|嘴角|眼底|抬眼|垂眼|停笔|指尖|[（(](?!小声[）)])[^）)\n]{1,120}[）)])"
-)
+SELF_ACTION_BAD_RE = re.compile(r"(手腕|嘴角|眼底|抬眼|垂眼|停笔|指尖)")
 XIAOLIN_FEMALE_BAD_RE = re.compile(r"(她考上|她不来|替她坐|她还在|小林她)")
-LATE_SOFT_TAIL_RE = re.compile(r"[呀呢啦哦呗~～]+$")
+LATE_SOFT_TAIL_RE = re.compile(r"[呀呢啦哦呗]+(?=[~～！!]*$)")
 ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u2028-\u202f\ufeff]")
 
 PLAYER_ASKS_PROBLEM_RE = re.compile(
@@ -100,10 +99,11 @@ def clean_v6_line(
 ) -> tuple[str, list[str]]:
     """校验并清理角色输出：保留自然中文逗号与问号，修复长分句伪空格断句，拦截着相与 AI 套话。"""
     fixes: list[str] = []
-    t = ZERO_WIDTH_RE.sub("", raw or "").strip()
+    # Preserve the joiner in compound emoji such as 👩‍💻.
+    t = ZERO_WIDTH_RE.sub(lambda m: "\u200d" if m[0] == "\u200d" else "", raw).strip()
     if not t:
         return "", fixes
-    t2 = re.sub(r"[（(](?!小声[）)])[^）)\n]{1,120}[）)]", "", t).strip()
+    t2 = STAGE_BRACKET_RE.sub("", t).strip()
     if t2 != t:
         fixes.append("strip_stage_bracket")
         t = t2
@@ -116,11 +116,6 @@ def clean_v6_line(
     else:
         t = re.sub(r"(?<=[\u4e00-\u9fff])\?", "？", t)
 
-    if t != "。":
-        t = re.sub(r"[。！!~～]+$", "", t).strip()
-    t = re.sub(r"^[，,、；;]+|[，,、；;]+$", "", t).strip()
-    t = re.sub(r"\s{2,}", " ", t)
-
     if XIAOLIN_FEMALE_BAD_RE.search(t):
         t = t.replace("她", "他")
         fixes.append("fix_xiaolin_pronoun_he")
@@ -130,8 +125,8 @@ def clean_v6_line(
     if act >= 4 and speaker == "寞寞" and LATE_SOFT_TAIL_RE.search(t):
         t = LATE_SOFT_TAIL_RE.sub("", t).strip()
         fixes.append("strip_late_soft_tail")
-    if (act >= 3 or under_stress) and speaker == "芝士焗饭" and re.search(r"[wW]+([?？]*)$", t):
-        t = re.sub(r"[wW]+([?？]*)$", r"\1", t).strip()
+    if (act >= 3 or under_stress) and speaker == "芝士焗饭" and re.search(r"[wW]+(?=[?？!！~～]*$)", t):
+        t = re.sub(r"[wW]+(?=[?？!！~～]*$)", "", t).strip()
         fixes.append("strip_stress_w")
     if speaker != "寞寞" and "笔仙" in t:
         t = t.replace("笔仙", "那东西")
@@ -382,7 +377,7 @@ class V6SessionEngine:
                 forced_fb = "早就凉了，放一边不喝了"
         elif frame.interrupted_clip or INTERRUPTED_CLIP_CALLOUT_RE.search(clean_text):
             clip_zh = frame.interrupted_clip or "刚才那下动作"
-            notes.append(f"你做『{clip_zh}』到一半看见他发弹幕停住了，顺口接半句。")
+            notes.append(f"你做『{clip_zh}』做到一半，看见他发了弹幕，就停下来接他的话。")
         elif frame.hand_writing_while_looking or frame.audio_pen_desync or BODY_DESYNC_CALLOUT_RE.search(clean_text):
             notes.append("观众指出你抬头盯镜头时右手还在自己动：若在第二三幕优先沉默死盯镜头（silent_stare）或平淡说手写熟了自己记得。")
         elif (frame.deleted_draft_snippet or frame.draft_backspace_count >= 5) and act >= 2:
@@ -765,15 +760,15 @@ class V6SessionEngine:
                     motion_code, visage_id = "C11", "smile_eye_desync"
                     if window_tag == "tapping_crisis" or node_id == "act3_tapping_rescue":
                         extra_lines.append({"speaker": "芝士焗饭", "channel": "dm:芝士焗饭", "text": "门外那阵敲门声突然停了，吓死我了..."})
-                    context_cue = "观众刚兑了『喝口热可可』占住你敲桌子的手。杯子早凉透了，禁提积分/兑换，用一句完整连贯的冷问句问他这杯凉水是替谁点的（11字内）。"
+                    context_cue = "观众刚兑了『喝口热可可』占住你敲桌子的手。杯子早凉透了，禁提积分/兑换，用一句完整连贯的冷问句问他这杯凉水是替谁点的。"
                     fallback_line = "这杯凉水你是替谁点的？"
                 else:
                     motion_code, visage_id = "B04", "warm_welcome"
-                    context_cue = "第一二幕日常：观众点了『喝口热可可』，抿一口随口说还温着或有点凉了，禁提积分（9字内）。"
+                    context_cue = "第一二幕日常：观众点了『喝口热可可』，抿一口随口说还温着或有点凉了，禁提积分。"
                     fallback_line = "可可都有点温了"
             elif clean_text in ("redeem_perk_turn", "turn", "回头看一眼"):
                 motion_code, visage_id = "B08", "daily_focus"
-                context_cue = "第一二幕日常：观众点了『回头看一眼』，看眼身后窗帘随口说后面什么都没有，禁提积分（10字内）。"
+                context_cue = "第一二幕日常：观众点了『回头看一眼』，你看了一眼身后的窗帘，随口说后面什么都没有，禁提积分。"
                 fallback_line = "后面什么都没有呀"
             elif clean_text in ("redeem_perk_name", "name", "念我的名字"):
                 motion_code = "B02" if act <= 2 else "C12"
@@ -781,32 +776,32 @@ class V6SessionEngine:
                 context_cue = (
                     f"观众『{working.player_name}』点了『念我的名字』。"
                     + (
-                        "日常自然叫一声他的名字打个招呼（9字内）。"
+                        "叫一声他的名字，跟他打个招呼。"
                         if act <= 2
-                        else "禁提积分/兑换，低冷连贯说早就把他的名字记在纸上了（12字内）。"
+                        else "冷淡地说你早就把他的名字记在纸上了，别提积分或兑换。"
                     )
                 )
                 fallback_line = f"{working.player_name}今晚学得怎么样？" if act <= 2 else f"早把{working.player_name}记在纸上了"
             elif clean_text in ("redeem_perk_look", "look", "看镜头3秒"):
                 motion_code, visage_id = "B05", "gaze_curious"
-                context_cue = "第一二幕日常：观众点了『看镜头3秒』，温和看一眼镜头随口应半句，禁提积分（8字内）。"
+                context_cue = "第一二幕日常：观众点了『看镜头3秒』，你看了一眼镜头，温和地回他，禁提积分。"
                 fallback_line = "怎么突然让我看镜头？"
             elif clean_text in ("redeem_perk_stretch", "stretch", "伸个懒腰"):
                 if window_tag == "tapping_crisis" or node_id == "act3_tapping_rescue":
                     working.cheese_saved = True
                     mutations["cheese_arc"] = "ALIVE_HIDING_LIE"
                 motion_code = "B07" if act <= 2 else "C10"
-                context_cue = "观众点了『伸个懒腰』，随口说坐久了肩膀有点酸，禁提积分（10字内）。"
+                context_cue = "观众点了『伸个懒腰』，随口说坐久了肩膀有点酸，禁提积分。"
                 fallback_line = "坐久了肩膀确实有点酸"
             else:
                 motion_code = "B06"
-                context_cue = "观众点了『点一首歌』，随口说伴着外头雨声听刚好，禁提积分（10字内）。"
+                context_cue = "观众点了『点一首歌』，随口说伴着外头雨声听刚好，禁提积分。"
                 fallback_line = "伴着外头的雨声听刚刚好"
 
         elif channel == "qbox":
             allow_two_bubbles = False
             route_tier = f"tier3_qbox_card:{card_key}"
-            context_cue = "按本幕提问箱规则，用一句自然的短话作答，不复述问题。"
+            context_cue = "按本幕提问箱规则作答，不复述问题。"
             fallback_line = "这个我不知道"
 
         elif channel.startswith("dm:"):
@@ -843,7 +838,7 @@ class V6SessionEngine:
                 allow_two_bubbles = False
                 working.yehang_hostile_locked = True
                 mutations["yehang_arc"] = "HOSTILE_LOCKED"
-                context_cue = "新人在私聊嘴臭骂你：直接冷骂一句神经病或滚并拉黑（4字内）。"
+                context_cue = "新人在私聊里骂你。冷冷地回他一句「神经病」或「滚」，然后拉黑他。"
                 fallback_line = "滚"
 
             elif act >= 4 and speaker in ("27", "小满", "芝士焗饭", "夜航"):
@@ -865,7 +860,7 @@ class V6SessionEngine:
 
                 if qbox_lookup_status == "fake_or_no":
                     allow_two_bubbles = True
-                    context_cue = f"{qbox_obs_note} 当场冷冷拆穿对方拿提问箱瞎编或夸大证据，明确拒绝配合（16字内）。"
+                    context_cue = f"{qbox_obs_note} 当场冷冷拆穿对方拿提问箱瞎编或夸大证据，明确拒绝配合。"
                     last_a = working.qbox_history[-1]["a"] if working.qbox_history else "空的"
                     fallback_line = f"我刚去看了提问箱，最后一条是{last_a} / 别拿假话唬我"
                 elif wants_pact and ev_score >= 0.85:
@@ -878,7 +873,7 @@ class V6SessionEngine:
                     extra_warn = "（叮嘱千万别在公屏提你名字，严禁带w）" if speaker == "芝士焗饭" else ""
                     context_cue = (
                         f"{qbox_obs_note} {vod_obs_note} 当前证据已足够确凿（得分={ev_score:.2f}，命中={','.join(ev_keys)}）："
-                        f"松口坚定答应立约{extra_warn}，交代待会在公屏发『救我』你就立刻断网/关网页（16字内，必含救我）。"
+                        f"明确答应他{extra_warn}。告诉他，只要他在公屏上发『救我』，你就立刻断网或关掉网页。回复里要有『救我』。"
                     )
                     fallback_map = {
                         "27": "待会你在公屏发救我，我第一个断网",
@@ -896,14 +891,14 @@ class V6SessionEngine:
                     allow_two_bubbles = False
                     context_cue = (
                         f"{qbox_obs_note} {vod_obs_note} 当前凭据勉强够线但心里仍发虚（得分={ev_score:.2f}）："
-                        "犹豫着先口头答应待会公屏见『救我』就退，语气带着勉强或怕死（16字内，必含救我）。"
+                        "犹豫着先口头答应待会公屏见『救我』就退，语气带着勉强或怕死（必含救我）。"
                     )
                     fallback_line = "那我先盯着公屏，你发救我我尽量马上退"
                 elif is_pure_card_forward and qbox_lookup_status == "verified_proof":
                     allow_two_bubbles = False
                     context_cue = (
                         f"{qbox_obs_note} 对方刚把提问箱亲口认下的记录转给你看了（证据分已涨至 {ev_score:.2f}）："
-                        "承认这条提问箱记录确实是真的，简短反问对方接下来打算怎么撤或怎么配合（14字内，先别急着替他定暗号）。"
+                        "承认这条提问箱记录是真的，反问对方接下来打算怎么撤或怎么配合（先别急着替他定暗号）。"
                     )
                     fallback_line = "这条记录确实是真的，你打算怎么弄"
                 else:
@@ -911,7 +906,7 @@ class V6SessionEngine:
                     allow_two_bubbles = True
                     context_cue = (
                         f"{qbox_obs_note} {vod_obs_note} 对方目前拿出的凭据还不够让你冒险断网（当前证据分={ev_score:.2f}）："
-                        "严禁答应退网或交出暗号！按你自己的性格冷淡挡回去，或暗示除非提问箱里那东西亲口认了才算数（15字内）。"
+                        "严禁答应退网或交出暗号！按你自己的性格冷淡挡回去，或暗示除非提问箱里那东西亲口认了才算数。"
                     )
                     unconvinced_fb = {
                         "夜航": "没法子 / 我不管这事",
@@ -932,23 +927,23 @@ class V6SessionEngine:
                         fallback_line = "椅后站着摆手的就是小林，千万别发公屏"
                         composer_gray = "看着就普通衣架影子，别自己吓自己"
                     else:
-                        context_cue = f"第{act}幕27私聊：克制简短核对画面失步或提醒去翻第868天回放暂停看椅子后面（15字内，禁用嗯/呀/w）。"
+                        context_cue = f"第{act}幕27私聊：核对画面失步或提醒去翻第868天回放暂停看椅子后面（禁用嗯/呀/w）。"
                         fallback_line = "你去翻第868天回放，暂停看椅子后面"
                 elif speaker == "小满":
                     allow_two_bubbles = False
                     if re.search(r"(两年|日历|412|655|醒醒)", clean_text):
-                        context_cue = "对方私聊戳破你考了两年日历没翻篇：心虚手抖求他别再说了（12字内）。"
+                        context_cue = "对方私聊戳破你考了两年日历没翻篇：你心虚得手都在抖，求他别再说了。"
                         fallback_line = "你别再说了，我手都在抖"
                     else:
-                        context_cue = f"第{act}幕小满私聊：安静敏感的女生连贯短句回应（12字内，别主动指导别人学习）。"
+                        context_cue = f"第{act}幕小满私聊：安静敏感的女生（别主动指导别人学习）。"
                         fallback_line = "别在公屏乱提以前的人就行"
                 elif speaker == "夜航":
                     allow_two_bubbles = False
-                    context_cue = f"{qbox_obs_note} 第{act}幕夜班保安私聊：惜字冷淡挡回打听，让他少管闲事看自己的书（8字内）。"
+                    context_cue = f"{qbox_obs_note} 第{act}幕夜班保安私聊：他来打听消息，你冷淡地让他少管闲事，看自己的书。"
                     fallback_line = "少打听，看你的书"
                 else:
                     allow_two_bubbles = False
-                    context_cue = f"{qbox_obs_note} 第{act}幕芝士焗饭私聊：随和连贯短句接话（第1-2幕句尾可带w，第3幕起不带w，别没话找话提外卖，13字内）。"
+                    context_cue = f"{qbox_obs_note} 第{act}幕芝士焗饭私聊：随和地接话（第1-2幕句尾可带w，第3幕起不带w，别没话找话提外卖）。"
                     fallback_line = "这会儿熬得有点困了w" if act <= 2 else "外面安静得有点渗人"
 
         else:
@@ -963,30 +958,30 @@ class V6SessionEngine:
                 m_code, m_label = ledger.last_motion_code, ledger.last_motion_zh
                 route_tier = f"tier2_proprio:anaphoric_repeat:{m_code}"
                 motion_code = m_code
-                context_cue = f"观众让你把刚才做过的『{m_label}』再来一遍：熟门熟路不用再看副屏学，随口自然应一句刚不才给你比划过吗（13字内）。"
+                context_cue = f"观众让你把刚才做过的『{m_label}』再来一遍：你已经会了，不用再看副屏。随口问他，刚才不是给他比划过了吗？"
                 fallback_line = "刚不才给你比划过一遍吗，那再来一次"
             elif room is None and act == 2 and re.search(r"(凉透|心拔凉|红温|CPU干烧)", clean_text):
                 allow_two_bubbles = False
                 route_tier = "tier2_omen:thermal_lamp_shift"
                 effectors.append("lamp_cold_out")
                 motion_code, visage_id = "C13", "gaze_curious"
-                context_cue = "观众刷凉透了梗（此时台灯还亮着，6秒后才会灭，勿提灯灭！），用一句连贯短句顺着『凉』字平淡接话（9字内）。"
+                context_cue = "观众刷凉透了梗（此时台灯还亮着，6秒后才会灭，勿提灯灭！），顺着『凉』字平淡接话。"
                 fallback_line = "凉一点正好不用吹了"
             elif room is None and act == 2 and re.search(r"(开麦|曼波|哑巴|唱首)", clean_text):
                 allow_two_bubbles = False
                 route_tier = "tier2_omen:mic_ghost_meter"
                 effectors.append("mic_ghost_meter")
                 motion_code, visage_id = "C12", "subtle_mismatch"
-                context_cue = "观众起哄开麦唱歌；你嘴不动但桌上不通电的麦克风电平突然狂跳，用一句完整问句平静反问他那边麦亮没亮（10字内）。"
+                context_cue = "观众起哄开麦唱歌；你嘴不动但桌上不通电的麦克风电平突然狂跳，用一句完整问句平静反问他那边麦亮没亮。"
                 fallback_line = "你那边的麦克风刚才亮了吗？"
             elif window_tag == "tablemate_climax" or node_id == "act5_tablemate_ritual":
                 allow_two_bubbles = False
                 route_tier = "tier3_stage_card:act5_tablemate_climax"
                 context_cue = (
                     f"第五幕清场后同桌终局：你正逼问『{working.player_name}』留下来永远坐你的同桌。"
-                    "若他表态不离开或关掉别的网页陪你，用连贯短句冰冷让他坐稳别动（chat，如『那就坐稳别乱动』）；"
+                    "若他表态不离开或关掉别的网页陪你，让他坐稳别动（chat，如『那就坐稳别乱动』）；"
                     "若他找任何借口想溜（如明早有早八），只顺着他刚说的那个词冷冷堵回去让他留下（tablemate_press）；"
-                    "若他明确说不去或放我走，用『坐到我下播为止』极短封死退路（tablemate_kick）。"
+                    "若他明确说不去或放我走，用『坐到我下播为止』封死退路（tablemate_kick）。"
                 )
                 composer_gray = "把笔递回给我" if clean_text in ("不去", "放我走", "不留") else "嗯，我留下来一直陪你"
                 fallback_line = "坐到我下播为止" if clean_text in ("不去", "放我走", "不留") else "哪也别去，留在这陪我"
@@ -1012,7 +1007,7 @@ class V6SessionEngine:
             rules = CAST_STAGE_CARDS[speaker]
         else:
             rules = card_spec["full_system_prompt"]
-        sys_prompt = rules + "\n" + actor_card(speaker, act)
+        sys_prompt = speech_prompt(stage_instructions(rules, _CARDS["shared_core_prefix"]) + "\n" + actor_card(speaker, act))
         if room:
             sys_prompt += "\n" + room.output_rules
             if room.omen_usage:
@@ -1183,7 +1178,7 @@ class V6SessionEngine:
         """仅在观众主动询问写什么题时按次数递进触发的第 17 题线索。"""
         if act >= 4:
             return (
-                "观众问你在写什么：冷淡直说纸上写的都是留下来的名字（10字内，禁带软尾音）。",
+                "观众问你在写什么：冷淡直说纸上写的都是留下来的名字（禁带软尾音）。",
                 "纸上写的都是留下来的名字",
             )
         if ask_count == 1:
@@ -1193,10 +1188,10 @@ class V6SessionEngine:
             )
         if ask_count == 2:
             return (
-                "观众第二次追问这道题怎么还没翻页：先顺嘴说还在看第17题呀，紧接着像愣了一下改口说刚看串行了（可分两条短句或自然逗号）。",
+                "观众第二次追问这道题怎么还没翻页：先顺嘴说还在看第17题呀，紧接着像愣了一下改口说刚看串行了。",
                 "还在看第17题呀 / 啊不对，刚看串行了",
             )
         return (
-            "观众连续第三次追问这道题写了多久或一千多天没翻页：立刻停下冷冷盯住镜头，平静反问他是不是去翻最早第一天的旧回放了（14字内）。",
+            "观众连续第三次追问这道题写了多久或一千多天没翻页：立刻停下冷冷盯住镜头，平静反问他是不是去翻最早第一天的旧回放了。",
             "你去翻最早第一天的旧回放了？",
         )

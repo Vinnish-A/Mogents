@@ -6,8 +6,8 @@ plans (`m01_dodge_step` .. `m64_fallback_cold_stare_refuse`) in `Motions/site/pl
 
 Design invariants:
 1. Spoken human Chinese replies follow natural Chinese grammar (`personas.py` & `ChineseSurfaceLinter`):
-   use a normal Chinese comma `，` when a mid-sentence pause is needed, omit trailing periods `。` and
-   tildes `～`, never substitute spaces for commas, avoid AI customer-service clichés or prop-clinging,
+   use a normal Chinese comma `，` when a mid-sentence pause is needed,
+   never substitute spaces for commas, avoid AI customer-service clichés or prop-clinging,
    and strictly avoid farewell taboos ("拜拜 / 再见").
 2. Complex dances, martial arts, and tricks (`learn_first=True`) explicitly pair `watch_monitor_learn`
    with Momo's natural lead-in line ("等一下，我看眼旁边屏幕学一下") in S1-S2.

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .monet_contract import actor_card, get_monet_persona, load_monet_bundle, resolve_monet_actor_id
+from .voice import speech_prompt
 
 
 @dataclass(frozen=True)
@@ -31,13 +32,7 @@ class PersonaSpec:
     who: str
     core_drive: str
     blindspots: tuple[str, ...]
-    typing_habit: str
-    contrastive_examples: str
     policy: PunctuationPolicy
-
-
-COMMON_HUMAN_CHINESE_RULES = load_monet_bundle()["human_rules"]
-_SURFACE_CONTRAST_EXAMPLES = load_monet_bundle()["surface_examples"]
 
 
 def policy_from_monet_voice(vl: dict[str, Any]) -> PunctuationPolicy:
@@ -59,20 +54,11 @@ def _compile_personas_from_monet() -> dict[str, PersonaSpec]:
     for aid, p in bundle["personas"].items():
         vl = p["voice_linter"]
         pol = policy_from_monet_voice(vl)
-        forb = "".join(vl["forbidden_chars"])
-        sigs = " / ".join(vl["signature_tokens"]) if vl["signature_tokens"] else "零语气词"
-        habit = (
-            f"- 单条长度不超过 {pol.max_chars} 字（最多 {pol.max_lines} 条），禁用符号：{forb}。\n"
-            f"- 标志口癖：{sigs}。\n"
-            f"- 压力态切换：{vl['stress_shift_rule']}"
-        )
         out[aid] = PersonaSpec(
             name=aid,
             who=p["public_identity"],
             core_drive=p["core_drive"],
             blindspots=tuple(p["blindspots"]),
-            typing_habit=habit,
-            contrastive_examples=_SURFACE_CONTRAST_EXAMPLES[aid],
             policy=pol,
         )
     # Explicit alias for dead-viewer account speaker name `小林` -> `死号残响`
@@ -82,8 +68,6 @@ def _compile_personas_from_monet() -> dict[str, PersonaSpec]:
         who=dead_spec.who,
         core_drive=dead_spec.core_drive,
         blindspots=dead_spec.blindspots,
-        typing_habit=dead_spec.typing_habit,
-        contrastive_examples=dead_spec.contrastive_examples,
         policy=dead_spec.policy,
     )
     return out
@@ -115,7 +99,7 @@ def build_character_system_prompt(
         possessed_override = (
             "\n【当前异常接管状态】\n"
             "此刻并不是活人本人在打字，而是直播间背后的东西借这个账号发一句报平安或宽慰的话。"
-            "字面极其平静、通顺、礼貌，彻底去掉该角色平时的口癖（如不打 w、不抱怨），短促干净得让人发毛。"
+            "字面极其平静、通顺、礼貌，彻底去掉该角色平时的口癖（如不打 w、不抱怨）。"
         )
     prop_block = (
         f"\n【本拍具身体感与记忆上下文】\n{proprioceptive_note}\n"
@@ -123,16 +107,14 @@ def build_character_system_prompt(
         else ""
     )
     blindspot_block = "；".join(spec.blindspots)
-    return (
+    return speech_prompt(
         f"【角色：{actor_name}】\n" + actor_card(actor_name, act) + "\n"
         f"核心动机：{spec.core_drive}\n"
         f"认知边界：{blindspot_block}\n\n"
-        f"{COMMON_HUMAN_CHINESE_RULES}\n\n"
-        f"【{spec.name}的打字契约（Monet 注册）】\n{spec.typing_habit}\n\n"
-        f"{spec.contrastive_examples}{prop_block}{possessed_override}\n\n"
+        f"{prop_block}{possessed_override}\n\n"
         "【输出要求】\n"
         "只输出一个 JSON 对象：\n"
-        '{"replies": ["短句1"], "recall_immediately": false, '
+        '{"replies": ["台词"], "recall_immediately": false, '
         '"embodied": {"eye_state": "daily|gaze|anomaly", "react": "nod|smile|tilt|think|concerned|surprised|shy|laugh|none", '
         '"face": "neutral_focus|soft_smile|curious|thinking|concerned|surprised_small|shy", "face_weight": 0.3, '
         '"gesture": null, "uncanny": "none|stare|smile_hold|pen_stop|echo", "desync_pause_ms": 0}}\n'
@@ -151,9 +133,7 @@ def build_actor_action_prompt(
     """Builds a self-contained realization prompt directly from a Monet `ActorSpeechAction` dict."""
     actor_id = str(action["actor_id"])
     canonical_id = resolve_monet_actor_id(actor_id)
-    vl = action["voice_linter"]
-    examples = _SURFACE_CONTRAST_EXAMPLES.get(canonical_id, "")
-    forb = "".join(vl["forbidden_chars"])
+    directive = action["speech_directive"].replace("自然鼓励半句", "自然鼓励").replace("接半句", "接话").replace("简短文字", "文字")
     blindspots = "；".join(action.get("blindspots", ()))
     truth = action.get("truth_payload")
     truth_section = ""
@@ -184,15 +164,13 @@ def build_actor_action_prompt(
         )
 
     possessed_override = (
-        "\n【异常接管态】非本人打字，彻底剥离日常口癖，平静短促。\n" if possessed else ""
+        "\n【异常接管态】非本人打字，彻底剥离日常口癖，平静。\n" if possessed else ""
     )
-    return (
+    return speech_prompt(
         f"【角色：{actor_id}】\n" + actor_card(actor_id, act) + "\n"
         f"核心动机：{action['core_drive']}\n"
         f"认知边界：{blindspots}\n\n"
-        f"{COMMON_HUMAN_CHINESE_RULES}\n\n"
-        f"【Monet 口癖契约】单条≤{vl['max_chars']}字；禁用符号：{forb}；{vl['stress_shift_rule']}\n"
-        f"【当前拍倾向与指令】({action['disposition_stance']}) {action['speech_directive']}\n"
-        f"{prop_section}{anti_repeat_section}{truth_section}{examples}{possessed_override}\n\n"
-        '只输出 JSON：{"replies": ["一句完整自然短话"], "recall_immediately": false}'
+        f"【当前拍倾向与指令】({action['disposition_stance']}) {directive}\n"
+        f"{prop_section}{anti_repeat_section}{truth_section}{possessed_override}\n\n"
+        '只输出 JSON：{"replies": ["台词"], "recall_immediately": false}'
     )
