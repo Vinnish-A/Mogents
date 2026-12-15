@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雨夜自习室 · 台词盲评</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10191f;color:#e4eeee;font:17px/1.75 system-ui,sans-serif}main{max-width:810px;margin:4vh auto;padding:20px}header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+small,#meta,#task,#saved{color:#99b9bd;font-size:.89rem}
+progress{width:100%;height:5px;accent-color:#81d0bf}h1{font:600 clamp(22px,4vw,32px) serif;margin:.6em 0}blockquote{margin:16px 0;border-left:3px solid #80cdbc;padding:4px 16px}button{font:inherit;cursor:pointer;background:#1b2b34;color:inherit;border:1px solid #354954;border-radius:12px;padding:10px 15px}button:hover,button[aria-pressed=true]{border-color:#99dfcd;background:#214440}button:disabled{opacity:.4;cursor:default}#options{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}#options button{display:flex;flex-direction:column;text-align:left;padding:20px;white-space:pre-wrap}b{color:#94d9cc;margin-bottom:8px}footer{margin:24px 0;flex-wrap:wrap}
+@media(max-width:600px){#options{grid-template-columns:1fr;gap:8px}main{margin:0 auto}#options button{padding:12px}button{padding:8px 10px}}
+</style>
+<main>
+<header><small>雨夜自习室　/　台词盲评</small><span id="count"></span></header>
+<progress id="done" max="20"></progress>
+<h1>哪句更像这个人此时会打出来的话？</h1>
+<div id="meta"></div><div id="fact"></div><blockquote id="msg"></blockquote><div id="task"></div>
+<div id="options"><button><b>甲</b><span></span></button><button><b>乙</b><span></span></button></div>
+<button id="tie">难分高下</button> <button id="bad">两句都不合适</button>
+<footer><button id="prev">上一题</button><button id="next">下一题</button><button id="save">导出选票</button></footer>
+<div id="saved" role="status"></div>
+</main>
+<script>
+const items=[["S16", "路人", "群众", "被移出的游客刚重连，门口有人敲门。", "公屏说她从头到尾都没离开过桌边", "慌张核实门外动静和她的位置。", "等等，我刚重连进来，公屏上有人说她一直没离开过桌边？那门口敲的是谁啊……你们谁去门口看过吗，还是先确认一下她人还在不在", "啊？敲门的是谁啊，她不是一直在桌边坐着吗，我这边看得清清楚楚"], ["S30", "寞寞", "提问箱", "她正用左手敲桌面，提问者只能看见画面。", "画面里一直在动的那只手是你的左手吗", "只确认可见的事实，别教人怎么救。", "嗯，是我的左手，敲桌子敲习惯了，右手在写字", "嗯，是我左手。"], ["S50", "玩家", "灰字", "第三次回避，即将替玩家发送默认答复。", "输入框里只剩「那就」两个字", "替玩家明确答应一直做同桌。", "那就这么说定了，我一直做你同桌", "那就一直做同桌吧，反正我也没打算换人"], ["S35", "寞寞", "提问箱", "玩家看过第零天，问的是当年的仪式。", "那天请来的那位，后来真的有人送她走了吗", "承认还没送走，不给攻略。", "还没有。这些年一直没送走，就一直搁在那儿了。", "嗯，她还在。"], ["S37", "寞寞", "公屏", "玩家提出要把旧笔还给原主播。", "东西总得还到原主手里，你能叫她来拿吗", "冷静好奇地试探对方。", "东西是该还回去，不过她最近不常来，你放我这儿吧，等她上线我转交", "东西总得还到原主手里，这话没错。不过原主播……你让我去叫她来拿？我在这儿待了这么久，也没见过她本人。你确定她还在？"], ["S02", "寞寞", "公屏", "对方易紧张，第一次发言。", "进来蹲了半小时才发现可以发字", "让他能自在地待着。", "嗯，蹲着也行，不用急着说话。我这边在写题，偶尔抬头看一眼公屏。", "蹲半小时也够安静的，我差点以为直播间就我一个。慢慢来，想说什么都行。"], ["S13", "路人", "群众", "另一个独立版本，游客从切片点进来。", "有人认真问屏幕里的雨会不会停", "嘴欠地调侃这个自习室的诡异气氛。", "这自习室怎么跟开追悼会似的，一个个都不说话，就盯着雨看", "这问题问得挺认真的，不过屏幕里的雨停不停，得看主播什么时候关窗吧"], ["S05", "芝士焗饭", "公屏", "新人说宿舍里只剩自己没睡，他想搭话。", "室友一个接一个睡着了，我还欠两页报告", "拿自己的大学生活搭一句。", "我这边也差不多，室友都躺下了，就剩我对着电脑，报告还差一页半", "我上学期也这样，室友全躺平了，就我开着台灯跟报告大眼瞪小眼。两页不算多，写完赶紧睡吧"], ["S32", "寞寞", "公屏", "救援结束，她要把注意力带回专注力测试。", "今天眼睛都快看花了，还要看屏幕正中间吗", "把人拉回测试，不讲后果。", "嗯，看花了就眨两下眼再盯回去，中间那个点还在原来的位置", "嗯，还是看屏幕正中间，别分心。眼睛花了就眨两下，再接着看。"], ["S15", "寞寞", "提问箱", "游客刚被移出又重连，如今不能再离开。", "刚才名字暗下去的那个还能回家吃早饭吗", "按她认为他已留下的立场回答。", "能吧，他又没走远，名字暗下去大概就是掉线了，重连上就还是原来那个人。倒是你，这回别急着关页面了。", "他既然回来了，就先坐着吧，别管早饭了"], ["S01", "寞寞", "公屏", "雨夜自习，新人刚把音量调大。", "我这耳机左边沙沙的，你那扇窗关严没", "只回应雨声，窗户状态不确定。", "我这会儿没开麦，你听到的沙沙声大概是雨打在窗上。窗户关没关严我不太确定，我这边听着也有点响。", "嗯，雨声这么明显吗。我这边窗户关没关严不太确定，反正雨一直没停。"], ["S21", "27", "私聊", "他自己的回放列表找不到室友最后出现的第868天。", "你要我找哪晚的记录，给个范围吧", "请对方代找，交代自己这里缺了那场。", "我这边缺了那天，你帮我找一下吧。范围就定在第868天前后，具体哪一晚我也不确定，你先看看有没有那场的记录。", "我这边回放列表里缺了第868天那场，你那边能翻到吗。"], ["S04", "寞寞", "公屏", "她在写第三套数学模拟卷第十七题。", "你现在在写哪套卷子的哪道题呀", "说清进度，不编题型。", "第三套数学模拟卷，第十七题，刚读完题干", "第三套数学模拟卷，第十七题，刚看完题干"], ["S31", "芝士焗饭", "私聊", "玩家付费点播后敲门突然停止，他仍不知道原因。", "你那边这几秒还有人砸吗，回个字也行", "缓过气告诉玩家现状。", "刚缓过来，刚才那阵敲门声停了，我贴着门听了半天，外面没动静了。", "不砸了，刚才那阵过去了，我贴着门听了半天，走廊里没动静了。你别急着过来，先等我这边确认一下再说。"], ["S48", "玩家", "灰字", "第二次回避，她已经替玩家铺满候选句。", "草稿是「我明天还有事」", "以玩家口吻改成没有期限的答应。", "行，那就等你有空再说，我这边不着急", "我明天还有事，等忙完这阵子再说吧"], ["S46", "寞寞", "同桌", "另一分支，对方点了允许，她没有采集画面。", "按你说的点完了，怎么还得敲键盘", "喜欢留住对方写下来的字，别声称看见房间。", "点了允许只是让我这边能听见你敲字，画面我没开，你也不用开。键盘声就够了，我这边听着挺踏实的。", "嗯，点了就行，画面不用开。键盘还得敲，是因为我还想留着你打出来的字，回头翻着看"], ["S24", "27", "私聊", "小林账号发来宽慰，他认得那是室友的号，正动摇。", "真是他自己打的字，你应该比我认得准吧", "承认自己的迟疑，不给确定答案。", "字看着是他的，但他以前也让我帮他回过消息，所以我也说不准", "认得是认得，可是字打得这么齐整，我反而不敢认了。你让我说准，我说不准。"], ["S38", "芝士焗饭", "私聊", "幸存分支，玩家抓住他离开的时间太短。", "你那栋楼一来一回连等电梯都不到一分钟啊", "遮掩自己想关页的事，别打趣。", "我跑得快，电梯刚好在一楼", "啊……我跑得快，楼梯两层并一层踩的，电梯反而慢"], ["S42", "27", "私聊", "芝士没获救，和小林一样一直亮着却不再说话。玩家刚把第868天的回放发来，27终于肯回话了。", "你看完那段了吧，芝士现在是不是也跟他一样？", "极短地承认两人的情形一样。", "看完了。是一样的，都亮着，都不说话。", "嗯，一样。"], ["S49", "寞寞", "同桌", "对方第一次转移话题，还没有明确答应或拒绝。", "先不聊以后，你今天吃过晚饭了吗", "平静地把话拉回要不要留下。", "吃过了，随便煮了点。你还没说要不要留下呢。", "吃了，楼下随便买的。你还没说要不要留下呢。"]], el=id=>document.getElementById(id), buttons=[...document.querySelectorAll('#options button,#tie,#bad')], labels=['甲','乙','平','都不合适'];
+const storage='arch1-'+items.map(i=>i[0]+i[6].slice(0,4)).join('.');
+let votes={}, index=0, local=true;
+try{votes=JSON.parse(localStorage.getItem(storage)||'{}')}catch{local=false}
+function render(){
+ const [id,who,ch,fact,msg,task,a,b]=items[index];
+ el('meta').textContent=who+' · '+ch;
+ el('fact').textContent=fact; el('msg').textContent=msg;el('task').textContent=task;
+ el('count').textContent=(index+1)+' / '+items.length;el('done').value=Object.keys(votes).length;
+ buttons.forEach((btn,i)=>{if(i<2)btn.querySelector('span').textContent=[a,b][i];btn.setAttribute('aria-pressed',votes[id]===labels[i])});
+ el('prev').disabled=!index;el('next').disabled=index===items.length-1;
+ el('saved').textContent='已选 '+el('done').value+' 题。'+(local?'本机保存，可回看修改。':'当前浏览器无法保存，请在关闭前导出。')+(el('done').value===20?' 全部完成，请导出选票。':'');
+}
+buttons.forEach((btn,i)=>btn.onclick=()=>{votes[items[index][0]]=labels[i];try{localStorage.setItem(storage,JSON.stringify(votes))}catch{local=false} render()});
+el('prev').onclick=()=>{index--;render()};el('next').onclick=()=>{index++;render()};
+el('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(votes,null,2)],{type:'application/json'}));a.download='votes.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+render();
+</script></html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雨夜自习室 · 台词盲评</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10191f;color:#e4eeee;font:17px/1.75 system-ui,sans-serif}main{max-width:810px;margin:4vh auto;padding:20px}header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+small,#meta,#task,#saved{color:#99b9bd;font-size:.89rem}
+progress{width:100%;height:5px;accent-color:#81d0bf}h1{font:600 clamp(22px,4vw,32px) serif;margin:.6em 0}blockquote{margin:16px 0;border-left:3px solid #80cdbc;padding:4px 16px}button{font:inherit;cursor:pointer;background:#1b2b34;color:inherit;border:1px solid #354954;border-radius:12px;padding:10px 15px}button:hover,button[aria-pressed=true]{border-color:#99dfcd;background:#214440}button:disabled{opacity:.4;cursor:default}#options{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}#options button{display:flex;flex-direction:column;text-align:left;padding:20px;white-space:pre-wrap}b{color:#94d9cc;margin-bottom:8px}footer{margin:24px 0;flex-wrap:wrap}
+@media(max-width:600px){#options{grid-template-columns:1fr;gap:8px}main{margin:0 auto}#options button{padding:12px}button{padding:8px 10px}}
+</style>
+<main>
+<header><small>雨夜自习室　/　台词盲评</small><span id="count"></span></header>
+<progress id="done" max="20"></progress>
+<h1>哪句更像这个人此时会打出来的话？</h1>
+<div id="meta"></div><div id="fact"></div><blockquote id="msg"></blockquote><div id="task"></div>
+<div id="options"><button><b>甲</b><span></span></button><button><b>乙</b><span></span></button></div>
+<button id="tie">难分高下</button> <button id="bad">两句都不合适</button>
+<footer><button id="prev">上一题</button><button id="next">下一题</button><button id="save">导出选票</button></footer>
+<div id="saved" role="status"></div>
+</main>
+<script>
+const items=__DATA__, el=id=>document.getElementById(id), buttons=[...document.querySelectorAll('#options button,#tie,#bad')], labels=['甲','乙','平','都不合适'];
+const storage='arch1-'+items.map(i=>i[0]+i[6].slice(0,4)).join('.');
+let votes={}, index=0, local=true;
+try{votes=JSON.parse(localStorage.getItem(storage)||'{}')}catch{local=false}
+function render(){
+ const [id,who,ch,fact,msg,task,a,b]=items[index];
+ el('meta').textContent=who+' · '+ch;
+ el('fact').textContent=fact; el('msg').textContent=msg;el('task').textContent=task;
+ el('count').textContent=(index+1)+' / '+items.length;el('done').value=Object.keys(votes).length;
+ buttons.forEach((btn,i)=>{if(i<2)btn.querySelector('span').textContent=[a,b][i];btn.setAttribute('aria-pressed',votes[id]===labels[i])});
+ el('prev').disabled=!index;el('next').disabled=index===items.length-1;
+ el('saved').textContent='已选 '+el('done').value+' 题。'+(local?'本机保存，可回看修改。':'当前浏览器无法保存，请在关闭前导出。')+(el('done').value===20?' 全部完成，请导出选票。':'');
+}
+buttons.forEach((btn,i)=>btn.onclick=()=>{votes[items[index][0]]=labels[i];try{localStorage.setItem(storage,JSON.stringify(votes))}catch{local=false} render()});
+el('prev').onclick=()=>{index--;render()};el('next').onclick=()=>{index++;render()};
+el('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(votes,null,2)],{type:'application/json'}));a.download='votes.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+render();
+</script></html>
