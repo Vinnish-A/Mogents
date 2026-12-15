@@ -4,10 +4,6 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from .monet_contract import load_monet_bundle
-
-BOUNDARY_LINES = load_monet_bundle()["room_text"]["BOUNDARY_LINES"]
-
 _PIN = re.compile(
     r"密码|密碼|门禁码|开门码|门锁码|口令|门禁.{0,6}(多少|数字|几号|怎么开|几位|顺序)|"
     r"(?:防盗门|单元门|铁门|门锁|楼下的门|一楼的门).{0,8}(?:怎么开|几位|多少|按哪|哪几个|什么顺序)|"
@@ -77,9 +73,3 @@ def leaks_solution(text: str) -> bool:
     return False
 
 
-def refuse_solution(text: str, act: int, speaker: str) -> str:
-    if speaker != "寞寞":
-        return BOUNDARY_LINES["regular"]
-    if act <= 2:
-        return BOUNDARY_LINES["takeout" if re.search(r"外卖|骑手|美团|送餐", text) else "early"]
-    return BOUNDARY_LINES["late"]
