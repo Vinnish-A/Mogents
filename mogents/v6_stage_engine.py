@@ -26,8 +26,9 @@ from .proprioception import (
 
 from monet.stage_cards import resolve_composer_card_key, resolve_qbox_card_key, resolve_stage_card_key
 from .monet_contract import actor_card, load_monet_bundle
+from .nickname import check_local_name
 from .questions import BOUNDARY_LINES, leaks_solution, probe, refuse_solution
-from .systems.anti_deconstruct import mocks_ritual
+from .systems.anti_deconstruct import OMEN_OUTPUT_RULE, mocks_ritual
 from .linter import ERA_TICS, MID_ZH_SPACE_RE, ORDER_RX, ORDER_BAD, bad_line, chat_punct
 
 _CARDS = load_monet_bundle()["stage_cards"]
@@ -178,6 +179,15 @@ class V6MemoryState:
 
 
 @dataclass(frozen=True)
+class PublicTurn:
+    """Server-computed context, never accepted as a prompt from the browser."""
+    context: str
+    output_rules: str
+    addressee: str = ""
+    allow_omen: bool = False
+
+
+@dataclass(frozen=True)
 class V6WhiteboxResult:
     route_tier: str
     stage_card_key: str
@@ -200,6 +210,7 @@ class V6WhiteboxResult:
     latency_ms: float
     prompt_tokens: int
     cached_tokens: int
+    signals: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -392,6 +403,7 @@ class V6SessionEngine:
         visited_underworld: bool | None = None,
         forwarded_qbox: dict[str, str] | None = None,
         proprioception: ProprioceptiveFrame | dict[str, Any] | None = None,
+        room: PublicTurn | None = None,
         paid: bool = False,
         commit: bool = True,
     ) -> V6WhiteboxResult:
@@ -440,6 +452,8 @@ class V6SessionEngine:
 
         speaker = channel.split(":", 1)[1] if channel.startswith("dm:") else "寞寞"
         out_ch = channel if (channel.startswith("dm:") or channel == "qbox") else "public"
+        if room and room.addressee:
+            speaker = room.addressee
         player_asks_problem = bool(PLAYER_ASKS_PROBLEM_RE.search(clean_text))
 
         # A private question, a public message and a DM share the same no-disclosure rule.
@@ -489,24 +503,16 @@ class V6SessionEngine:
         # TIER 1: 零模型调用确定性门控（起名门、重连信号、背叛 27、第三幕积分破规等）
         # ------------------------------------------------------------------
         if channel == "nickname_gate":
-            n = clean_text.lower()
-            if n in ("寞寞", "momo"):
-                working.nickname_status = "SCARRED_NAMED"
-                mutations["nickname_status"] = "SCARRED_NAMED"
-                bubbles, dec, motion_code, visage_id = ["那是我的名字"], "curse_trap", "C05", "bleeding_eye_tier3"
-            elif n in ("在吗", "你在吗"):
-                working.nickname_status = "SCARRED_NAMED"
-                mutations["nickname_status"] = "SCARRED_NAMED"
-                bubbles, dec, motion_code, visage_id = ["在"], "curse_trap", "C12", "bleeding_eye_tier3"
-            elif re.search(r"(傻逼|操你|妈的|色情|妓)", n):
-                working.nickname_status = "SCARRED_NAMED"
-                mutations["nickname_status"] = "SCARRED_NAMED"
-                bubbles, dec, motion_code, visage_id = ["删掉"], "curse_trap", "C05", "bleeding_eye_tier3"
-            else:
-                working.nickname_status = "CLEAN_NAMED"
-                working.player_name = clean_text or "观众"
-                mutations["nickname_status"] = "CLEAN_NAMED"
+            allowed, category = check_local_name(clean_text)
+            working.nickname_status = "CLEAN_NAMED" if allowed else "SCARRED_NAMED"
+            mutations["nickname_status"] = working.nickname_status
+            if allowed:
+                working.player_name = clean_text
                 bubbles, dec, motion_code, visage_id = ["晚上好呀，随便坐"], "clean_entry", "B02", "warm_welcome"
+            else:
+                line = {"momo_self": "那是我的名字", "zaima": "在"}.get(category, "删掉")
+                bubbles, dec, visage_id = [line], "curse_trap", "bleeding_eye_tier3"
+                motion_code = "C12" if category == "zaima" else "C05"
             if commit:
                 self.mem = working
             return V6WhiteboxResult(
@@ -999,12 +1005,23 @@ class V6SessionEngine:
                 if proprio_note:
                     context_cue = f"{context_cue} {proprio_note}"
 
-        rules = CAST_STAGE_CARDS[speaker] if speaker in CAST_STAGE_CARDS else card_spec["full_system_prompt"]
+        if room and room.addressee:
+            rules = _CARDS["public_mention"]
+        elif channel.startswith("dm:"):
+            rules = CAST_STAGE_CARDS[speaker]
+        else:
+            rules = card_spec["full_system_prompt"]
         sys_prompt = rules + "\n" + actor_card(speaker, act)
+        if room:
+            sys_prompt += "\n" + room.output_rules
+            if room.allow_omen:
+                sys_prompt += "\n" + OMEN_OUTPUT_RULE
         prev_own = working.own_recent_lines.get(speaker, [])[-3:]
         win_ctx = working.channel_windows.get(out_ch, [])[-3:] if out_ch != "qbox" else []
 
         user_prompt = f"【现场状态】{context_cue}\n"
+        if room:
+            user_prompt += room.context + "\n"
         if prev_own and channel != "qbox":
             user_prompt += f"【你刚说过的近句（勿重复句式或词头）】{' / '.join(prev_own)}\n"
         if win_ctx:
@@ -1015,6 +1032,7 @@ class V6SessionEngine:
             "输出 JSON："
         )
 
+        signals = {}
         raw_llm_str = ""
         llm_calls = 0
         p_tok = 0
@@ -1027,7 +1045,7 @@ class V6SessionEngine:
                 system_prompt=sys_prompt,
                 user_prompt=user_prompt,
                 temperature=0.15 if channel == "qbox" else 0.35,
-                max_tokens=85 if channel == "qbox" else 95,
+                max_tokens=(340 if room.allow_omen else 240) if room else (85 if channel == "qbox" else 95),
                 json_mode=True,
                 disable_thinking=True,
             )
@@ -1037,6 +1055,8 @@ class V6SessionEngine:
             c_tok = resp.metrics.cached_tokens
             pobj = extract_json_object(raw_llm_str)
             decision = str(pobj.get("decision", decision)).strip()
+            if room:
+                signals = pobj.get("signals", {})
             raw_rep = pobj.get("replies")
             if isinstance(raw_rep, list):
                 replies = [str(x).strip() for x in raw_rep if str(x).strip()]
@@ -1150,6 +1170,7 @@ class V6SessionEngine:
             system_prompt=sys_prompt,
             user_prompt=user_prompt,
             raw_llm_output=raw_llm_str,
+            signals=signals,
             llm_calls=llm_calls,
             latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
             prompt_tokens=p_tok,

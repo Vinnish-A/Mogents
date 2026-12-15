@@ -8,13 +8,11 @@ Compares:
 """
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 from pathlib import Path
-import statistics
 import sys
-import time
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -28,7 +26,6 @@ from mogents.harness import MogentsHarness
 from mogents.judge import SemanticJudge
 from mogents.llm_client import MinimalLLMClient
 from mogents.nickname import NicknameGatekeeper
-from mogents.slices.reference_slices import build_reference_router
 
 EVAL_DIR = REPO_ROOT / "mogents" / "data" / "eval"
 
@@ -194,7 +191,7 @@ def run_evaluation() -> dict[str, Any]:
     bb_omen = Blackboard(seed=1030)
     bb_omen.objective.elapsed_sec = 320
     bb_omen.objective.rooster_crowed = True  # Post-opening gate so room omens are active!
-    harness = MogentsHarness(client, blackboard=bb_omen, router=build_reference_router())
+    harness = MogentsHarness(client, blackboard=bb_omen)
 
     showcase_inputs = [
         ("护体弹幕心理点破", "前方高能 弹幕护体 弹幕护体"),

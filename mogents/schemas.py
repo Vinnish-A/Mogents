@@ -203,21 +203,6 @@ class CharacterProposal(BaseModel):
         return [str(x).strip() for x in v if str(x).strip()][:2]
 
 
-class FastTurnProposal(BaseModel):
-    utterance: UtteranceState = Field(default_factory=UtteranceState)
-    momo_replies: list[str] = Field(default_factory=list)
-    embodied: EmbodiedIntent = Field(default_factory=EmbodiedIntent)
-
-    @field_validator("momo_replies", mode="before")
-    @classmethod
-    def _v_momo(cls, v: Any) -> list[str]:
-        if isinstance(v, str):
-            v = [v] if v.strip() else []
-        if not isinstance(v, list):
-            return []
-        return [str(x).strip() for x in v if str(x).strip()][:2]
-
-
 class TurnOutcome(BaseModel):
     """Canonical result of one harness turn after deterministic rules, confluence, omens, and linting."""
 

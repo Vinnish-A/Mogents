@@ -16,13 +16,11 @@ from __future__ import annotations
 import re
 
 from dataclasses import dataclass, field
-import json
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
 from ..blackboard import Blackboard
-from ..llm_client import MinimalLLMClient
 from ..schemas import CharacterLine, EmbodiedIntent
 
 AntiDeconstructMode = Literal[
@@ -64,15 +62,11 @@ EFFECTOR_WHITELIST: dict[str, EffectorSpec] = {
     "input_ghost_echo": EffectorSpec("input_ghost_echo", "browser_ui", False, 25, "none", "玩家输入框灰字自动浮现该定型文的下半句或看穿心理的短句（适配：定型文粘贴/护体弹幕）"),
 }
 
-OMEN_COMPILER_PROMPT = """你是心理恐怖游戏《寞寞的自习室》的「反解构与一语成谶导演」。
-玩家刚刚在诡异的自习直播间里发了一句【玩梗 / 弹幕护体 / 定型文】，试图消解恐怖气氛。
-主播寞寞并不是人类客服，而是一个不懂人类幽默、却会把字面意思认真听进去的笔仙异形。
+OMEN_OUTPUT_RULE = """仅当 signals.meme 为 true 时，必须在 signals.omen 给出道具和声音的演出计划。台词始终只写在外层 replies。
+护体或恐怖片套路用 psychological_pierce。金钱、冷热、声音等可按字面演出的梗用 literal_omen，
+延迟 4 到 15 秒。纯符号和复读用 hollow_parrot。最多选两个执行器。
 
-请根据玩家这句话的性质选择最吓人、最克制的一种回应方式：
-1. 若玩家在刷【弹幕护体 / 前方高能 / 恐怖片套路吐槽 / 念经驱鬼】试图给自己壮胆 → 选 `mode="psychological_pierce"`：
-   - 让寞寞停笔看着他，用极平淡、不带任何火气的一句短话（6到14个字，无标点）点破他在害怕或壮胆，例如：`我知道你什么意思`、`这样说就不怕了吗`、`以前也有人爱刷这句`；或者放到 `ghost_input_hint` 灰字里。
-2. 若玩家的梗或定型文里含有【可按字面曲解的物理/身体/金钱/生死/冷热/声音意象】 → 选 `mode="literal_omen"`：
-   - 从下面的【受控执行器ID白名单】里挑出 1 到 2 个最贴合字面意思的 `effectors`，设定 `delay_sec`（4到15秒慢半拍兑现才吓人），`momo_line` 留空 `""` 或只平平重复其中的字面词（绝不解释梗！）。
+【受控执行器ID白名单】里挑出 1 到 2 个最贴合字面意思的 `effectors`，设定 `delay_sec`（4到15秒慢半拍兑现才吓人），`momo_line` 留空 `""` 或只平平重复其中的字面词（绝不解释梗！）。
 3. 若只是毫无物理意象的纯符号烂梗（如 `yyds`、`666`、`awsl`） → 选 `mode="hollow_parrot"`，交给草稿纸记名与机械复读处理。
 
 【受控执行器ID白名单（只能从中选）】
@@ -92,23 +86,21 @@ OMEN_COMPILER_PROMPT = """你是心理恐怖游戏《寞寞的自习室》的「
 - audio_delayed_knock (延迟单侧耳机轻敲门声：敲门/外卖/楼下)
 - input_ghost_echo (输入框灰字续写后半句或点破：定型文/护体)
 
-只输出 JSON：
+signals.omen 的结构如下，仍只输出一个含 decision、replies、signals 的 JSON 对象。
 {
   "mode": "psychological_pierce | literal_omen | hollow_parrot",
   "literal_hook": "提取出的字面钩子（如『V我50->纸钱』『弹幕护体->壮胆防御』）",
   "effectors": ["白名单ID1"],
   "delay_sec": 6,
-  "momo_line": "极短无标点人话或空字符串",
   "ghost_input_hint": "浮现在玩家输入框里的灰字或空字符串"
 }"""
 
 
-class _OmenLLMPlan(BaseModel):
+class OmenPlan(BaseModel):
     mode: Literal["psychological_pierce", "literal_omen", "hollow_parrot"] = "literal_omen"
     literal_hook: str = ""
     effectors: list[str] = Field(default_factory=list)
     delay_sec: int = 6
-    momo_line: str = ""
     ghost_input_hint: str = ""
 
     @field_validator("effectors", mode="before")
@@ -168,8 +160,7 @@ def mocks_ritual(text: str) -> bool:
 class AntiDeconstructDirector:
     """Orchestrates anti-meme dread responses, literalized room/UI omens, and the 4-tier abuse-kick ladder."""
 
-    def __init__(self, llm: MinimalLLMClient | None = None) -> None:
-        self.llm = llm
+    def __init__(self) -> None:
         self._meme_count: int = 0
         self._abuse_strikes: int = 0
         self._last_effector_turn: dict[str, int] = {}
@@ -238,8 +229,7 @@ class AntiDeconstructDirector:
         self,
         player_text: str,
         blackboard: Blackboard,
-        *,
-        is_horror_shield: bool = False,
+        plan: OmenPlan,
     ) -> AntiDeconstructOutcome:
         """Turns player meme/copypasta deconstruction into subtle room omens, parroting, or psychological pierce."""
         self._meme_count += 1
@@ -258,7 +248,7 @@ class AntiDeconstructDirector:
             )
 
         # Second repeat of pure meme spamming triggers synchronized deadpan room parroting + instant rubber wipe
-        if self._meme_count == 2 and not is_horror_shield and len(player_text) <= 18:
+        if self._meme_count == 2 and plan.mode != "psychological_pierce" and len(player_text) <= 18:
             return AntiDeconstructOutcome(
                 mode="hollow_parrot",
                 literal_hook="second_meme_sync_parrot_and_erase",
@@ -274,37 +264,6 @@ class AntiDeconstructDirector:
                 lines=[],
                 embodied=EmbodiedIntent(eye_state="gaze", react="none", face="neutral_focus", uncanny="pen_stop", desync_pause_ms=450),
             )
-
-        if self.llm is None:
-            if is_horror_shield:
-                return AntiDeconstructOutcome(
-                    mode="psychological_pierce",
-                    literal_hook="horror_shield_bravado",
-                    lines=[CharacterLine(speaker="寞寞", text="我知道你什么意思", channel="public")],
-                    embodied=EmbodiedIntent(eye_state="gaze", react="tilt", face="soft_smile", uncanny="pen_stop", desync_pause_ms=500),
-                    ghost_input_hint="这样说就不怕了吗",
-                )
-            spec = EFFECTOR_WHITELIST["pencil_inscribe"]
-            return AntiDeconstructOutcome(
-                mode="hollow_parrot",
-                scheduled_effectors=[ScheduledEffectorAction(spec.effector_id, spec.layer, 2, spec.sound_id, spec.description)],
-            )
-
-        plan, _ = self.llm.chat_structured(
-            _OmenLLMPlan,
-            system_prompt=OMEN_COMPILER_PROMPT,
-            user_prompt=json.dumps(
-                {
-                    "player_text": player_text,
-                    "is_horror_shield_candidate": is_horror_shield,
-                    "meme_count_in_session": self._meme_count,
-                },
-                ensure_ascii=False,
-            ),
-            temperature=0.35,
-            max_tokens=180,
-            disable_thinking=True,
-        )
 
         scheduled: list[ScheduledEffectorAction] = []
         for eid in plan.effectors:
@@ -324,17 +283,11 @@ class AntiDeconstructDirector:
                 )
             )
 
-        lines: list[CharacterLine] = []
-        clean_momo = plan.momo_line.replace("，", " ").replace("。", "").strip()[:20]
-        if clean_momo:
-            lines.append(CharacterLine(speaker="寞寞", text=clean_momo, channel="public"))
-
         eye = "gaze" if plan.mode in ("psychological_pierce", "literal_omen") else "daily"
         return AntiDeconstructOutcome(
             mode=plan.mode,
             literal_hook=plan.literal_hook,
             scheduled_effectors=scheduled,
-            lines=lines,
             embodied=EmbodiedIntent(
                 eye_state=eye,
                 react="tilt" if plan.mode == "psychological_pierce" else "none",

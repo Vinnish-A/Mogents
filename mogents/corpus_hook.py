@@ -15,6 +15,8 @@ from typing import Any
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
+PROFANITY = json.loads((DATA_DIR / "profanity.json").read_text(encoding="utf-8"))
+
 VARIANT_MAP = str.maketrans({"嘛": "吗", "么": "吗", "地": "的", "得": "的", "喽": "咯"})
 LEET_MAP = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "@": "a", "$": "s"})
 ASCII_WORD_RE = re.compile(r"^[a-z0-9]+$")
@@ -122,31 +124,19 @@ class CorpusPrechecker:
                         char_to_py[ch] = syl.lower()
         max_syl_len = max((len(s) for s in valid_syllables), default=6)
 
-        safe_not_words: list[str] = []
-        profanity_groups: list[dict[str, Any]] = []
-        prof_path = DATA_DIR / "profanity.json"
-        if prof_path.is_file():
-            pdata = json.loads(prof_path.read_text(encoding="utf-8"))
-            safe_not_words = sorted(
-                [normalize_compact(w) for w in (pdata.get("not") or []) if w],
-                key=len,
-                reverse=True,
-            )
-            for g in pdata.get("groups") or []:
-                cat = g.get("category", "insult")
-                compiled_rx = []
-                for r in g.get("regex") or []:
-                    try:
-                        compiled_rx.append(re.compile(r, re.IGNORECASE))
-                    except re.error:
-                        pass
-                profanity_groups.append({
-                    "category": cat,
-                    "exact": {normalize_compact(x) for x in (g.get("exact") or []) if x},
-                    "words": [normalize_compact(x) for x in (g.get("words") or []) if len(normalize_compact(x)) >= 2],
-                    "latin": {str(x).lower() for x in (g.get("latin") or []) if x},
-                    "regex": compiled_rx,
-                })
+        safe_not_words = sorted(
+            (normalize_compact(word) for word in PROFANITY["not"]),
+            key=len, reverse=True,
+        )
+        profanity_groups = []
+        for group in PROFANITY["groups"]:
+            profanity_groups.append({
+                "category": group["category"],
+                "exact": {normalize_compact(x) for x in group.get("exact", [])},
+                "words": [word for x in group.get("words", []) if len(word := normalize_compact(x)) >= 2],
+                "latin": {x.lower() for x in group.get("latin", [])},
+                "regex": [re.compile(pattern, re.IGNORECASE) for pattern in group.get("regex", [])],
+            })
 
         exact_map: dict[str, list[dict[str, Any]]] = {}
         cjk_bigram_index: dict[str, list[tuple[str, dict[str, Any]]]] = {}

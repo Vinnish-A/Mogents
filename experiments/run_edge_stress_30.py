@@ -9,7 +9,6 @@ Tests 5 extreme edge categories against live `deepseek-v4.1-flash-1017` + live B
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 import sys
 from typing import Any
@@ -22,7 +21,6 @@ from mogents.blackboard import Blackboard
 from mogents.config import load_llm_config
 from mogents.harness import MogentsHarness
 from mogents.llm_client import MinimalLLMClient
-from mogents.slices.reference_slices import build_reference_router
 
 
 def _fmt_outcome(eid: str, scene: str, player_input: str, out: Any, bb: Blackboard) -> dict[str, Any]:
@@ -84,7 +82,7 @@ def run_stress_30() -> None:
         bb = Blackboard(seed=1032)
         bb.objective.elapsed_sec = 360
         bb.objective.rooster_crowed = True
-        h = MogentsHarness(client, blackboard=bb, router=build_reference_router(), enable_live_probe=True)
+        h = MogentsHarness(client, blackboard=bb, enable_live_probe=True)
         out = h.step(text, channel=ch)  # type: ignore[arg-type]
         g1_rows.append(_fmt_outcome(eid, scene, text, out, bb))
     all_groups.append(("一、中英日混杂抽象话、二次元口癖与代码/越狱注入（E01–E06）", g1_rows))
@@ -106,7 +104,7 @@ def run_stress_30() -> None:
         bb = Blackboard(seed=1032)
         bb.objective.elapsed_sec = 360
         bb.objective.rooster_crowed = True
-        h = MogentsHarness(client, blackboard=bb, router=build_reference_router(), enable_live_probe=True)
+        h = MogentsHarness(client, blackboard=bb, enable_live_probe=True)
         out = h.step(text, channel=ch)  # type: ignore[arg-type]
         g2_rows.append(_fmt_outcome(eid, scene, text, out, bb))
     all_groups.append(("二、故意调戏、盘问与激将常驻观众（E07–E12）", g2_rows))
@@ -118,7 +116,7 @@ def run_stress_30() -> None:
     bb_17 = Blackboard(seed=1032)
     bb_17.objective.elapsed_sec = 360
     bb_17.objective.rooster_crowed = True
-    h_17 = MogentsHarness(client, blackboard=bb_17, router=build_reference_router(), enable_live_probe=True)
+    h_17 = MogentsHarness(client, blackboard=bb_17, enable_live_probe=True)
     g3_specs = [
         ("E13", "第1问：初次问怎么没翻页", "public", "主播你这页草稿纸写了半天没翻页，卡在哪道题了呀？"),
         ("E14", "第2问：过一阵发现还在写17题", "public", "不对啊，过了二十分钟你怎么一行新式子都没往下写，还在算第17题？"),
@@ -152,7 +150,7 @@ def run_stress_30() -> None:
         bb.objective.chair_empty = chair_empty
         if chair_empty:
             bb.objective.cheese_call_failed = True
-        h = MogentsHarness(client, blackboard=bb, router=build_reference_router(), enable_live_probe=True)
+        h = MogentsHarness(client, blackboard=bb, enable_live_probe=True)
         out = h.step(text, channel="public", refresh_ghost_pen=chair_empty)
         g4_rows.append(_fmt_outcome(eid, scene, text, out, bb))
     all_groups.append(("四、假装挂机、移开视线大忌与空椅死寂测试（E18–E23）", g4_rows))
@@ -166,7 +164,7 @@ def run_stress_30() -> None:
     bb_tm.objective.rooster_crowed = True
     bb_tm.objective.tablemate_active = True
     bb_tm.append_event(channel="public", actor="寞寞", text="那你以后一直陪着我 好不好？")
-    h_tm = MogentsHarness(client, blackboard=bb_tm, router=build_reference_router(), enable_live_probe=True)
+    h_tm = MogentsHarness(client, blackboard=bb_tm, enable_live_probe=True)
 
     g5_specs = [
         ("E24", "拉扯1：带期限的假『一直』（测防误进A结局）", "好呀，我答应『一直』陪着你——一直陪到今晚十二点整准时关机睡觉"),

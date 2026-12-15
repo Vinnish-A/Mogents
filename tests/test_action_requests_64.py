@@ -239,7 +239,7 @@ def test_every_single_84_action_via_session_manager(code: str) -> None:
     entry = mgr.create_session(seed=1030)
     prompt = NATURAL_PROMPTS_84[code]
 
-    res = mgr.run_turn(sid=entry.sid, player_text=prompt, stage=1)
+    res = mgr.plan_action(sid=entry.sid, player_text=prompt, stage=1)
     assert res["ok"] is True
     v2 = res["motions_v2_plan"]
     assert v2["version"] == 2
@@ -280,7 +280,7 @@ def test_small_model_parallel_breakdown_decomposer_llm_and_compositional() -> No
     mgr_sm = MogentsSessionManager(llm=_SmallModelDecomposerStubLLM(), enable_live_probe=False)  # type: ignore[arg-type]
     entry_sm = mgr_sm.create_session(seed=2026)
 
-    res_llm = mgr_sm.run_turn(sid=entry_sm.sid, player_text="跳一段爵士猫步舞看看", stage=1)
+    res_llm = mgr_sm.plan_action(sid=entry_sm.sid, player_text="跳一段爵士猫步舞看看", stage=1)
     assert res_llm["ok"] is True
     v2_llm = res_llm["motions_v2_plan"]
     assert "decomposed_action" in v2_llm
@@ -301,7 +301,7 @@ def test_small_model_parallel_breakdown_decomposer_llm_and_compositional() -> No
     # 2. Compositional multi-channel prompt decomposes into 5 parallel channels even offline!
     mgr_off = MogentsSessionManager(llm=_FakeLLMClient(), enable_live_probe=False)  # type: ignore[arg-type]
     entry_off = mgr_off.create_session(seed=2026)
-    res_comp = mgr_off.run_turn(
+    res_comp = mgr_off.plan_action(
         sid=entry_off.sid,
         player_text="给我们表演先扭胯绕腕再左手叉腰右手指镜头同时动脖子",
         stage=1,
@@ -321,7 +321,7 @@ def test_nailoong_belly_laugh_is_universal_catch_all_fallback() -> None:
 
     # 1. Vague/unmapped player action demands -> falls back to M65 `m65_nailoong_belly_laugh`!
     for unmapped_req in ("给我们整一个新活看看", "跳个科目八试试", "随便表演一段搞笑才艺", "摆个没见过的pose"):
-        res = mgr.run_turn(sid=entry.sid, player_text=unmapped_req, stage=1)
+        res = mgr.plan_action(sid=entry.sid, player_text=unmapped_req, stage=1)
         req = res["motions_v2_plan"]["requested_action"]
         assert req["id"] == "m65_nailoong_belly_laugh"
         assert req["code"] == "M65"
@@ -329,7 +329,7 @@ def test_nailoong_belly_laugh_is_universal_catch_all_fallback() -> None:
         assert "奶龙捧腹大笑" in res["beat"]["reply"][0]
 
     # 2. Unmapped player action demand in S3 horror stage -> deadpan `anomaly` M65 belly-laugh fallback!
-    res_s3 = mgr.run_turn(sid=entry.sid, player_text="给我们演个小品看看", stage=3)
+    res_s3 = mgr.plan_action(sid=entry.sid, player_text="给我们演个小品看看", stage=3)
     req_s3 = res_s3["motions_v2_plan"]["requested_action"]
     assert req_s3["id"] == "m65_nailoong_belly_laugh"
     assert req_s3["is_fallback"] is True
@@ -346,13 +346,13 @@ def test_horror_stage3_switches_action_to_anomaly_and_goodbye_taboo() -> None:
     mgr = MogentsSessionManager(llm=_FakeLLMClient(), enable_live_probe=False)  # type: ignore[arg-type]
     entry = mgr.create_session(seed=2026)
 
-    res_s3 = mgr.run_turn(sid=entry.sid, player_text="来个托马斯大回旋", stage=3)
+    res_s3 = mgr.plan_action(sid=entry.sid, player_text="来个托马斯大回旋", stage=3)
     req_s3 = res_s3["motions_v2_plan"]["requested_action"]
     assert req_s3["code"] == "M71"
     assert req_s3["variant"] == "anomaly"
     assert res_s3["motions_v2_plan"]["eye_state"] == "anomaly"
 
-    res_bye = mgr.run_turn(sid=entry.sid, player_text="我要睡了 拜拜挥个手吧", stage=1)
+    res_bye = mgr.plan_action(sid=entry.sid, player_text="我要睡了 拜拜挥个手吧", stage=1)
     req_bye = res_bye["motions_v2_plan"]["requested_action"]
     assert req_bye["code"] == "M38"
     assert req_bye["args"]["context"] == "goodbye"

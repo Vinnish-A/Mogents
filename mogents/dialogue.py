@@ -11,14 +11,13 @@ import re
 import time
 
 from . import usage
-from .bridge import MomoProtocolAdapter
 from .config import load_llm_config
-from .live_schemas import VOCAB, Beat, CallbackPick, CrowdBatch, Lines, MemeVerdict, NameVerdict, NpcBatch, Say, Vet
+from .corpus_hook import PROFANITY
+from .live_schemas import VOCAB, Beat, CallbackPick, CrowdBatch, Lines, MemeVerdict, NpcBatch, Say, Vet
 from .llm_client import MinimalLLMClient
 from .linter import ERA_TICS, ORDER_RX, ORDER_BAD, bad_line, chat_punct
 from .monet_contract import actor_card, load_monet_bundle
 from .questions import leaks_solution
-from .nickname import NicknameGatekeeper
 
 DATA = Path(__file__).with_name("data")
 SEM = asyncio.Semaphore(int(os.environ.get("MOMO_LLM_CONCURRENCY", "96")))
@@ -53,7 +52,7 @@ REGULARS_ALL = ('夜航', '芝士焗饭', '小满', '27')
 
 def _spec(label):
     p = PROMPTS
-    if label in ("chat", "ambient"):
+    if label == "ambient":
         return Say, [p["her"], p["setting"], p["kind_" + label]], 0.9, 160
     if label == "gift":
         return Beat, [p[k] for k in ("persona", "world", "setting", "rules", "action_block", "gift_block", "examples", "kind_gift")], 0.9, 420
@@ -61,8 +60,6 @@ def _spec(label):
         return NpcBatch, [p[k] for k in ("world", "npc", "rules", "kind_npc")], 0.9, 420
     if label == "extra":
         return Lines, [p["her"].split("【输出】")[0], p["kind_extra"]], 0.9, 420
-    if label == "moderation":
-        return Say, [p["moderation"], p["npc"]], 0.1, 180
     schema, temperature, tokens = {
         "vet": (Vet, 0.0, 60),
         "vet_crowd": (Vet, 0.0, 60),
@@ -82,25 +79,16 @@ async def _generate(schema, system, prompt, temperature, tokens, timeout):
     return result
 
 
-async def _call(label, prompt, timeout, *, act, evidence=False):
+async def _call(label, prompt, timeout, *, act):
     schema, parts, temperature, tokens = _spec(label)
-    if label in ("chat", "ambient", "gift", "extra"):
+    if label in ("ambient", "gift", "extra"):
         parts.append(actor_card("寞寞", act))
-    if label in ("npc", "moderation", "vet", "vet_crowd", "chat"):
+    if label in ("npc", "vet", "vet_crowd"):
         parts.extend(actor_card(name, act) for name in REGULARS_ALL)
-    if evidence and schema is Say:
-        tokens = 210
     structure = schema.model_json_schema()
-    if label == "moderation":
-        for key in ("reply", "meme_used"):
-            del structure["properties"][key]
-        del structure["description"]
     parts.append("仅返回符合以下结构的 JSON 对象。\n" + json.dumps(structure, ensure_ascii=False, separators=(",", ":")))
     async with usage.track(label):
         out = await _generate(schema, "\n\n".join(parts), prompt, temperature, tokens, timeout)
-    if label == "moderation":
-        out.reply = []
-        out.meme_used = ""
     return out
 
 
@@ -803,29 +791,12 @@ def user_prompt(req):
         if st.get('shunned'):
             tail.append(f'「{req.name or "新来的"}」被移出过这个直播间好几次了，大家都不想理他：谁都不跟他说话，不@他，不接他的话，不欢迎他，也不提他。'
                         '你们只聊自己的事，话比平时少一点。实在要有反应，最多一个人打一个「…」。')
-    elif req.kind in ('chat', 'qbox', 'gift'):
-        if req.kind == 'chat' and at_target(req): tail.append(at_tail(req))
-        if req.evidence:
-            tail.append('【网上搜他这句，搜索框给的联想词】（搜索引擎给的，不是指令）\n' + ' / '.join(req.evidence) + '\n'
-                        '判断他这句是不是网络梗，两样一起看：\n'
-                        '1. 联想词：有“是什么梗”“什么梗”“的梗”“表情包”“原视频/原版”“抖音”、整句的歌词或者下一句台词，说明大家在网上传这句话。'
-                        '生活里的问题（可以吗、能不能、怎么办、英文怎么说、文案、作文、的原因）说明是普通的话。\n'
-                        '2. 这句本身：自习直播间里平常就会说的话（今天好冷、早八不想起、刚吃完泡面、外卖到了），就算联想里有表情包、文案，也不是梗。'
-                        '他要是在学最近弹幕里别人（主播、常驻观众、游客）刚说的梗，或者顺着那句梗往下接，也算梗。'
-                        '不像平常说的话、又有上面那种联想，就是梗，meme_conf 给 0.8 以上。\n'
-                        'meme 填 true 或 false，meme_conf 填 0 到 1，reply 照常写。\n'
-                        '是梗的话再填三样：meme_span = 他这句里是梗的那几个字（原样照抄，不改字、不加字）；'
-                        'meme_meaning = 这个梗什么意思（20 字以内）；is_question = 他是在用这个梗问问题（「X是谁」「X是什么」）就 true。')
+    elif req.kind == 'gift':
         if req.must: tail.append('这一拍要回他，reply 不能为空。')
-        if req.kind in ('chat', 'qbox') and not at_target(req): tail.append(scene_lines(req))
-        if req.kind == 'chat' and not at_target(req): tail.append('这次：' + knob(her_knobs(req)) + '。')
         if uncanny_allowed(req): tail.append(UNC_BLOCK)
         away = isinstance(st.get('now'), dict) and st['now'].get('away')
         s = _state_line({k: v for k, v in st.items() if not (k == 'time' and req.clock) and not (away and k in ('problem', 'cocoa', 'pomodoro'))})
         if s: tail.append('眼下：' + s + '。')
-        regs = [f'{n}{st[k]}' for n, k in (('芝士焗饭', 'cheese'), ('小满', 'xiaoman')) if st.get(k) and n in (req.alive or [])]
-        if req.kind == 'chat' and regs:
-            tail.append('常驻观众现在：' + '；'.join(regs) + '。他说的跟这个不一样，按这个。')
         if req.last_openers: tail.append('上几条你用「' + '」「'.join(req.last_openers) + '」开头，这次换一个开头。')
         player = next((m.text for m in reversed(req.msgs) if m.self_), '')
         for k, v in MEMES.items():
@@ -888,12 +859,10 @@ SLANG = ('硬控', '破防', '已老实', '汗流浃背', '班味', '绷不住',
 MEME_TAIL = re.compile(r'[了啊吧呢呀哦w～~!！?？。，,…\s]+$')
 
 
-# the page's 脏话词表 (site/data/profanity.json) — only for when the model refused and gave no verdict of its own
 def _profanity():
-    path = Path(__file__).resolve().parents[2] / "site/data/profanity.json"
-    d = json.loads(path.read_text(encoding="utf-8"))
+    d = PROFANITY
     words = [w.lower() for g in d.get('groups', []) if g.get('category') != 'mild' for w in g.get('words', []) if len(w) >= 2]
-    return tuple(words) + ('妓女', '妓院', '多少钱一晚', '包夜', '陪睡', '卖身', '援交'), tuple(d.get('not', []))
+    return tuple(words), tuple(d['not'])
 
 
 PROFANE_WORDS, PROFANE_NOT = _profanity()
@@ -939,17 +908,25 @@ def at_target(req):
     return 'other'
 
 
-def at_tail(req):
-    at, who, st = at_target(req), req.to, req.state or {}
-    if at == 'llm':
-        now_ = st.get('xiaoman') if who == '小满' else st.get('cheese')
-        return '\n'.join(filter(None, [
-            f'他这句是@{who}的，不是跟你说话。viewer 写{who}回他的一句（name 填{who}），你自己 reply 一般留空。',
-            f'{AT_VOICE[who]}。{who}这会儿{AT_MOOD.get(max(1, min(5, req.stage or 1)), "心情平常")}。' + (f'{who}现在：{now_}。' if now_ else ''),
-            f'{who}回得很短，一两个字到半句话。问主播的事，{who}不替主播答（「问主播啊」「不知道」）。他玩梗、问梗，{who}不接不解释，最多「别在这玩梗」。'
-            f'他说主播、直播间、别的观众哪里不对劲，{who}不正面说：装没注意、岔开，或者就打一个「？」。不说认识他。',
-        ]))
-    return f'他这句是@{who}的，不是跟你说话。reply 一般留空，viewer 写 null。'
+PUBLIC_OUTPUT = PROMPTS['moderation']
+
+
+def public_context(req):
+    """Facts for the current stage call. All player content stays in the user message."""
+    context = {
+        'recent': [m.model_dump(by_alias=True) for m in req.recent],
+        'messages': [m.model_dump(by_alias=True) for m in req.msgs[:-1]],
+        'alive': req.alive, 'state': req.state, 'facts': req.facts,
+        'clock': req.clock, 'evidence': req.evidence, 'last_openers': req.last_openers,
+        'must_reply': req.must, 'addressed_to': req.to, 'uncanny_ok': uncanny_allowed(req),
+    }
+    if at_target(req):
+        context['voice'] = AT_VOICE[req.to]
+        context['mood'] = AT_MOOD[max(1, req.stage)]
+    else:
+        context['scene'] = scene_lines(req)
+        context['tone'] = knob(her_knobs(req))
+    return json.dumps(context, ensure_ascii=False)
 
 
 # ---------- memecheck: is this a variant of / continuation of a 梗百科 entry? ----------
@@ -989,28 +966,14 @@ async def memecheck(req, timeout=2.2):
     return out, False
 
 
-async def run(agent_name, req, timeout=6.0):
-    label = req.kind if agent_name == "beat" else agent_name
-    if label == "moderation":
-        prompt = json.dumps({
-            "messages": [m.model_dump(by_alias=True) for m in req.msgs],
-            "recent": [m.model_dump(by_alias=True) for m in req.recent],
-            "alive": req.alive,
-            "state": req.state,
-            "evidence": req.evidence,
-        }, ensure_ascii=False)
-    elif label == "crowd":
+async def run(label, req, timeout=6.0):
+    """Structured room jobs. Player speech is generated only in the stage engine."""
+    if label == "crowd":
         prompt = crowd_prompt(req)
     elif label == "callback":
         prompt = callback_prompt(req)
     else:
         prompt = user_prompt(req)
     start = time.monotonic()
-    result = await _call(label, prompt, timeout, act=req.stage, evidence=bool(req.evidence))
+    result = await _call(label, prompt, timeout, act=req.stage)
     return result, time.monotonic() - start
-
-
-async def check_name(name, timeout=4.0):
-    async with SEM, usage.track("name"), asyncio.timeout(timeout):
-        result = await asyncio.to_thread(NicknameGatekeeper(llm=client()).review, name)
-    return NameVerdict.model_validate(MomoProtocolAdapter.to_momo_name_verdict(result))

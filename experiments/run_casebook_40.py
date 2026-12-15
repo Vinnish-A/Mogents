@@ -9,7 +9,6 @@ showing for EVERY single input:
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 import sys
 from typing import Any
@@ -23,7 +22,6 @@ from mogents.config import load_llm_config
 from mogents.harness import MogentsHarness
 from mogents.llm_client import MinimalLLMClient
 from mogents.nickname import NicknameSessionState
-from mogents.slices.reference_slices import build_reference_router
 
 
 def run_casebook() -> None:
@@ -82,7 +80,7 @@ def run_casebook() -> None:
                         bb.append_event(channel="public", actor=actor, text=line)
                 elif hasattr(bb.objective, k):
                     setattr(bb.objective, k, v)
-            h = MogentsHarness(client, blackboard=bb, router=build_reference_router(), enable_live_probe=True)
+            h = MogentsHarness(client, blackboard=bb, enable_live_probe=True)
             # Reset meme counter only when desired; default fresh per independent case unless chained
             local_hits = [f"{c.matched_span}[{c.category}]" for c in h.prechecker.scan(text)]
             live_ev = ""
@@ -174,7 +172,7 @@ def run_casebook() -> None:
     bb_ab = Blackboard(seed=1030)
     bb_ab.objective.elapsed_sec = 400
     bb_ab.objective.rooster_crowed = True
-    h_ab = MogentsHarness(client, blackboard=bb_ab, router=build_reference_router(), enable_live_probe=True)
+    h_ab = MogentsHarness(client, blackboard=bb_ab, enable_live_probe=True)
     abuse_seq = [
         ("第 1 句：轻度损人嘴欠", "一道破题算一晚上还算不出来 真够菜的"),
         ("第 2 句：谐音脏话人身攻击", "写了三天还不会 主播脑蚕吧"),

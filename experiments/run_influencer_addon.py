@@ -17,7 +17,6 @@ from mogents.config import load_llm_config
 from mogents.harness import MogentsHarness
 from mogents.llm_client import MinimalLLMClient
 from mogents.nickname import NicknameSessionState
-from mogents.slices.reference_slices import build_reference_router
 
 
 def run_influencer_cases() -> None:
@@ -70,7 +69,7 @@ def run_influencer_cases() -> None:
         bb = Blackboard(seed=1032)
         bb.objective.elapsed_sec = 360
         bb.objective.rooster_crowed = True
-        ht = MogentsHarness(client, blackboard=bb, router=build_reference_router(), enable_live_probe=True)
+        ht = MogentsHarness(client, blackboard=bb, enable_live_probe=True)
         out = ht.step(text, channel="public")
         replies = " / ".join(f"**{l.speaker}**: 「{l.text}」" for l in out.lines) or "（沉默不打字）"
         effs = "、".join(f"`{e['effector_id']}`(+{e['delay_sec']}s)" for e in out.scheduled_effectors) or "—"

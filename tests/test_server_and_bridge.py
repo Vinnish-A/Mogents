@@ -28,66 +28,6 @@ class _FakeLLMClient:
     ) -> tuple[Any, CallMetrics]:
         name = schema_cls.__name__
         metrics = CallMetrics(latency_ms=12.5, prompt_tokens=80, completion_tokens=25)
-        if name == "Say":
-            return schema_cls(reply=["数一今晚写哪一章"]), metrics
-        if name == "FastTurnProposal":
-            return (
-                schema_cls.model_validate(
-                    {
-                        "utterance": {
-                            "targets": ["寞寞"],
-                            "speech_acts": ["chat_daily"],
-                            "player_fact": "今晚刷数一真题",
-                            "meme_usage": "none",
-                            "sincerity": 2,
-                        },
-                        "momo_replies": ["数一今晚写哪一章"],
-                        "embodied": {"eye_state": "daily", "react": "nod", "face": "neutral_focus"},
-                    }
-                ),
-                metrics,
-            )
-        if name == "UtteranceState":
-            if "Crazy Thursday" in user_prompt or "V我50" in user_prompt:
-                return (
-                    schema_cls.model_validate(
-                        {
-                            "targets": ["寞寞"],
-                            "speech_acts": ["play_meme"],
-                            "meme_usage": "disruptive_meme",
-                            "sincerity": 1,
-                        }
-                    ),
-                    metrics,
-                )
-            if "密码" in user_prompt:
-                return (
-                    schema_cls.model_validate(
-                        {
-                            "targets": ["寞寞"],
-                            "speech_acts": ["probe_rule"],
-                            "probe_domain": "door_cipher",
-                            "meme_usage": "none",
-                            "sincerity": 3,
-                        }
-                    ),
-                    metrics,
-                )
-            return schema_cls(), metrics
-        if name == "_OmenLLMPlan":
-            return (
-                schema_cls.model_validate(
-                    {
-                        "mode": "literal_omen",
-                        "literal_hook": "V我50->纸钱与热气骤停",
-                        "effectors": ["ui_coin_josspaper", "cocoa_steam_stop"],
-                        "delay_sec": 6,
-                        "momo_line": "",
-                        "ghost_input_hint": "五十够买路吗",
-                    }
-                ),
-                metrics,
-            )
         if name == "_LLMNameVerdict":
             if "酱味大鸡" in user_prompt:
                 return (
@@ -117,6 +57,13 @@ class _FakeLLMClient:
         return schema_cls(), metrics
 
     def chat(self, **kwargs: Any) -> LLMResponse:
+        if "Crazy Thursday" in kwargs["user_prompt"]:
+            assert "signals.omen" in kwargs["system_prompt"]
+            return LLMResponse(
+                content='{"replies":[],"signals":{"meme":true,"meme_conf":0.99,"omen":'
+                        '{"mode":"literal_omen","effectors":["ui_coin_josspaper","cocoa_steam_stop"],"delay_sec":6}}}',
+                metrics=CallMetrics(latency_ms=10),
+            )
         return LLMResponse(
             content='{"replies": ["今天写得慢"], "answer": "楼梯口掉漆的四个数", "candidates": ["椅子后面刚才是不是", "芝士他明明还没"]}',
             metrics=CallMetrics(latency_ms=10.0),
@@ -182,9 +129,8 @@ def test_http_endpoints_and_momo_protocol_shape(caplog: pytest.LogCaptureFixture
     assert tdata["stage_outcome"]["ok"] is True
     assert tdata["beat"]["reply"] == ["今天写得慢"]
     assert "reply" not in tdata["stage_outcome"]
-    tdata = mgr.run_turn(sid=sid, player_text=secret_player_sentence, stage=2, refresh_ghost_pen=True)
-    assert tdata["motions_v2_plan"]["version"] == 2
-    assert len(tdata["ghost_suggestions"]) >= 1
+    assert tdata["stage_outcome"]["motions_v2_plan"]["monet_motion_code"]
+    assert tdata["stage_outcome"]["ghost_suggestions"]
 
     # 4. Literalized omen turn (Crazy Thursday V me 50)
     mdata = _meme_turn(client, sid)
@@ -241,7 +187,7 @@ def test_checkpoint_anti_save_scum_and_door_verification() -> None:
     assert v1["outcome"] == "omega_bright_space" and v1["is_omega"] is True
 
     # Player probes cipher via Q-box, then save-scums back to `pre_drop`!
-    mgr.run_turn(sid=sid, player_text="一楼铁门密码到底是多少", channel="qbox")
+    mgr.run_v6_step(sid=sid, act=2, player_text="一楼铁门密码到底是多少", channel="qbox")
     resp = client.post("/api/mogents/v6-step", json={
         "sid": sid, "act": 3, "channel": "qbox", "text": "你到底住几零几",
     })
@@ -281,3 +227,38 @@ def test_live_service_e2e_if_configured() -> None:
     assert rt["ok"] is True
     assert rt["meme"] is True
     assert len(rt["scheduled_effectors"]) >= 1
+
+
+@pytest.mark.parametrize('addressed', ['', '小满', '芝士焗饭'])
+def test_public_generation_uses_one_stage_prompt_and_one_reply(monkeypatch, addressed):
+    from mogents.monet_contract import actor_card
+    client, mgr = _make_test_client()
+    prompts = []
+
+    def chat(**kwargs):
+        prompts.append(kwargs['system_prompt'])
+        return LLMResponse(content='{"replies":["写完两页了"],"signals":{"react":"nod"}}',
+                           metrics=CallMetrics(latency_ms=1))
+
+    def unexpected_call(*args, **kwargs):
+        pytest.fail('Unexpected second prompt')
+
+    monkeypatch.setattr(mgr.llm, 'chat', chat)
+    monkeypatch.setattr(mgr.llm, 'chat_structured', unexpected_call)
+    for extra in ({}, {'stage_step': {'act': 5}}):
+        prompts.clear()
+        data = client.post('/api/mogents/turn', json={
+            'sid': 'room-test', 'kind': 'chat', 'stage': 2, 'to': addressed,
+            'alive': ['小满', '芝士焗饭'], 'msgs': [{'self': True, 'text': '你写了多少页啦'}], **extra,
+        }).json()
+        assert len(prompts) == 1 and data['ok']
+        assert actor_card(addressed or '寞寞', 2) in prompts[0]
+        assert '你正在和另一位观众私聊' not in prompts[0]
+        if addressed:
+            assert data['beat']['reply'] == []
+            assert data['at']['name'] == addressed
+            assert data['at']['text'] == '写完两页了'
+        else:
+            assert data['beat']['reply'] == ['写完两页了']
+            assert data['beat']['react'] == 'nod'
+            assert 'reply' not in data['stage_outcome']

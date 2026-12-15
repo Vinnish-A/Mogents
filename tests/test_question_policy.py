@@ -76,7 +76,7 @@ def test_question_history_reopen_and_omega_audit(topic):
     assert second["qbox_closed"] and second["reply"] == []
     mgr.manage_checkpoint(sid=sid, action="restore", slot="before")
     assert ask("今天学什么")["qbox_closed"]
-    assert mgr.run_turn(sid=sid, player_text="你好", channel="qbox")["reply"] == []
+    assert mgr.run_v6_step(sid=sid, act=3, player_text="你好", channel="qbox")["reply"] == []
     assert client.post("/api/mogents/qbox/reopen", json={"sid": sid}).json()["qbox_closed"] is False
     assert ask("今天学什么")["reply"] == ["今天写得慢"]
     assert not ask(f"{topic}第三位是什么")["qbox_closed"]

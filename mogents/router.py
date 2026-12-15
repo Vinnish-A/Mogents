@@ -17,6 +17,7 @@ from . import dialogue as llm, regs, stage_routes, storage, websearch
 from .bridge import safety_prepass as prepass
 from .questions import probe
 from .systems.anti_deconstruct import mocks_ritual
+from .v6_stage_engine import PublicTurn
 from .live_schemas import SMILE_FACES, Beat, TurnReq
 
 log = logging.getLogger('mogents')
@@ -74,7 +75,7 @@ async def reap_sessions():
         now = time.time()
         for k in [k for k, s in SESS.items() if now - s.seen > TTL]:
             SESS.pop(k, None)
-            stage_routes.forget(k)
+            stage_routes.evict(k)
 
 
 # ---------- API ----------
@@ -155,17 +156,17 @@ def _as_beat(o, req):
     """compact Say → the Beat the page already understands (face and clip come from react on the page)"""
     return Beat(reply=o.reply, read={'intent': o.intent}, react=o.react, uncanny=o.uncanny, memory=o.memory,
                 gaze='camera_glance' if req.key == 'first' else 'monitor',
-                viewers=[o.viewer.model_dump()] if o.viewer and llm.at_target(req) == 'llm' else [])
+                viewers=[o.viewer.model_dump()] if o.viewer and not llm.at_target(req) else [])
 
 
-def _at_line(o, req, at):
-    """the line of the regular he @'d, or None (27 / a stranger / someone who has gone quiet: the page decides)"""
-    if at == 'yehang':
-        return {'name': '夜航', 'text': '嗯'} if '夜航' in req.alive else None
-    if at != 'llm' or not isinstance(o, llm.Say) or not o.viewer:
-        return None
-    t = llm.clean_viewer(o.viewer.text, req)
-    return {'name': req.to, 'text': t, 'meme_used': llm.meme_in(t, [o.viewer.meme_used])} if t and len(t) <= 16 else None
+def _at_line(req, at, lines):
+    if at == 'yehang' and '夜航' in req.alive:
+        return {'name': '夜航', 'text': '嗯'}
+    if at == 'llm' and lines:
+        text = llm.clean_viewer(lines[0], req)
+        if text:
+            return {'name': req.to, 'text': text, 'meme_used': llm.meme_in(text)}
+    return None
 
 
 def _voice(b, req):
@@ -173,7 +174,7 @@ def _voice(b, req):
     # uncanny: only from stage 3, only when the page allows it, only on the topics in UNC_BLOCK
     if b.uncanny != 'none' and not llm.uncanny_allowed(req):
         b.uncanny = 'none'
-    lines, ok = llm.clean_her(b.reply, req.last_openers, req, must=req.must or req.kind == 'qbox')
+    lines, ok = llm.clean_her(b.reply, req.last_openers, req, must=req.must)
     if b.uncanny == 'echo' and not (ok and llm.echo_ok(lines, llm.newest_player(req))):
         b.uncanny = 'none'
     if b.uncanny == 'none' and ok and lines and llm.uncanny_allowed(req) and llm.echoes(lines, llm.newest_player(req)):
@@ -283,7 +284,9 @@ async def _turn(req: LiveTurn):
         return await meme_turn(req, s)
     # pre-pass on the player's newest message
     newest = stage_routes._ZW_RE.sub('', next((m.text for m in reversed(req.msgs) if m.self_), ''))
-    if req.kind in ('chat', 'qbox') and not newest.strip() and not (req.question or '').strip():
+    if req.kind == 'qbox':
+        newest = req.question or newest
+    if req.kind in ('chat', 'qbox') and not newest.strip():
         return {'ok': False, 'why': 'empty'}
     flag = prepass(newest)
     if flag == 'crisis':
@@ -295,50 +298,23 @@ async def _turn(req: LiveTurn):
     kind = req.kind
     at = llm.at_target(req) if kind == 'chat' else ''
     if at:
-        req.must = False                       # he was talking to someone else: she doesn't have to answer
-    if kind == "chat" and not at and req.stage_step is None:
-        req.stage_step = stage_routes.V6StepReq(act=req.stage)
-    if kind == "qbox" or (kind == "chat" and (probe(newest)[0] or mocks_ritual(newest))):
-        step = stage_routes.V6StepReq(
-            sid=req.sid, text=(req.question or newest) if kind == "qbox" else newest, act=req.stage,
-            channel="qbox" if kind == "qbox" else "public", player_name=req.name,
-        )
-        result = await stage_routes.mogents_v6_step(step)
-        if not result["ok"]:
-            return result
-        mockery = result["mutations"].get("mockery") == "COUNTERED"
-        return {"ok": True, "beat": Beat(reply=result["reply"]).model_dump(), "ms": result["ms"],
-                "decision": result["decision"], "reply": result["reply"], "qbox_closed": result["qbox_closed"],
-                "stage_outcome": result, "meme": mockery, "meme_conf": float(mockery)}
-    # Candidate matches still need the contextual meme judge. Critical action
-    # windows take priority over banter, including when the input contains a meme.
-    if kind == 'chat' and not at and req.stage_step and not req.stage_step.window_tag:
-        manager = stage_routes.get_manager()
-        hits = manager.shared_prechecker.scan(newest)
-        if any(hit.category in ('corpus_meme', 'horror_shield') for hit in hits):
-            async with s.lock:
-                result = await asyncio.to_thread(
-                    manager.run_turn, sid=req.sid, player_text=newest, stage=req.stage,
-                    alive_regulars=req.alive, known_facts=req.facts, momo_state=req.state,
-                    proprioception=req.stage_step.proprioception,
-                )
-            if not result['ok']:
-                return result
-            return {
-                'ok': True, 'beat': result['beat'], 'stage_outcome': result,
-                **{key: result[key] for key in ('ms', 'meme', 'meme_conf', 'insult',
-                                                'insult_conf', 'harass', 'harass_tag')},
-            }
-    # the local 梗百科 didn't match: look his line up (suggestion lists, ≤1.2 s) and let the same call judge meme / not meme.
-    # 梗积累 first: a meme she already learned from someone is known at once (no search)
+        req.must = False
+    if kind == 'qbox':
+        return await stage_routes.execute_step(stage_routes.V6StepReq(
+            sid=req.sid, act=req.stage, text=newest, channel='qbox', player_name=req.name,
+        ))
+    if kind == 'chat' and at and at != 'llm':
+        return {'ok': True, 'beat': Beat().model_dump(), 'at': _at_line(req, at, [])}
+
     learned = None
-    if kind == 'chat' and req.search and not at and 2 <= len(newest.strip()) <= 30:
-        learned = storage.memes.find(newest)
-    if kind == 'chat' and req.search and not at and not learned and 2 <= len(newest.strip()) <= 30:
-        t_s = time.time()
-        req.evidence = await websearch.lookup(newest.strip(), 1.2)
-        log.info('search %.2fs n=%d', time.time() - t_s, len(req.evidence))
-    async with s.lock if kind in ('chat', 'qbox') else nullcontext():
+    if kind == 'chat' and not at and not (probe(newest)[0] or mocks_ritual(newest)):
+        hits = stage_routes.get_manager().shared_prechecker.scan(newest)
+        req.evidence = [hit.note for hit in hits if hit.category in ('corpus_meme', 'horror_shield')]
+        if req.search and 2 <= len(newest.strip()) <= 30:
+            learned = storage.memes.find(newest)
+            if not learned and not req.evidence:
+                req.evidence = await websearch.lookup(newest.strip(), 1.2)
+    async with s.lock if kind == 'chat' else nullcontext():
         if kind == 'npc':
             shun = bool((req.state or {}).get('shunned'))
             if shun and req.key in ('npc_react', 'npc_welcome'):
@@ -367,26 +343,37 @@ async def _turn(req: LiveTurn):
             log.info('extra %.2fs n=%d', dt, len(lines))
             return {'ok': len(lines) >= 4, 'lines': lines}
         stage = None
-        if req.stage_step and kind == 'chat' and not at:
-            step = req.stage_step.model_copy(update={
-                'sid': req.sid, 'act': req.stage, 'text': newest, 'channel': 'public', 'paid': False,
+        if kind == 'chat':
+            step = (req.stage_step or stage_routes.V6StepReq()).model_copy(update={
+                'sid': req.sid, 'act': req.stage, 'text': newest, 'player_name': req.name,
+                'channel': 'public', 'paid': False,
             })
-            (out, dt), stage = await asyncio.gather(
-                llm.run('moderation', req, timeout=6.0),
-                stage_routes.mogents_v6_step(step),
+            room = PublicTurn(
+                context=llm.public_context(req),
+                output_rules=llm.PUBLIC_OUTPUT,
+                addressee=req.to if at else '',
+                allow_omen=bool(req.evidence and not step.window_tag and not at),
             )
+            stage = await stage_routes.execute_step(step, room=room)
             if not stage['ok']:
                 return stage
-            out.reply = stage['reply']
+            # Only the reviewed Beat leaves this boundary as dialogue.
+            raw = stage.pop('reply')
+            stage.pop('beat')
+            out = stage.pop('signals')
+            out.reply = raw
+            dt = stage['ms'] / 1000
+            if stage['mutations'].get('mockery') == 'COUNTERED':
+                out.mockery = True
         else:
-            out, dt = await llm.run('beat', req, timeout=6.0)
+            out, dt = await llm.run(kind, req, timeout=6.0)
     b = _as_beat(out, req) if isinstance(out, llm.Say) else out
     _no_grin(b, req, s)
     # insult verdict from the same call: the page drops her words and runs the director's offence ladder
     ins = {'insult': bool(out.insult and out.insult_conf >= 0.5), 'insult_conf': round(out.insult_conf, 2)} if isinstance(out, llm.Say) else {'insult': False, 'insult_conf': 0.0}
     if ins['insult']:
         log.info('insult conf=%.2f', ins['insult_conf'])
-    at_line = _at_line(out, req, at) if at else None
+    at_line = _at_line(req, at, out.reply) if at else None
     verdict = {'meme': bool(out.meme), 'meme_conf': round(out.meme_conf, 2)} if req.evidence and isinstance(out, llm.Say) else {'meme': False, 'meme_conf': 0.0}
     used = out.meme_used.strip() if isinstance(out, llm.Say) else ''
     if req.evidence:
@@ -395,7 +382,10 @@ async def _turn(req: LiveTurn):
     if isinstance(out, llm.Say) and out.mockery:
         verdict.update(meme=True, meme_conf=1.0)
         b.reply, b.viewers, b.react = [], [], "none"
-        return {"ok": True, "beat": b.model_dump(), "ms": int(dt * 1000), **verdict}
+        return {"ok": True, "beat": b.model_dump(), "ms": int(dt * 1000), "stage_outcome": stage, **verdict}
+    if at:
+        b.reply, b.viewers = [], []
+        return {'ok': True, 'beat': b.model_dump(), 'ms': int(dt * 1000), 'at': at_line, **ins, **verdict}
     lines, ok, silent_ok = _voice(b, req)
     # orders and advances: she notices and weighs them, never performs (counted in memory only; nothing logged)
     hz = 'none'
@@ -410,23 +400,18 @@ async def _turn(req: LiveTurn):
             if b.read and b.read.intent == 'request_gift' and not re.search(r'签|计划|便利贴|单词|打卡|晚安卡|请我喝|点(杯|饮料)', newest):
                 b.read.intent = 'share'                     # 「写我的名字」 is not a sticky-note request
             lines, ok = llm.order_fix(lines if ok else [], req), True
-    if isinstance(out, llm.Say) and kind in ('chat', 'qbox') and hz == 'none' and ok and lines:
+    if isinstance(out, llm.Say) and kind == 'chat' and hz == 'none' and ok and lines:
         lines = llm.facts_fix(lines, req)               # game results, his claims, one stance, no memes in tense moments
         lines = llm.scene_fix(lines, req)               # stickers by stage; no jokes right after a scripted run (S4+)
     hzo = {'harass': hz, 'harass_tag': out.harass_tag if hz != 'none' and isinstance(out, llm.Say) else ''}
-    must = req.must or kind == 'qbox'
-    # one call per turn, no retry: a rejected line falls back to the page's written lines (her body still reacts)
-    if stage and stage['decision'] in ('silent_stare', 'tapping_uninterrupted_by_free_chat', 'betrayal_27_muted'):
+    must = req.must
+    # Silence and deliberate meme counters are valid outcomes.
+    if stage and ((verdict['meme'] and verdict['meme_conf'] >= 0.75) or stage['decision'] in ('silent_stare', 'tapping_uninterrupted_by_free_chat', 'betrayal_27_muted')):
         lines, ok, silent_ok = [], True, True
     if not ok or (must and not lines and not silent_ok):
         log.info('%s rejected reply (%s) → fallback', kind, llm.her_why(b.reply, req))
         return {'ok': False, 'why': 'voice', 'read': b.read.model_dump(), 'at': at_line, **verdict, **ins, **hzo, **_react_only(b)}
     b.reply = lines
-    if at:                                     # @someone: only the one he addressed answers (the page shows them first)
-        b.viewers = []
-        b.reply = []                           # @someone else: never hers to answer (user 2026-12-09「我这里艾特的是别人」); 27 belongs to the director
-        log.info('chat @%s %.2fs n=%d at=%s', at, dt, len(b.reply), bool(at_line))
-        return {'ok': True, 'beat': b.model_dump(), 'ms': int(dt * 1000), 'at': at_line, **ins, **hzo}
     vs = []
     for v in b.viewers:
         t = llm.clean_viewer(v.text, req)
@@ -458,7 +443,7 @@ async def _turn(req: LiveTurn):
     if not used:                               # she forgot to name it: the usual ones, found in what she typed
         used = next((m for m in (llm.meme_in(x) for x in b.reply) if m), '')
     if stage:
-        stage.pop('reply')
+        stage['meme'] = verdict['meme']
     return {'ok': True, 'beat': b.model_dump(), 'ms': int(dt * 1000), 'meme_used': used, 'stage_outcome': stage, **verdict, **ins, **hzo}
 
 
@@ -469,12 +454,8 @@ class NameRequest(BaseModel):
 
 @router.post('/api/name')
 async def name(request: NameRequest):
-    n = stage_routes._ZW_RE.sub('', request.name).strip()[:16]
-    sid = request.sid
-    if not n.strip():
-        return {'verdict': 'reject', 'category': 'junk', 'confidence': 1.0, 'accepted': False, 'ui_message': '先起个名字吧'}
-    verdict, result = await stage_routes.check_name_for_momo(n, sid=sid)
-    storage.note_verdict(n, verdict)
+    result = await stage_routes.review_nickname(request.name, sid=request.sid)
+    storage.note_verdict(request.name, result)
     return result
 
 

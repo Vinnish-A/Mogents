@@ -45,7 +45,7 @@ def request(kind):
 
 
 @pytest.mark.parametrize("kind,name", [
-    ("chat", "Say"), ("ambient", "Say"), ("extra", "Lines"),
+    ("ambient", "Say"), ("extra", "Lines"),
     ("gift", "Beat"), ("npc", "NpcBatch"), ("crowd", "CrowdBatch"), ("callback", "CallbackPick"),
 ])
 def test_dialogue_calls_shared_client(model, kind, name):
@@ -65,12 +65,10 @@ def test_dialogue_calls_shared_client(model, kind, name):
     assert "今晚写题吗" not in json.dumps(day, ensure_ascii=False)
 
 
-def test_moderation_has_no_host_lines(model):
-    conn = model({"reply": ["别让这个出现"], "order": True, "meme_used": "越界"})
-    out, _ = asyncio.run(dialogue.run("moderation", request("chat")))
-    assert out.reply == [] and out.meme_used == "" and out.order
-    system = json.loads(conn.request.call_args.kwargs["body"])["messages"][0]["content"]
-    assert '"reply":' not in system
+def test_chat_and_moderation_are_not_standalone_speech_jobs():
+    for name in ("chat", "moderation"):
+        with pytest.raises(KeyError):
+            dialogue._spec(name)
 
 
 def test_meme_cache_and_vetting(model, monkeypatch):

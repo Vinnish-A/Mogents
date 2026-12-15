@@ -176,7 +176,7 @@ class MogentsInvariantTests(unittest.TestCase):
         bb = Blackboard(seed=99)
         bb.objective.elapsed_sec = 240
         bb.objective.rooster_crowed = True
-        director = AntiDeconstructDirector(llm=None)
+        director = AntiDeconstructDirector()
 
         # Severe profanity jumps straight to Tier 2 hush + cold rebuke, then Tier 3 curse, then Tier 4 kick
         a1 = director.handle_hostile_abuse("煞笔主播", bb, severe=True)

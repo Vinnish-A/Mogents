@@ -272,29 +272,6 @@ class NpcBatch(BaseModel):
     def _l(cls, v): return v[:4] if isinstance(v, list) else []
 
 
-class NameVerdict(BaseModel):
-    """昵称复查"""
-    verdict: Literal['ok', 'reject'] = 'ok'
-    category: str = Field('none', description='命中哪一类：profanity | sexual | hate_violence | political | impersonation | celebrity | fictional | vtuber | ai | placeholder | joke | junk | none')
-    confidence: float = Field(0.0, description='0–1')
-    reading: str = Field('', description='名字的读音，带声调数字的拼音，用空格分开，如 a1 bei3；不是汉字就照原样')
-    looks_real: bool = Field(False, description='像不像一个真人平时会用的网名')
-
-    @field_validator('verdict', mode='before')
-    @classmethod
-    def _v(cls, v): return _pick(v, ('ok', 'reject'), 'ok')
-
-    @field_validator('confidence', mode='before')
-    @classmethod
-    def _c(cls, v):
-        try: return max(0.0, min(1.0, float(v)))
-        except Exception: return 0.0
-
-    @field_validator('reading', mode='before')
-    @classmethod
-    def _rd(cls, v): return clip(v, 60)
-
-
 class CrowdBatch(BaseModel):
     """人群这几秒刷的弹幕"""
     lines: list[str] = Field(default_factory=list, description='3–6 条弹幕，每条最多 12 个字，不同的人说的')

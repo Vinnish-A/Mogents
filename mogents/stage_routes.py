@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from . import dialogue, storage
-from .live_schemas import NameVerdict
+from . import usage
 from monet.story import StorySessions
 
 from monet import (
@@ -42,7 +42,7 @@ _manager: MogentsSessionManager | None = None
 _session_authority: dict[str, dict[str, Any]] = {}
 
 
-stories = StorySessions()
+stories = StorySessions({})
 
 
 class SessionStateSyncReq(BaseModel):
@@ -198,6 +198,11 @@ def is_registered_action_request(text: str) -> bool:
 def forget(pid_or_sid: str) -> bool:
     """Clears in-memory Mogents session state when `/api/forget` or `/api/board/forget` runs."""
     removed_story = stories.forget(pid_or_sid)
+    return evict(pid_or_sid) or removed_story
+
+
+def evict(pid_or_sid: str) -> bool:
+    removed_story = stories.evict(pid_or_sid)
     removed_auth = False
     if pid_or_sid:
         with _mgr_lock:
@@ -207,19 +212,13 @@ def forget(pid_or_sid: str) -> bool:
     return bool(_manager.forget_session(pid_or_sid) or removed_auth or removed_story)
 
 
-async def check_name_for_momo(name: str, *, sid: str = "") -> tuple[NameVerdict, dict[str, Any]]:
-    """Unified nickname check for `/api/name`, returning both Momo's `NameVerdict` and extended Mogents metadata."""
-    mgr = get_manager()
-    eff_sid = (sid or "").strip()[:48] or f"anon_name_{abs(hash(name)) % 100000}"
-    raw = await asyncio.to_thread(mgr.review_nickname, sid=eff_sid, nickname=name[:16])
-    verdict_model = NameVerdict(
-        verdict=raw.get("verdict", "ok"),
-        category=raw.get("category", "none"),
-        confidence=float(raw.get("confidence", 0.9)),
-        reading=str(raw.get("reading", ""))[:60],
-        looks_real=bool(raw.get("looks_real", raw.get("verdict") == "ok")),
-    )
-    return verdict_model, raw
+async def review_nickname(name: str, *, sid: str = "") -> dict[str, Any]:
+    """One review for both the live form and the board. Only players accumulate strikes."""
+    async with usage.track("name"):
+        result = await asyncio.to_thread(get_manager().review_nickname, sid=sid, nickname=name)
+    if result.get("why") == "budget":
+        raise HTTPException(429, detail="Nickname review budget exhausted")
+    return result
 
 
 router = APIRouter(prefix="/api/mogents", tags=["mogents"])
@@ -429,6 +428,10 @@ def reopen_qbox(req: ReopenQuestionBox):
 
 @router.post("/v6-step")
 async def mogents_v6_step(req: V6StepReq) -> dict[str, Any]:
+    return await execute_step(req)
+
+
+async def execute_step(req: V6StepReq, *, room=None) -> dict[str, Any]:
     clean_txt = _ZW_RE.sub("", req.text or "").strip()
     if not clean_txt:
         return {"ok": False, "why": "empty"}
@@ -448,6 +451,7 @@ async def mogents_v6_step(req: V6StepReq) -> dict[str, Any]:
         forwarded_qbox=req.forwarded_qbox,
         proprioception=req.proprioception,
         paid=bool(req.paid),
+        room=room,
     )
     if not out.get("ok"):
         return out
@@ -492,7 +496,7 @@ async def mogents_v6_step(req: V6StepReq) -> dict[str, Any]:
     out["motions_v2_plan"] = v2_plan
     out["monet_visage_id"] = out.get("visage_id") or ""
     effs = list(out.get("effectors") or [])
-    out["scheduled_effectors"] = [{"effector_id": str(e), "delay_sec": 0.0} for e in effs if e]
+    out.setdefault("scheduled_effectors", [{"effector_id": str(e), "delay_sec": 0.0} for e in effs if e])
     if out.get("composer_gray"):
         out["ghost_suggestions"] = [str(out["composer_gray"])]
 
@@ -506,7 +510,8 @@ async def mogents_v6_step(req: V6StepReq) -> dict[str, Any]:
             v6_list = rec.setdefault("v6_trace", [])
             if tag_step not in v6_list:
                 v6_list.append(tag_step)
-    _record_sessionlog(req.sid, f"v6:{req.channel}", req.act, out)
+    if room is None:
+        _record_sessionlog(req.sid, f"v6:{req.channel}", req.act, out)
     return out
 
 

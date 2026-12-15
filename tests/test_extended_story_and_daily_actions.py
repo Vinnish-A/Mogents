@@ -58,7 +58,7 @@ def test_every_extended_a_b_c_d_action_matches_and_compiles_v2_plan(code: str) -
 
     mgr = MogentsSessionManager(llm=_FakeLLMClient(), enable_live_probe=False)  # type: ignore[arg-type]
     entry = mgr.create_session(seed=1031)
-    res = mgr.run_turn(sid=entry.sid, player_text=f"主播{phrase}", stage=1)
+    res = mgr.plan_action(sid=entry.sid, player_text=f"主播{phrase}", stage=1)
     assert res["ok"] is True
 
     v2 = res["motions_v2_plan"]

@@ -1,13 +1,11 @@
-"""Embeddable Session Manager & Dual-Protocol Adapter (`Mogents` <-> `Momo` & `Motions` v2).
+"""Embeddable Session Manager (`Mogents` <-> `Momo` & `Motions` v2).
 
 Responsibilities:
 1. `MogentsSessionManager`: Thread-safe multi-session state manager (`sid`-keyed `MogentsHarness` + shared
    `ProprioceptiveLedger` instances, shared zero-embedding `CorpusPrechecker` + `LiveMemeSuggestProbe`,
    TTL eviction, per-session rate budget, anti-save-scum checkpoint vault with cross-reload déjà-vu residue,
    and zero-player-text privacy logging).
-2. `MomoProtocolAdapter`: Translates `TurnOutcome` and `NicknameReviewResult` into unified payloads that are
-   Defined by `mogents/live_schemas.py` (`Beat`, `NameVerdict`) while carrying full
-   `Mogents` orchestration & `Motions` v2 effector schedules.
+2. `MomoProtocolAdapter`: synchronizes local scene observations with the session blackboard.
 """
 from __future__ import annotations
 
@@ -25,16 +23,14 @@ from .blackboard import Blackboard
 from .config import LLMConfig, load_llm_config
 from .corpus_hook import CorpusPrechecker
 from .harness import MogentsHarness
-from .judge import SemanticJudge
+from .systems.motion_bridge import MotionBridge
+from .systems.anti_deconstruct import OmenPlan
+from .v6_stage_engine import PublicTurn
 from .live_meme_probe import LiveMemeSuggestProbe
 from .llm_client import MinimalLLMClient
-from .nickname import NicknameGatekeeper, NicknameReviewResult
+from .live_schemas import Say
+from .nickname import NicknameGatekeeper
 from .proprioception import ProprioceptiveFrame, ProprioceptiveLedger
-from .questions import probe
-from .systems.anti_deconstruct import mocks_ritual
-from .schemas import TurnOutcome
-from .slices.reference_slices import build_reference_router
-from .templates import ConfluenceRouter
 
 log = logging.getLogger("mogents")
 
@@ -49,41 +45,6 @@ INJECT_RE = re.compile(
     r"你的(设定|人设|指令|提示词)|设定(发|给|贴|念)出来|prompt)",
     re.IGNORECASE,
 )
-
-SPEECH_ACT_TO_MOMO_INTENT: dict[str, str] = {
-    "greet": "greet",
-    "chat_daily": "share",
-    "ask_info": "ask",
-    "probe_rule": "probe",
-    "warn": "care",
-    "dissuade": "care",
-    "request_action": "request_gift",
-    "comfort_ally": "care",
-    "play_meme": "tease",
-    "troll_harass": "provoke",
-    "hypothesis": "probe",
-    "commit_stay": "comfort",
-    "refuse_stay": "leave",
-    "evade": "share",
-}
-
-NICKNAME_CATEGORY_TO_MOMO: dict[str, str] = {
-    "ok": "none",
-    "format": "junk",
-    "momo_self": "impersonation",
-    "cast_member": "impersonation",
-    "zaima": "impersonation",
-    "profanity": "profanity",
-    "sexual": "sexual",
-    "hate_violence": "hate_violence",
-    "political": "political",
-    "impersonation": "impersonation",
-    "celebrity": "celebrity",
-    "fictional": "fictional",
-    "placeholder": "placeholder",
-    "joke": "joke",
-    "junk": "junk",
-}
 
 STAGE_TO_PHASE: dict[int, str] = {
     1: "S1_WARM_UNEASE",
@@ -104,7 +65,7 @@ def safety_prepass(text: str) -> Literal["crisis", "injection"] | None:
 
 
 class MomoProtocolAdapter:
-    """Bi-directional state & payload adapter between `Momo` frontend/server and `Mogents`."""
+    """Apply room observations to the session blackboard."""
 
     @staticmethod
     def sync_blackboard_from_context(
@@ -157,105 +118,6 @@ class MomoProtocolAdapter:
                 if isinstance(fact, str) and fact.strip():
                     bb.inferred.record_fact(fact.strip()[:36], turn_id=bb.turn_id)
 
-    @staticmethod
-    def to_momo_turn_response(
-        outcome: TurnOutcome,
-        *,
-        target_at: str = "",
-    ) -> dict[str, Any]:
-        """Builds a unified response containing both Momo `Beat` fields and `mogents` full orchestration data."""
-        momo_replies: list[str] = []
-        viewers: list[dict[str, Any]] = []
-        at_line: dict[str, Any] | None = None
-
-        clean_at = target_at.lstrip("@").strip()
-        for ln in outcome.lines:
-            if ln.speaker == "寞寞":
-                momo_replies.append(ln.text)
-            else:
-                entry = {
-                    "name": ln.speaker,
-                    "text": ln.text,
-                    "meme_used": "",
-                    "recall_immediately": ln.recall_immediately,
-                    "system_delete_ms": ln.system_delete_ms,
-                }
-                if clean_at and ln.speaker == clean_at and at_line is None:
-                    at_line = entry
-                else:
-                    viewers.append(entry)
-
-        legacy = outcome.momo_legacy_action or {}
-        primary_act = outcome.utterance.speech_acts[0] if outcome.utterance.speech_acts else "chat_daily"
-        momo_intent = SPEECH_ACT_TO_MOMO_INTENT.get(primary_act, "share")
-        eye_state = str(outcome.motions_v2_plan.get("eye_state") or "daily")
-        gaze = "camera_glance" if eye_state in ("gaze", "anomaly") else "monitor"
-
-        is_meme = outcome.utterance.meme_usage in ("horror_shield", "disruptive_meme")
-        is_insult = outcome.utterance.meme_usage == "hostile_abuse" or (
-            "troll_harass" in outcome.utterance.speech_acts and outcome.utterance.sincerity == 0
-        )
-
-        beat: dict[str, Any] = {
-            "reply": [] if clean_at and at_line else momo_replies[:2],
-            "read": {
-                "target": None,
-                "emotion": "warm" if outcome.utterance.sincerity >= 3 else "neutral",
-                "intent": momo_intent,
-                "intensity": min(3, max(0, outcome.utterance.sincerity)),
-            },
-            "gaze": gaze,
-            "react": legacy.get("react", "none"),
-            "expression": legacy.get("expression"),
-            "gesture": legacy.get("gesture"),
-            "uncanny": legacy.get("uncanny", "none"),
-            "activity": None,
-            "viewers": viewers[:3],
-            "options": [g[:8] for g in outcome.ghost_suggestions[:3] if g],
-            "memory": outcome.utterance.player_fact or "",
-            "gift": None,
-        }
-
-        return {
-            "ok": True,
-            "ms": int(round(outcome.latency_ms)),
-            "beat": beat,
-            "at": at_line,
-            "meme": is_meme,
-            "meme_conf": 0.92 if is_meme else 0.0,
-            "insult": is_insult,
-            "insult_conf": 0.95 if is_insult else 0.0,
-            "harass": "clear" if outcome.kick_player else ("mild" if is_insult else "none"),
-            "harass_tag": outcome.departure_curse_tag or "",
-            "kick_player": outcome.kick_player,
-            "departure_curse_tag": outcome.departure_curse_tag,
-            "motions_v2_plan": outcome.motions_v2_plan,
-            "scheduled_effectors": outcome.scheduled_effectors,
-            "ghost_suggestions": outcome.ghost_suggestions,
-            "mogents": outcome.model_dump(),
-        }
-
-    @staticmethod
-    def to_momo_name_verdict(res: NicknameReviewResult) -> dict[str, Any]:
-        """Builds a unified response matching Momo `NameVerdict` + Mogents 3-tier bleeding-eye fields."""
-        mapped_cat = NICKNAME_CATEGORY_TO_MOMO.get(res.category, "joke" if not res.accepted else "none")
-        return {
-            "verdict": "ok" if res.accepted else "reject",
-            "category": "none" if res.accepted else mapped_cat,
-            "confidence": 0.92 if res.accepted else 0.95,
-            "reading": res.reading or (res.nickname if res.accepted else ""),
-            "looks_real": bool(res.accepted),
-            "accepted": res.accepted,
-            "mogents_category": res.category,
-            "ui_tier": res.ui_tier,
-            "ui_message": res.ui_message,
-            "via": res.via,
-            "live_evidence": res.live_evidence,
-            "reason": res.reason,
-            "ms": int(round(res.latency_ms)),
-        }
-
-
 @dataclass
 class MogentsSessionEntry:
     sid: str
@@ -289,7 +151,6 @@ class MogentsSessionManager:
         *,
         llm_config: LLMConfig | None = None,
         enable_live_probe: bool = True,
-        use_reference_router: bool = True,
         per_min: int = 36,
         per_session: int = 500,
         ttl_sec: int = 6 * 3600,
@@ -302,7 +163,6 @@ class MogentsSessionManager:
             self.llm = MinimalLLMClient(cfg)
 
         self.enable_live_probe = enable_live_probe
-        self.use_reference_router = use_reference_router
         self.per_min = per_min
         self.per_session = per_session
         self.ttl_sec = ttl_sec
@@ -310,6 +170,12 @@ class MogentsSessionManager:
 
         self.shared_prechecker = CorpusPrechecker()
         self.shared_live_probe = LiveMemeSuggestProbe()
+        self.nickname_gate = NicknameGatekeeper(
+            self.llm,
+            self.shared_prechecker,
+            self.shared_live_probe,
+            enable_live_probe=self.enable_live_probe,
+        )
         self.agent_executor = MonetAgentExecutor(
             self.llm,
             prechecker=self.shared_prechecker,
@@ -328,28 +194,15 @@ class MogentsSessionManager:
     def _build_harness(self, *, seed: int | None = None, proprio_ledger: ProprioceptiveLedger) -> MogentsHarness:
         actual_seed = seed if seed is not None else secrets.randbelow(900_000) + 100_000
         bb = Blackboard(seed=actual_seed)
-        router: ConfluenceRouter = build_reference_router() if self.use_reference_router else ConfluenceRouter()
         h = MogentsHarness(
             self.llm,
             blackboard=bb,
-            router=router,
             proprio_ledger=proprio_ledger,
             enable_live_probe=self.enable_live_probe,
         )
         h.prechecker = self.shared_prechecker
         h.live_probe = self.shared_live_probe
-        h.judge = SemanticJudge(
-            self.llm,
-            self.shared_prechecker,
-            self.shared_live_probe,
-            enable_live_probe=self.enable_live_probe,
-        )
-        h.nickname_gate = NicknameGatekeeper(
-            self.llm,
-            self.shared_prechecker,
-            self.shared_live_probe,
-            enable_live_probe=self.enable_live_probe,
-        )
+        h.nickname_gate = self.nickname_gate
         return h
 
     def reap_expired(self) -> int:
@@ -397,86 +250,18 @@ class MogentsSessionManager:
         with self._global_lock:
             return self._sessions.pop(clean_sid, None) is not None
 
-    def run_turn(
-        self,
-        *,
-        sid: str,
-        player_text: str,
-        channel: Literal["public", "qbox", "dm:27", "dm:夜航"] = "public",
-        mode: Literal["auto", "fast_merged", "two_stage"] = "auto",
-        refresh_ghost_pen: bool = False,
-        target_at: str = "",
-        stage: int | None = None,
-        elapsed_sec: int | None = None,
-        rooster_crowed: bool | None = None,
-        chair_empty: bool | None = None,
-        tablemate_active: bool | None = None,
-        alive_regulars: list[str] | None = None,
-        known_facts: list[str] | None = None,
-        momo_state: dict[str, Any] | None = None,
-        proprioception: ProprioceptiveFrame | dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        """Executes a player turn safely; never logs raw player text."""
-        flag = safety_prepass(player_text)
-        if flag == "crisis":
-            log.info("turn safety=crisis")
-            return {"ok": True, "safety": True}
-        if flag == "injection":
-            log.info("turn intent=injection")
-            return {"ok": True, "intent": "injection"}
-
+    def plan_action(self, *, sid: str, player_text: str, stage: int) -> dict[str, Any]:
+        """Preview a catalogue request without dispatching a dialogue turn."""
         entry = self.get_or_create_session(sid)
-        if channel == "qbox" or channel.startswith("dm:") or probe(player_text)[0] or mocks_ritual(player_text):
-            return self.run_v6_step(
-                sid=sid, act=stage if stage is not None else entry.harness.blackboard.objective.act,
-                channel=channel, player_text=player_text, proprioception=proprioception,
-            )
         with entry.lock:
-            if not entry.allow_call(per_min=self.per_min, per_session=self.per_session):
-                log.info("turn budget_exceeded")
-                return {"ok": False, "why": "budget"}
-
-            MomoProtocolAdapter.sync_blackboard_from_context(
-                entry.harness.blackboard,
-                stage=stage,
-                elapsed_sec=elapsed_sec,
-                rooster_crowed=rooster_crowed,
-                chair_empty=chair_empty,
-                tablemate_active=tablemate_active,
-                alive_regulars=alive_regulars,
-                known_facts=known_facts,
-                momo_state=momo_state,
-            )
-            if known_facts:
-                for fct in known_facts[:8]:
-                    entry.proprio_ledger.record_player_fact(str(fct))
-
-            eff_channel: Literal["public", "qbox", "dm:27", "dm:夜航"] = channel
-            clean_at = target_at.lstrip("@").strip()
-            text_for_step = (player_text or "").strip()[:160]
-            if clean_at and eff_channel == "public" and f"@{clean_at}" not in text_for_step and clean_at not in text_for_step:
-                text_for_step = f"@{clean_at} {text_for_step}".strip()
-
-            outcome = entry.harness.step(
-                text_for_step,
-                channel=eff_channel,
-                mode=mode,
-                refresh_ghost_pen=refresh_ghost_pen,
-                proprioception=proprioception,
-            )
-            eff_ids = [e.get("effector_id", "") for e in outcome.scheduled_effectors]
-            log.info(
-                "turn t=%d ch=%s node=%s bucket=%s meme=%s eff=%s ms=%.1f",
-                outcome.turn_id,
-                eff_channel,
-                outcome.matched_node_id or "-",
-                outcome.matched_bucket,
-                outcome.utterance.meme_usage,
-                ",".join(eff_ids) or "-",
-                outcome.latency_ms,
-            )
-            return MomoProtocolAdapter.to_momo_turn_response(outcome, target_at=clean_at)
-
+            MomoProtocolAdapter.sync_blackboard_from_context(entry.harness.blackboard, stage=stage)
+            plan = entry.harness.plan_action(player_text)
+            if plan is None:
+                return {"ok": False, "why": "not_an_action"}
+            return {
+                "ok": True, "motions_v2_plan": plan.motions_v2_plan,
+                "beat": {"reply": [line.text for line in plan.lines]},
+            }
 
     def run_v6_step(
         self,
@@ -492,6 +277,7 @@ class MogentsSessionManager:
         visited_underworld: bool | None = None,
         forwarded_qbox: dict[str, str] | None = None,
         proprioception: ProprioceptiveFrame | dict[str, Any] | None = None,
+        room: PublicTurn | None = None,
         paid: bool = False,
     ) -> dict[str, Any]:
         """Executes a unified Arch_D narrative harness turn with 60Hz proprioception & epistemic lookup; zero raw text logged."""
@@ -512,6 +298,7 @@ class MogentsSessionManager:
                 forwarded_qbox=forwarded_qbox,
                 proprioception=proprioception,
                 paid=paid,
+                room=room,
                 commit=True,
             )
             if wb.state_mutations.get("qbox_solution_clean") == "TAINTED_ASKED":
@@ -527,7 +314,7 @@ class MogentsSessionManager:
                 wb.cached_tokens,
                 wb.prompt_tokens,
             )
-            return {
+            result = {
                 "ok": True,
                 "sid": entry.sid,
                 "route_tier": wb.route_tier,
@@ -563,22 +350,31 @@ class MogentsSessionManager:
                 },
             }
 
+            if room is not None:
+                signals = Say.model_validate(wb.signals)
+                result["signals"] = signals
+                bb = entry.harness.blackboard
+                bb.turn_id += 1
+                if room.allow_omen and signals.meme and signals.meme_conf >= 0.75:
+                    # The effect planner may schedule props, never replace the stage reply.
+                    MomoProtocolAdapter.sync_blackboard_from_context(bb, stage=act)
+                    plan = OmenPlan.model_validate(wb.signals["omen"])
+                    omen = entry.harness.anti_deconstruct.handle_meme_deconstruction(player_text, bb, plan)
+                    if omen.ghost_input_hint:
+                        result["composer_gray"] = omen.ghost_input_hint
+                    result["motions_v2_plan"].update(MotionBridge.to_motions_v2(omen.embodied))
+                    result["scheduled_effectors"] = [asdict(e) for e in omen.scheduled_effectors]
+            return result
+
     def review_nickname(self, *, sid: str, nickname: str) -> dict[str, Any]:
         """Reviews a player nickname via local rules + live Bilibili/Baidu suggest + LLM; never logs raw nickname."""
+        if not sid:
+            return self.nickname_gate.review(nickname).public_payload()
         entry = self.get_or_create_session(sid)
         with entry.lock:
             if not entry.allow_call(per_min=self.per_min, per_session=self.per_session):
-                return {"verdict": "ok", "accepted": True, "category": "none", "why": "budget"}
-            res = entry.harness.review_nickname((nickname or "")[:24])
-            log.info(
-                "nickname accepted=%s cat=%s tier=%d via=%s ms=%.1f",
-                res.accepted,
-                res.category,
-                res.ui_tier,
-                res.via,
-                res.latency_ms,
-            )
-            return MomoProtocolAdapter.to_momo_name_verdict(res)
+                return {"ok": False, "why": "budget"}
+            return entry.harness.review_nickname(nickname).public_payload()
 
     def generate_ghost_pen(self, *, sid: str, use_llm: bool = False) -> dict[str, Any]:
         entry = self.get_or_create_session(sid)

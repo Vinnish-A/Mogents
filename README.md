@@ -24,4 +24,9 @@ MOMO_STATE=$(mktemp -d) MOMO_PORT=8975 ./run.sh
 
 Momo 在同一进程内挂载 `mogents.router.create_router(record=..., memes=..., on_name=...)`。公屏通过 `POST /api/mogents/turn` 接入，昵称通过 `POST /api/name` 接入，阶段与剧情接口位于 `/api/mogents/`。
 
-启动时从相邻的 Monet 项目直接生成并缓存人物、场景、秘密、动作和状态合约。修改 Monet 后重启服务即可。Mogents 只在 `mogents/data` 中保存工具提示词和公共词表。配置默认从主仓的 `config/secrets.toml` 读取，可以通过 `MOMO_SECRETS_PATH` 指定其他配置文件。
+启动时从安装的 Monet 包直接生成并缓存人物、场景、秘密、动作和状态合约。修改 Monet 后重启服务即可。Mogents 只在 `mogents/data` 中保存工具提示词和公共词表。配置默认从主仓的 `config/secrets.toml` 读取，可以通过 `MOMO_SECRETS_PATH` 指定其他配置文件。
+
+
+公屏输入统一走 `stage_routes.execute_step` 和 `V6SessionEngine.step`。普通回复、@ 常驻、审核信号与定型梗演出计划共用一次结构化输出。确定性的禁忌和沉默分支可以不调用模型。动作目录预览使用 `plan_action`，不会另外生成聊天回复。`dialogue.py` 保留场景上下文、台词后处理和赠礼、常驻弹幕、回调等专用任务。
+
+昵称表单和榜单共用 `stage_routes.review_nickname`。离线测试需要安装本项目的 Monet 包和 Mogents 的开发依赖，无需 Momo 前端目录。词表随包发布。没有模型配置时，仅跳过需要真实服务的用例。

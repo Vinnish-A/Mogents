@@ -26,7 +26,6 @@ from mogents.linter import ChineseSurfaceLinter, audit_chinese_naturalness
 from mogents.llm_client import MinimalLLMClient, extract_json_object
 from mogents.personas import build_character_system_prompt
 from mogents.schemas import CharacterProposal
-from mogents.slices.reference_slices import build_reference_router
 from mogents.v6_stage_engine import V6SessionEngine
 
 
@@ -348,20 +347,20 @@ def run_all() -> dict[str, Any]:
     print("[Exp 4/4] Running End-to-End Stateful Multi-Turn Walkthrough & Thinking-Mode Speed Comparison...")
     bb_e2e = Blackboard(seed=1035)
     bb_e2e.objective.completed_ending_c_before = True
-    harness = MogentsHarness(client, blackboard=bb_e2e, router=build_reference_router())
+    harness = MogentsHarness(client, blackboard=bb_e2e)
 
     walkthrough_log = []
     # Turn 1: Fast merged everyday chat + personal fact disclosure
-    o1 = harness.step("晚上好，我今晚准备刷一套数一真题", channel="public", mode="auto", refresh_ghost_pen=True)
+    o1 = harness.step("晚上好，我今晚准备刷一套数一真题", channel="public", refresh_ghost_pen=True)
     walkthrough_log.append(("T1 日常破冰(单跳快通道)", o1))
 
     # Turn 2: Compound horror-meme + warning to Cheese
-    o2 = harness.step("芝士你别一个人下楼拿外卖啊，恐怖片里这时候出去必寄", channel="public", mode="auto")
+    o2 = harness.step("芝士你别一个人下楼拿外卖啊，恐怖片里这时候出去必寄", channel="public")
     walkthrough_log.append(("T2 玩梗+劝阻芝士(双系统并发)", o2))
 
     # Turn 3: Private DM with 27 about Day 868 VOD
     bb_e2e.objective.paused_vod_868 = True
-    o3 = harness.step("27，我暂停了868天那场回放，她椅子后面有个人影在动", channel="dm:27", mode="auto", refresh_ghost_pen=True)
+    o3 = harness.step("27，我暂停了868天那场回放，她椅子后面有个人影在动", channel="dm:27", refresh_ghost_pen=True)
     walkthrough_log.append(("T3 私聊27查回放+二阶段读心灰字", o3))
 
     # Turn 4: Save checkpoint, ask for the true room, reload checkpoint, verify Ending Ω blocked!

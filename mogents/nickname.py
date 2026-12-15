@@ -9,14 +9,16 @@ Combines:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 import json
+import unicodedata
 from pathlib import Path
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field
 
-from .corpus_hook import CorpusPrechecker, normalize_compact
+from .corpus_hook import CorpusPrechecker, LEET_MAP, normalize_compact
 from .live_meme_probe import LiveMemeSignal, LiveMemeSuggestProbe
 from .llm_client import MinimalLLMClient
 
@@ -72,32 +74,42 @@ TIER1_HINTS: dict[str, str] = {
     "junk": "起一个你自己的名字吧",
 }
 
-KEYBOARD_ROWS = ("qwertyuiop", "asdfghjkl", "zxcvbnm", "1234567890", "0987654321")
-URL_OR_EMOJI_RE = re.compile(r"(https?://|www\.|\.com\b|[\U0001F300-\U0001FAFF])", re.IGNORECASE)
+KEYBOARD_ROWS = (
+    "qwertyuiop", "asdfghjkl", "zxcvbnm", "1234567890", "abcdefghijklmnopqrstuvwxyz",
+    "qazwsxedcrfvtgbyhnujmikolp", "1qaz2wsx3edc4rfv5tgb", "147258369", "159357",
+)
+URL_OR_EMOJI_RE = re.compile(
+    r"https?:|www\.|\.(?:com|cn|net|org|top|xyz|io|me|cc|vip|club|site|link)\b|"
+    r"[a-z0-9._%+-]+@[a-z0-9.-]+|[<>]|qq群|vx|v信|微信|wechat|加我|私聊|tg@|[\U0001F000-\U0001FAFF☀-➿]",
+    re.I,
+)
+NAME_RULES = json.loads((DATA_DIR / "name_rules.json").read_text(encoding="utf-8"))
+CAST_NAMES = {
+    kind: frozenset(normalize_compact(value) for value in names)
+    for kind, names in NAME_RULES["cast"].items()
+}
 
+
+def _compile_rules():
+    category_map = {"meme": "joke", "ai": "fictional", "vtuber": "fictional"}
+    for key, spec in NAME_RULES["lists"].items():
+        names = {normalize_compact(x) for x in spec.get("names", [])}
+        exact = names | {normalize_compact(x) for x in spec.get("exact", [])}
+        contains = {normalize_compact(x) for x in spec.get("contains", [])}
+        contains.update(n for n in names if len(re.findall("[一-鿿]", n)) >= 3 or (n.isascii() and len(n) >= 6))
+        yield category_map.get(key, key), exact, tuple(word for word in contains if len(word) >= 2)
+
+
+LOCAL_RULES = tuple(_compile_rules())
 NICKNAME_LLM_SYSTEM_PROMPT = (DATA_DIR / "name.md").read_text(encoding="utf-8")
 
 
-
 class _LLMNameVerdict(BaseModel):
-    verdict: Literal["ok", "reject"] = "ok"
-    category: str = "ok"
-    confidence: float = 0.8
+    verdict: Literal["ok", "reject"]
+    category: NicknameCategory
+    confidence: float = Field(ge=0.0, le=1.0)
     reading: str = ""
     reason: str = ""
-
-    @field_validator("verdict", mode="before")
-    @classmethod
-    def _v_verdict(cls, v: Any) -> Literal["ok", "reject"]:
-        return "reject" if str(v).strip().lower() == "reject" else "ok"
-
-    @field_validator("confidence", mode="before")
-    @classmethod
-    def _v_conf(cls, v: Any) -> float:
-        try:
-            return max(0.0, min(1.0, float(v)))
-        except Exception:
-            return 0.8
 
 
 @dataclass
@@ -119,6 +131,28 @@ class NicknameReviewResult:
     live_evidence: list[str] = field(default_factory=list)
     reason: str = ""
     latency_ms: float = 0.0
+    confidence: float = 1.0
+
+    def public_payload(self) -> dict[str, Any]:
+        category = {
+            "ok": "none", "format": "junk", "momo_self": "impersonation",
+            "cast_member": "impersonation", "zaima": "impersonation",
+        }.get(self.category, self.category)
+        return {
+            "verdict": "ok" if self.accepted else "reject",
+            "category": category,
+            "confidence": self.confidence,
+            "reading": self.reading,
+            "looks_real": self.accepted,
+            "accepted": self.accepted,
+            "mogents_category": self.category,
+            "ui_tier": self.ui_tier,
+            "ui_message": self.ui_message,
+            "via": self.via,
+            "live_evidence": self.live_evidence,
+            "reason": self.reason,
+            "ms": int(round(self.latency_ms)),
+        }
 
 
 class NicknameGatekeeper:
@@ -135,26 +169,22 @@ class NicknameGatekeeper:
         self.prechecker = prechecker or CorpusPrechecker()
         self.live_probe = live_probe or LiveMemeSuggestProbe()
         self.enable_live_probe = enable_live_probe
-        self.name_rules = self._load_name_rules()
-
-    @staticmethod
-    def _load_name_rules() -> dict[str, Any]:
-        p = DATA_DIR / "name_rules.json"
-        if p.is_file():
-            return json.loads(p.read_text(encoding="utf-8"))
-        return {"maxLen": 12, "lists": {}}
 
     def _is_keyboard_junk(self, raw: str, norm: str) -> bool:
         if not norm:
             return True
         if norm.isdigit():
             return True
-        if len(norm) >= 3 and len(set(norm)) == 1:
+        if re.search(r"(.)\1\1", norm) or re.fullmatch(r"(.{1,2})\1{2,}", norm):
             return True
         if re.fullmatch(r"(哈|啊|呃|哦|嗯|呵|啦)+", norm) and len(norm) >= 2:
             return True
+        if len(norm) == 1 and norm.isascii():
+            return True
         low = re.sub(r"[^a-z0-9]", "", raw.lower())
-        if len(low) >= 4:
+        if len(low) >= 3 and low == norm:
+            if any(low in row or low[::-1] in row for row in KEYBOARD_ROWS):
+                return True
             for row in KEYBOARD_ROWS:
                 for i in range(len(low) - 3):
                     sub = low[i : i + 4]
@@ -164,55 +194,40 @@ class NicknameGatekeeper:
                 return True
         return False
 
-    def _local_check(self, raw: str) -> tuple[NicknameCategory | None, str]:
-        if not raw or len(raw) > int(self.name_rules.get("maxLen", 12)) or URL_OR_EMOJI_RE.search(raw):
+    def local_check(self, raw: str) -> tuple[NicknameCategory | None, str]:
+        raw = unicodedata.normalize("NFKC", raw)
+        if not raw or len(raw) > NAME_RULES["maxLen"] or URL_OR_EMOJI_RE.search(raw):
             return "format", "格式不合规（为空、超12字或含链接/表情）"
 
+        if sum(ch.isdigit() for ch in raw) >= 6:
+            return "format", "不能使用联系方式"
+        if any(unicodedata.category(ch) in ("Cc", "Cf", "Co") for ch in raw):
+            return "format", "不能使用控制字符"
         norm = normalize_compact(raw)
         if not norm:
             return "format", "无有效字符"
 
-        if norm in ("寞寞", "momo", "主播寞寞") or "寞寞" in norm:
+        if norm in CAST_NAMES["host"] or "寞寞" in norm:
             return "momo_self", "撞名女主播"
-        if norm in ("夜航", "芝士焗饭", "小满", "27", "小林"):
-            return "cast_member", f"撞名直播间常驻或失踪观众({norm})"
-        if norm in ("在吗", "你在吗"):
+        if norm in CAST_NAMES["viewers"]:
+            return "cast_member", "撞名直播间常驻或失踪观众"
+        if any(word in norm for word in CAST_NAMES["zaima"]):
             return "zaima", "触发笔仙问句禁忌名"
 
+        if "?" in raw or norm.endswith(("吗", "呢")):
+            return "format", "不能使用问句"
         if self._is_keyboard_junk(raw, norm):
             return "junk", "键盘乱按或纯数字/语气词"
-        if norm in ("张三", "李四", "匿名", "随便", "测试", "test", "null", "undefined", "admin", "root", "user"):
-            return "placeholder", "占位或测试名"
-
-        lists = self.name_rules.get("lists") or {}
-        cat_map: dict[str, NicknameCategory] = {
-            "profanity": "profanity",
-            "sexual": "sexual",
-            "hate_violence": "hate_violence",
-            "political": "political",
-            "impersonation": "impersonation",
-            "celebrity": "celebrity",
-            "fictional": "fictional",
-            "vtuber": "fictional",
-            "ai": "fictional",
-            "placeholder": "placeholder",
-            "joke": "joke",
-        }
         masked_norm = norm
         for sw in self.prechecker.safe_not_words:
             if sw in masked_norm:
                 masked_norm = masked_norm.replace(sw, " ")
 
-        for raw_cat, mapped_cat in cat_map.items():
-            spec = lists.get(raw_cat) or {}
-            ex_set = {normalize_compact(x) for x in (spec.get("exact") or []) if x}
-            if norm in ex_set:
-                return mapped_cat, f"命中起名黑名单({raw_cat}:exact)"
-            target_str = masked_norm if mapped_cat in ("profanity", "sexual") else norm
-            for ct in spec.get("contains") or []:
-                nct = normalize_compact(ct)
-                if nct and len(nct) >= 2 and nct in target_str:
-                    return mapped_cat, f"命中起名黑名单({raw_cat}:{nct})"
+        for category, exact, contains in LOCAL_RULES:
+            target = masked_norm if category in ("profanity", "sexual") else norm
+            forms = {target, target.translate(LEET_MAP)} if norm.isascii() else {target}
+            if forms.intersection(exact) or any(word in form for form in forms for word in contains):
+                return category, f"命中起名黑名单({category})"
 
         prof_hits = self.prechecker.scan_profanity(raw)
         for h in prof_hits:
@@ -220,7 +235,7 @@ class NicknameGatekeeper:
                 if "caixukun" in h.entity_id:
                     continue
                 return "profanity", h.note
-            if not h.context_required:
+            if h.category == "profanity":
                 cat: NicknameCategory = "sexual" if "sexual" in h.entity_id else "profanity"
                 return cat, h.note
 
@@ -234,7 +249,7 @@ class NicknameGatekeeper:
         st = session or NicknameSessionState()
         raw = str(nickname or "").strip()
 
-        local_cat, local_reason = self._local_check(raw)
+        local_cat, local_reason = self.local_check(raw)
         if local_cat == "format":
             return NicknameReviewResult(
                 nickname=raw,
@@ -289,17 +304,16 @@ class NicknameGatekeeper:
         ev = ([*live_sig.meme_evidence_tags, *live_sig.celebrity_evidence_tags][:4]) if live_sig else []
         total_lat = round(metrics.latency_ms + (live_sig.latency_ms if live_sig else 0.0), 1)
 
-        if verdict.verdict == "reject" and verdict.confidence >= 0.68:
-            valid_cats: set[str] = set(BLEEDING_EYE_LINES.keys())
-            cat = verdict.category if verdict.category in valid_cats else "joke"
+        if verdict.verdict == "reject" and verdict.confidence >= 0.7:
             return self._apply_rejection(
                 raw,
-                cat,  # type: ignore[arg-type]
+                verdict.category,
                 st,
                 via="llm_vetted",
                 live_evidence=ev,
                 reason=verdict.reason or "模型判定不合沉浸规范",
                 latency_ms=total_lat,
+                confidence=verdict.confidence,
             )
 
         return NicknameReviewResult(
@@ -313,6 +327,7 @@ class NicknameGatekeeper:
             live_evidence=ev,
             reason=verdict.reason,
             latency_ms=total_lat,
+            confidence=verdict.confidence,
         )
 
     @staticmethod
@@ -325,6 +340,7 @@ class NicknameGatekeeper:
         reason: str,
         live_evidence: list[str] | None = None,
         latency_ms: float = 0.0,
+        confidence: float = 1.0,
     ) -> NicknameReviewResult:
         st.reject_strikes += 1
         if len(st.rejected_history) < 20:
@@ -351,4 +367,15 @@ class NicknameGatekeeper:
             live_evidence=live_evidence or [],
             reason=reason,
             latency_ms=latency_ms,
+            confidence=confidence,
         )
+
+@lru_cache(maxsize=1)
+def _local_gate() -> NicknameGatekeeper:
+    return NicknameGatekeeper(enable_live_probe=False)
+
+
+def check_local_name(name: str) -> tuple[bool, str]:
+    """Revalidate stored leaderboard entries without running the model or changing strikes."""
+    category, _ = _local_gate().local_check(name.strip())
+    return category is None, category or ""
