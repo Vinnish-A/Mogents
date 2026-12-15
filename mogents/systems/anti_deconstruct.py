@@ -5,7 +5,7 @@ Core design intent:
 - Instead of lecturing them like an AI moderator ('请不要刷梗'), Mogents turns their deconstruction INTO dread:
   1. `psychological_pierce`: Quietly sees through their bravado ('我知道你什么意思', '这样说就不怕了吗').
   2. `literal_omen`: The alien entity takes their figurative meme LITERALLY, actuating 1-2 real props from the
-     14-effector `Motions` 3D room & `Momo` browser UI whitelist after an eerie 4-15s delay.
+     `Motions` 3D room & `Momo` browser UI whitelist after an eerie 4-15s delay.
   3. `hollow_parrot`: For pure abstract symbol memes (`yyds`, `666`), inscribes the word in pencil on her notebook
      or triggers synchronized deadpan chat parroting + instant rubber-eraser retraction (`xiyan.js` lineage).
   4. `abuse_counter_kick`: 4-tier escalation for insults/vulgarity -> cold brushoff -> hush + ear-level flat rebuke ->
@@ -14,11 +14,12 @@ Core design intent:
 from __future__ import annotations
 
 import re
+from random import randint
 
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ..blackboard import Blackboard
 from ..schemas import CharacterLine, EmbodiedIntent
@@ -42,7 +43,7 @@ class EffectorSpec:
     description: str
 
 
-# Authoritative whitelist of 14 controllable effectors grounded in `Motions/site/room.js` & `Momo/site/js/`
+# Authoritative whitelist of controllable effectors grounded in `Motions/site/room.js` & `Momo/site/js/`
 EFFECTOR_WHITELIST: dict[str, EffectorSpec] = {
     "lamp_cold_out": EffectorSpec("lamp_cold_out", "room_3d", True, 45, "bulb_click_low", "书桌暖光台灯悄然熄灭，只剩雨夜冷窗蓝光（适配：凉了/心拔凉/熄火/冷）"),
     "lamp_tungsten_red": EffectorSpec("lamp_tungsten_red", "room_3d", True, 45, "hum_elec", "台灯钨丝慢慢渗成暗红色（适配：红温/燃起来/急了/CPU干烧/火）"),
@@ -62,12 +63,22 @@ EFFECTOR_WHITELIST: dict[str, EffectorSpec] = {
     "input_ghost_echo": EffectorSpec("input_ghost_echo", "browser_ui", False, 25, "none", "玩家输入框灰字自动浮现该定型文的下半句或看穿心理的短句（适配：定型文粘贴/护体弹幕）"),
 }
 
-OMEN_OUTPUT_RULE = """仅当 signals.meme 为 true 时，必须在 signals.omen 给出道具和声音的演出计划。台词始终只写在外层 replies。
-护体或恐怖片套路用 psychological_pierce。金钱、冷热、声音等可按字面演出的梗用 literal_omen，
-延迟 4 到 15 秒。纯符号和复读用 hollow_parrot。最多选两个执行器。
+OMEN_OUTPUT_RULE = """本轮语境裁决已确认玩梗。只安排演出，不再判断是否玩梗，不修改语境裁决。
+寞寞不解释梗，不跟着起哄，也不训人。只选一种克制的回应，在 signals.omen 给出演出计划。
+台词只写在外层 replies。输入框浅灰字写在 ghost_input_hint，不把两者重复展示。无台词时 replies 为 []。
 
-【受控执行器ID白名单】里挑出 1 到 2 个最贴合字面意思的 `effectors`，设定 `delay_sec`（4到15秒慢半拍兑现才吓人），`momo_line` 留空 `""` 或只平平重复其中的字面词（绝不解释梗！）。
-3. 若只是毫无物理意象的纯符号烂梗（如 `yyds`、`666`、`awsl`） → 选 `mode="hollow_parrot"`，交给草稿纸记名与机械复读处理。
+1. 看破壮胆（psychological_pierce）
+玩家用弹幕护体、前方高能、恐怖片套路吐槽或念经驱鬼给自己壮胆。让寞寞停笔看着他，选 momo_pen_hard_freeze。
+用极平淡、不带任何火气的 6 到 14 个字点破他在害怕，不带标点。例如「这样说就不怕了吗」「以前也有人爱刷这句」。
+可以改在 ghost_input_hint 里点破，选 input_ghost_echo，此时 replies 留空。
+
+2. 一语成谶（literal_omen）
+梗或定型文里有能按字面演出的物理、身体、金钱、生死、冷热或声音意象。按字面挑 1 到 2 个最贴切的执行器。
+后台延迟 4 到 15 秒，慢半拍兑现。replies 留空，或只平平重复其中的字面词，不解释梗，不提前说出异变。
+
+3. 空洞复读（hollow_parrot）
+纯符号或无具体意象的梗，如 yyds、666、awsl。选 pencil_inscribe，在草稿纸记下一笔，让直播间机械复读、撤回。
+不编造字面意象，不替常驻写笑话，replies 留空。看破和复读都在一秒后出现。
 
 【受控执行器ID白名单（只能从中选）】
 - lamp_cold_out (台灯灭成冷窗光：凉/冷/熄火)
@@ -86,38 +97,42 @@ OMEN_OUTPUT_RULE = """仅当 signals.meme 为 true 时，必须在 signals.omen 
 - audio_delayed_knock (延迟单侧耳机轻敲门声：敲门/外卖/楼下)
 - input_ghost_echo (输入框灰字续写后半句或点破：定型文/护体)
 
-signals.omen 的结构如下，仍只输出一个含 decision、replies、signals 的 JSON 对象。
-{
-  "mode": "psychological_pierce | literal_omen | hollow_parrot",
-  "literal_hook": "提取出的字面钩子（如『V我50->纸钱』『弹幕护体->壮胆防御』）",
-  "effectors": ["白名单ID1"],
-  "delay_sec": 6,
-  "ghost_input_hint": "浮现在玩家输入框里的灰字或空字符串"
-}"""
+输出完整的 JSON 对象。signals.omen 只填写按字面可兑现的执行器 ID 数组，没有物理意象或看破壮胆时填 []。模式、重复次数和时间由后台处理。示例
+{"decision":"silent_stare","replies":[],"signals":{"omen":["ui_coin_josspaper"],"ghost_input_hint":""}}"""
 
 
 class OmenPlan(BaseModel):
-    mode: Literal["psychological_pierce", "literal_omen", "hollow_parrot"] = "literal_omen"
+    model_config = ConfigDict(extra="forbid")
+    mode: Literal["psychological_pierce", "literal_omen", "hollow_parrot"]
     literal_hook: str = ""
-    effectors: list[str] = Field(default_factory=list)
-    delay_sec: int = 6
+    effectors: list[str] = Field(min_length=1, max_length=2)
+    delay_sec: int
     ghost_input_hint: str = ""
 
-    @field_validator("effectors", mode="before")
     @classmethod
-    def _v_eff(cls, v: Any) -> list[str]:
-        if not isinstance(v, list):
-            return ["pencil_inscribe"]
-        valid = [str(x).strip() for x in v if str(x).strip() in EFFECTOR_WHITELIST]
-        return valid[:2] or ["pencil_inscribe"]
+    def for_turn(cls, usage: str, signals: dict) -> OmenPlan:
+        """The stage supplies literal imagery. Timing and escalation belong to the session."""
+        hint = signals.get("ghost_input_hint", "")
+        if usage == "horror_shield":
+            effect = "input_ghost_echo" if hint else "momo_pen_hard_freeze"
+            return cls(mode="psychological_pierce", effectors=[effect], delay_sec=1, ghost_input_hint=hint)
+        images = signals.get("omen", [])
+        if not images or images == ["pencil_inscribe"]:
+            return cls(mode="hollow_parrot", effectors=["pencil_inscribe"], delay_sec=1)
+        return cls(mode="literal_omen", effectors=images, delay_sec=randint(4, 15), ghost_input_hint=hint)
 
-    @field_validator("delay_sec", mode="before")
+    @field_validator("effectors")
     @classmethod
-    def _v_delay(cls, v: Any) -> int:
-        try:
-            return max(0, min(20, int(v)))
-        except Exception:
-            return 6
+    def check_effectors(cls, ids: list[str]) -> list[str]:
+        if any(eid not in EFFECTOR_WHITELIST for eid in ids):
+            raise ValueError("Unknown omen effector")
+        return ids
+
+    @model_validator(mode="after")
+    def check_delay(self) -> OmenPlan:
+        if self.mode == "literal_omen" and not 4 <= self.delay_sec <= 15:
+            raise ValueError("A literal omen takes 4–15 seconds")
+        return self
 
 
 @dataclass
@@ -135,14 +150,12 @@ class AntiDeconstructOutcome:
     literal_hook: str = ""
     scheduled_effectors: list[ScheduledEffectorAction] = field(default_factory=list)
     lines: list[CharacterLine] = field(default_factory=list)
-    embodied: EmbodiedIntent = Field(default_factory=EmbodiedIntent) if False else None  # type: ignore[assignment]
+    embodied: EmbodiedIntent = field(default_factory=EmbodiedIntent)
     ghost_input_hint: str = ""
     kick_player: bool = False
     departure_curse_tag: str | None = None
 
-    def __post_init__(self) -> None:
-        if self.embodied is None:
-            self.embodied = EmbodiedIntent()
+    tier: int = 0
 
 
 _MOCK_RITUAL = re.compile(
@@ -165,6 +178,10 @@ class AntiDeconstructDirector:
         self._abuse_strikes: int = 0
         self._last_effector_turn: dict[str, int] = {}
 
+    @property
+    def abuse_tier(self) -> int:
+        return min(4, self._abuse_strikes)
+
     def handle_hostile_abuse(
         self,
         player_text: str,
@@ -173,13 +190,14 @@ class AntiDeconstructDirector:
         severe: bool = True,
     ) -> AntiDeconstructOutcome:
         """Deterministic 4-tier escalation for insults, profanity, and filthy harassment."""
-        self._abuse_strikes += 1 if not severe else 2 if self._abuse_strikes == 0 else 1
-        strike = self._abuse_strikes
+        self._abuse_strikes += 2 if severe and self._abuse_strikes == 0 else 1
+        strike = self.abuse_tier
 
         # Tier 1: Mild jab / initial troll -> cold silence from Momo + anxious warning from regular
         if strike <= 1:
             return AntiDeconstructOutcome(
                 mode="abuse_counter_kick",
+                tier=strike,
                 literal_hook="tier1_cold_ignore",
                 lines=[CharacterLine(speaker="小满", text="别这么说话 快撤回", channel="public")],
                 embodied=EmbodiedIntent(eye_state="daily", react="none", face="neutral_focus", uncanny="pen_stop", desync_pause_ms=300),
@@ -191,6 +209,7 @@ class AntiDeconstructDirector:
                 blackboard.inferred.adjust_trust(reg, -20, turn_id=blackboard.turn_id, reason="filthy_abuse_in_stream")
             return AntiDeconstructOutcome(
                 mode="abuse_counter_kick",
+                tier=strike,
                 literal_hook="tier2_hush_cold_rebuke",
                 scheduled_effectors=[
                     ScheduledEffectorAction("momo_pen_hard_freeze", "momo_body", 0, "pen_tap", "写字声骤停，全场死寂"),
@@ -203,6 +222,7 @@ class AntiDeconstructDirector:
         if strike == 3:
             return AntiDeconstructOutcome(
                 mode="abuse_counter_kick",
+                tier=strike,
                 literal_hook="tier3_curse_peak",
                 scheduled_effectors=[
                     ScheduledEffectorAction("lamp_cold_out", "room_3d", 0, "bulb_click_low", "台灯骤灭"),
@@ -218,6 +238,7 @@ class AntiDeconstructDirector:
             blackboard.inferred.trust[reg] = 10  # All regulars drop to '躲着'
         return AntiDeconstructOutcome(
             mode="abuse_counter_kick",
+            tier=strike,
             literal_hook="tier4_kick_departure_curse",
             lines=[CharacterLine(speaker="寞寞", text="那你走吧", channel="public")],
             embodied=EmbodiedIntent(eye_state="anomaly", react="none", face="neutral_focus", uncanny="stare"),

@@ -23,7 +23,6 @@ class PunctuationPolicy:
     halfwidth_qmark: bool = False
     allow_trailing_w: bool = False
     allow_xiaosheng: bool = False
-    taboo_words: tuple[str, ...] = ("拜拜", "再见", "886", "先下了")
 
 
 @dataclass(frozen=True)
@@ -51,7 +50,6 @@ def policy_from_monet_voice(vl: dict[str, Any]) -> PunctuationPolicy:
         halfwidth_qmark=bool(vl["halfwidth_qmark"]),
         allow_trailing_w=bool(vl["allow_trailing_w"]),
         allow_xiaosheng=bool(vl["allow_xiaosheng"]),
-        taboo_words=tuple(vl.get("taboo_words", ())),
     )
 
 

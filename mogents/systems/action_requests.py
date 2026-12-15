@@ -11,7 +11,7 @@ Design invariants:
    and strictly avoid farewell taboos ("拜拜 / 再见").
 2. Complex dances, martial arts, and tricks (`learn_first=True`) explicitly pair `watch_monitor_learn`
    with Momo's natural lead-in line ("等一下，我看眼旁边屏幕学一下") in S1-S2.
-3. In S3+ horror phases (`S3_CALL_EMPTY_CHAIR`, `S4_TABLEMATE_SACRIFICE`, `S5_UNDERWORLD`), the same
+3. In S3+ horror phases (`S3_TAPPING`, `S4_TABLEMATE_SACRIFICE`, `S5_UNDERWORLD`), the same
    requested action automatically switches to `variant="anomaly"` (`eye_state="anomaly"`), turning
    player comedy requests into eerie deadpan mimicry.
 """
@@ -1705,7 +1705,7 @@ def _build_match_outcome(
     is_fallback: bool = False,
 ) -> ActionRequestMatch:
     phase = blackboard.objective.phase if blackboard is not None else "S1_WARM_UNEASE"
-    is_anomaly_phase = phase in ("S3_CALL_EMPTY_CHAIR", "S4_TABLEMATE_SACRIFICE", "S5_UNDERWORLD")
+    is_anomaly_phase = phase in ("S3_TAPPING", "S4_TABLEMATE_SACRIFICE", "S5_UNDERWORLD")
     is_cold_refusal = matched_spec.code in ("M64", "A07", "A08") or matched_spec.category == "horror_storyline" or (matched_spec.category == "branch_and_ib" and matched_spec.code not in ("D04", "D07"))
     variant: LiteralVariant = "anomaly" if (is_anomaly_phase or is_cold_refusal) else "normal"
 

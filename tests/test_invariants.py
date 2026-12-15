@@ -53,8 +53,7 @@ class MogentsInvariantTests(unittest.TestCase):
         self.assertIn("，", d1.cleaned)
         self.assertNotIn(" ", d1.cleaned)
         self.assertNotIn("～", d1.cleaned)
-        self.assertNotIn("拜拜", d1.cleaned)
-        self.assertIn("早点睡", d1.cleaned)
+        self.assertEqual(d1.cleaned, "其实这道题挺难的，拜拜")
 
         d_space = linter.clean_line("行 就比划两下", actor_name="寞寞")
         self.assertEqual(d_space.cleaned, "行，就比划两下")

@@ -28,6 +28,8 @@ class _FakeLLMClient:
     ) -> tuple[Any, CallMetrics]:
         name = schema_cls.__name__
         metrics = CallMetrics(latency_ms=12.5, prompt_tokens=80, completion_tokens=25)
+        if name == "UtteranceState" and "Crazy Thursday" in user_prompt:
+            return schema_cls(meme_usage="disruptive_meme", speech_acts=["play_meme"]), metrics
         if name == "_LLMNameVerdict":
             if "酱味大鸡" in user_prompt:
                 return (
@@ -60,8 +62,8 @@ class _FakeLLMClient:
         if "Crazy Thursday" in kwargs["user_prompt"]:
             assert "signals.omen" in kwargs["system_prompt"]
             return LLMResponse(
-                content='{"replies":[],"signals":{"meme":true,"meme_conf":0.99,"omen":'
-                        '{"mode":"literal_omen","effectors":["ui_coin_josspaper","cocoa_steam_stop"],"delay_sec":6}}}',
+                content='{"replies":[],"signals":{"omen":'
+                        '["ui_coin_josspaper","cocoa_steam_stop"]}}',
                 metrics=CallMetrics(latency_ms=10),
             )
         return LLMResponse(
@@ -237,14 +239,15 @@ def test_public_generation_uses_one_stage_prompt_and_one_reply(monkeypatch, addr
 
     def chat(**kwargs):
         prompts.append(kwargs['system_prompt'])
-        return LLMResponse(content='{"replies":["写完两页了"],"signals":{"react":"nod"}}',
+        return LLMResponse(content='{"replies":["写完两页了"],"signals":{"react":"nod","meme":true,"insult":true}}',
                            metrics=CallMetrics(latency_ms=1))
 
-    def unexpected_call(*args, **kwargs):
-        pytest.fail('Unexpected second prompt')
+    def judge(schema, **kwargs):
+        assert schema.__name__ == 'UtteranceState'
+        return schema(meme_usage='mention_only'), CallMetrics(latency_ms=1)
 
     monkeypatch.setattr(mgr.llm, 'chat', chat)
-    monkeypatch.setattr(mgr.llm, 'chat_structured', unexpected_call)
+    monkeypatch.setattr(mgr.llm, 'chat_structured', judge)
     for extra in ({}, {'stage_step': {'act': 5}}):
         prompts.clear()
         data = client.post('/api/mogents/turn', json={
@@ -252,6 +255,8 @@ def test_public_generation_uses_one_stage_prompt_and_one_reply(monkeypatch, addr
             'alive': ['小满', '芝士焗饭'], 'msgs': [{'self': True, 'text': '你写了多少页啦'}], **extra,
         }).json()
         assert len(prompts) == 1 and data['ok']
+        assert not data['meme'] and not data['insult']
+        assert data['recognition']['meme_usage'] == 'mention_only'
         assert actor_card(addressed or '寞寞', 2) in prompts[0]
         assert '你正在和另一位观众私聊' not in prompts[0]
         if addressed:
@@ -262,3 +267,78 @@ def test_public_generation_uses_one_stage_prompt_and_one_reply(monkeypatch, addr
             assert data['beat']['reply'] == ['写完两页了']
             assert data['beat']['react'] == 'nod'
             assert 'reply' not in data['stage_outcome']
+
+
+def test_public_offences_share_one_session_ladder(monkeypatch):
+    client, mgr = _make_test_client()
+    from mogents import regs
+
+    def judge(schema, **kwargs):
+        raw = kwargs['user_prompt']
+        hostile = '骂人' in raw
+        return schema(meme_usage='hostile_abuse' if hostile else 'none',
+                      harass='clear' if hostile else 'mild'), CallMetrics(latency_ms=1)
+
+    monkeypatch.setattr(mgr.llm, 'chat_structured', judge)
+
+    def send(text, sid='offence-a', stage=2):
+        response = client.post('/api/mogents/turn', json={
+            'sid': sid, 'stage': stage, 'kind': 'chat', 'alive': ['小满'],
+            'msgs': [{'self': True, 'text': text}],
+        })
+        return response.json()
+
+    assert send('你多大了')['harass'] == 'none'
+    first = send('你只看我')
+    assert first['harass'] == 'mild'
+    assert first['stage_outcome']['offence_tier'] == 1
+    assert first['beat']['viewers'][0]['name'] == '小满'
+    second = send('骂人')
+    assert second['insult'] and second['stage_outcome']['offence_tier'] == 2
+    assert second['stage_outcome']['scheduled_effectors'][0]['effector_id'] == 'momo_pen_hard_freeze'
+    third = send('你只看我', stage=3)
+    assert third['harass'] == 'clear' and third['stage_outcome']['offence_tier'] == 3
+    assert not third['beat']['reply'] and third['stage_outcome']['composer_gray']
+    fourth = send('骂人', stage=4)['stage_outcome']
+    assert fourth['offence_tier'] == 4 and fourth['kick_player'] and fourth['departure_curse_tag']
+    assert regs.HARASS('offence-a') == 4
+    assert send('骂人', 'offence-b')['stage_outcome']['offence_tier'] == 2
+    assert send('你只看我', 'offence-c', 3)['beat']['viewers'] == []
+
+
+def test_search_and_learned_meme_are_evidence_not_decisions(monkeypatch):
+    from unittest.mock import AsyncMock, Mock
+    from mogents import storage, websearch
+    from mogents.live_meme_probe import LiveMemeSignal
+    import json
+
+    client, mgr = _make_test_client()
+    mgr.judge.enable_live_probe = True
+    phrase = '云朵织风铃'
+    lookup = AsyncMock(return_value=['云朵织风铃是什么梗'])
+    radar = Mock(return_value=LiveMemeSignal(query=phrase, bilibili_tags=['云朵织风铃原视频']))
+    monkeypatch.setattr(websearch, 'lookup', lookup)
+    monkeypatch.setattr(mgr.shared_live_probe, 'probe', radar)
+    seen = []
+
+    def judge(schema, **kwargs):
+        seen.append(json.loads(kwargs['user_prompt']))
+        usage = 'mention_only' if len(seen) > 1 else 'disruptive_meme'
+        return schema(meme_usage=usage, meme_span=phrase), CallMetrics(latency_ms=1)
+
+    monkeypatch.setattr(mgr.llm, 'chat_structured', judge)
+
+    def send(text):
+        return client.post('/api/mogents/turn', json={
+            'sid': 'recall-session', 'stage': 2, 'kind': 'chat', 'search': True,
+            'msgs': [{'self': True, 'text': text}],
+        }).json()
+
+    assert send(phrase)['meme']
+    storage.memes.learn.assert_called_once_with(phrase, '', False, '')
+    assert seen[0]['search_suggestions'] and '原视频' in seen[0]['lexical_precheck']
+    storage.memes.find.return_value = (phrase, {'span': phrase, 'q': False})
+    assert not send(phrase + '是什么意思')['meme']
+    assert seen[1]['learned_meme'] == phrase
+    lookup.assert_awaited_once_with(phrase, 1.2)
+    radar.assert_called_once_with(phrase, include_baidu=True)

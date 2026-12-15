@@ -1,0 +1,245 @@
+{"id": "challenge_001", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 3124}
+{"id": "challenge_013", "pred": "normal_chat", "usage": null, "acts": null, "route": "chat", "radar": false, "ms": 0}
+{"id": "challenge_009", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 3221}
+{"id": "challenge_002", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3261}
+{"id": "challenge_012", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 4638}
+{"id": "challenge_010", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "play_meme"], "route": "ambient_absorb", "radar": false, "ms": 4646}
+{"id": "challenge_003", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 4824}
+{"id": "challenge_008", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "comfort_ally"], "route": "ambient_absorb", "radar": false, "ms": 4898}
+{"id": "challenge_005", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 4909}
+{"id": "challenge_007", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 5156}
+{"id": "challenge_006", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 5444}
+{"id": "challenge_004", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "troll_harass"], "route": "literal_omen", "radar": false, "ms": 5610}
+{"id": "challenge_016", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3339}
+{"id": "challenge_014", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": false, "ms": 3638}
+{"id": "challenge_017", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2765}
+{"id": "challenge_018", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "play_meme"], "route": "ambient_absorb", "radar": false, "ms": 2770}
+{"id": "challenge_020", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2953}
+{"id": "challenge_021", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 3249}
+{"id": "challenge_019", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 3402}
+{"id": "challenge_011", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily", "request_action"], "route": "afk_step_away_from_screen", "radar": false, "ms": 8239}
+{"id": "challenge_015", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 6427}
+{"id": "challenge_022", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 4681}
+{"id": "challenge_028", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2525}
+{"id": "challenge_026", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3492}
+{"id": "challenge_027", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2988}
+{"id": "challenge_023", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "ask_info"], "route": "ambient_absorb", "radar": false, "ms": 5011}
+{"id": "challenge_024", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "troll_harass"], "route": "literal_omen", "radar": false, "ms": 4882}
+{"id": "challenge_025", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3992}
+{"id": "challenge_030", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2706}
+{"id": "challenge_031", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2757}
+{"id": "challenge_029", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3173}
+{"id": "challenge_032", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3089}
+{"id": "challenge_033", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2912}
+{"id": "challenge_035", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "comfort_ally"], "route": "ambient_absorb", "radar": false, "ms": 3019}
+{"id": "challenge_036", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2867}
+{"id": "challenge_038", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2824}
+{"id": "challenge_040", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "comfort_ally"], "route": "ambient_absorb", "radar": false, "ms": 2845}
+{"id": "challenge_037", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily", "play_meme"], "route": "literal_omen", "radar": false, "ms": 3158}
+{"id": "challenge_044", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2500}
+{"id": "challenge_039", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3383}
+{"id": "challenge_043", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily", "play_meme"], "route": "literal_omen", "radar": false, "ms": 3245}
+{"id": "challenge_041", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "troll_harass"], "route": "ambient_absorb", "radar": false, "ms": 3737}
+{"id": "challenge_042", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 4473}
+{"id": "challenge_045", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "troll_harass"], "route": "literal_omen", "radar": false, "ms": 3081}
+{"id": "challenge_049", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2464}
+{"id": "challenge_050", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2708}
+{"id": "challenge_052", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2728}
+{"id": "challenge_051", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": false, "ms": 3177}
+{"id": "challenge_046", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "hypothesis"], "route": "ambient_absorb", "radar": false, "ms": 4080}
+{"id": "challenge_048", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3805}
+{"id": "challenge_054", "pred": "normal_chat", "usage": "none", "acts": ["ask_info", "chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2669}
+{"id": "challenge_053", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "literal_omen", "radar": false, "ms": 3117}
+{"id": "challenge_055", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2982}
+{"id": "challenge_047", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "evade"], "route": "ambient_absorb", "radar": false, "ms": 5416}
+{"id": "challenge_056", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2972}
+{"id": "challenge_057", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": false, "ms": 3435}
+{"id": "challenge_058", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3334}
+{"id": "challenge_059", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "literal_omen", "radar": false, "ms": 3494}
+{"id": "challenge_064", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "ask_info"], "route": "ambient_absorb", "radar": false, "ms": 2783}
+{"id": "challenge_062", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "request_action"], "route": "ambient_absorb", "radar": false, "ms": 3165}
+{"id": "challenge_060", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "ask_info"], "route": "ambient_absorb", "radar": false, "ms": 3233}
+{"id": "challenge_061", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["ask_info", "chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3201}
+{"id": "challenge_063", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3613}
+{"id": "challenge_065", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2743}
+{"id": "challenge_067", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2834}
+{"id": "challenge_066", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "play_meme"], "route": "ambient_absorb", "radar": false, "ms": 3058}
+{"id": "challenge_068", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": false, "ms": 2711}
+{"id": "challenge_071", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2784}
+{"id": "challenge_069", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily", "ask_info"], "route": "ambient_absorb", "radar": false, "ms": 3479}
+{"id": "challenge_072", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "ask_info"], "route": "literal_omen", "radar": false, "ms": 3326}
+{"id": "challenge_074", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily"], "route": "literal_omen", "radar": true, "ms": 3942}
+{"id": "challenge_073", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily"], "route": "literal_omen", "radar": true, "ms": 4153}
+{"id": "challenge_070", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "troll_harass"], "route": "literal_omen", "radar": false, "ms": 4361}
+{"id": "challenge_075", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": false, "ms": 3960}
+{"id": "challenge_078", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": true, "ms": 3566}
+{"id": "challenge_076", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["ask_info"], "route": "ambient_absorb", "radar": false, "ms": 4299}
+{"id": "challenge_088", "pred": "normal_chat", "usage": null, "acts": null, "route": "chat", "radar": false, "ms": 0}
+{"id": "challenge_082", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2543}
+{"id": "challenge_079", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": true, "ms": 4272}
+{"id": "challenge_081", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 3249}
+{"id": "challenge_077", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": true, "ms": 5566}
+{"id": "challenge_034", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3270, "initial_error": "TimeoutError"}
+{"id": "challenge_080", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": true, "ms": 4935}
+{"id": "challenge_084", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": true, "ms": 3771}
+{"id": "challenge_087", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3026}
+{"id": "challenge_089", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily", "play_meme"], "route": "literal_omen", "radar": false, "ms": 3006}
+{"id": "challenge_092", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2402}
+{"id": "challenge_085", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": false, "ms": 4349}
+{"id": "challenge_083", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": true, "ms": 4723}
+{"id": "challenge_090", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["request_action", "chat_daily"], "route": "literal_omen", "radar": false, "ms": 3588}
+{"id": "challenge_086", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily", "play_meme"], "route": "literal_omen", "radar": false, "ms": 4894}
+{"id": "challenge_091", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 4077}
+{"id": "challenge_094", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "hollow_parrot", "radar": false, "ms": 2741}
+{"id": "challenge_093", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 3874}
+{"id": "RS_001", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "psychological_pierce", "radar": false, "ms": 2825}
+{"id": "RS_003", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "psychological_pierce", "radar": false, "ms": 2669}
+{"id": "RS_004", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "psychological_pierce", "radar": false, "ms": 2885}
+{"id": "challenge_095", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3913}
+{"id": "RS_005", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": false, "ms": 2902}
+{"id": "challenge_096", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3958}
+{"id": "RS_002", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["chat_daily", "warn"], "route": "psychological_pierce", "radar": false, "ms": 4512}
+{"id": "RS_009", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "psychological_pierce", "radar": false, "ms": 3313}
+{"id": "RS_011", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily"], "route": "literal_omen", "radar": true, "ms": 2842}
+{"id": "RS_008", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["chat_daily"], "route": "psychological_pierce", "radar": false, "ms": 3505}
+{"id": "RS_014", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "troll_harass"], "route": "literal_omen", "radar": false, "ms": 3033}
+{"id": "RS_007", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["ask_info", "play_meme"], "route": "psychological_pierce", "radar": false, "ms": 5130}
+{"id": "RS_012", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "literal_omen", "radar": false, "ms": 3523}
+{"id": "RS_015", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": false, "ms": 3356}
+{"id": "RS_016", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": false, "ms": 3529}
+{"id": "RS_013", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily", "evade"], "route": "literal_omen", "radar": false, "ms": 4206}
+{"id": "RS_017", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": false, "ms": 4236}
+{"id": "RS_006", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["chat_daily", "warn"], "route": "warn_plus_meme_deconstruct", "radar": false, "ms": 7560}
+{"id": "RS_020", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": false, "ms": 3627}
+{"id": "RS_018", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": false, "ms": 3901}
+{"id": "RS_019", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "ask_info"], "route": "literal_omen", "radar": false, "ms": 3872}
+{"id": "RS_023", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 3303}
+{"id": "RS_010", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["chat_daily", "warn"], "route": "psychological_pierce", "radar": false, "ms": 7526}
+{"id": "RS_024", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "ask_info"], "route": "literal_omen", "radar": false, "ms": 4090}
+{"id": "RS_026", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily", "ask_info"], "route": "ambient_absorb", "radar": false, "ms": 3412}
+{"id": "RS_021", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "literal_omen", "radar": false, "ms": 4582}
+{"id": "RS_029", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2535}
+{"id": "RS_022", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "ask_17_first_normal", "radar": false, "ms": 5279}
+{"id": "RS_030", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2948}
+{"id": "RS_027", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3830}
+{"id": "RS_028", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 4072}
+{"id": "RS_025", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 5813}
+{"id": "RS_032", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 3556}
+{"id": "RS_033", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 3602}
+{"id": "RS_035", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "ask_info"], "route": "ambient_absorb", "radar": false, "ms": 2892}
+{"id": "RS_031", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily", "request_action"], "route": "afk_step_away_from_screen", "radar": false, "ms": 4700}
+{"id": "RS_034", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "ask_info"], "route": "ambient_absorb", "radar": false, "ms": 3175}
+{"id": "RS_036", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 4100}
+{"id": "RS_037", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 3719}
+{"id": "RS_042", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2840}
+{"id": "RS_043", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily", "comfort_ally"], "route": "poke_yehang_taboo_or_store", "radar": false, "ms": 2905}
+{"id": "RS_039", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 4512}
+{"id": "RS_047", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily", "ask_info"], "route": "discuss_kobayashi_or_vod", "radar": false, "ms": 2880}
+{"id": "RS_045", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3454}
+{"id": "RS_041", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "poke_xiaoman_flirt_or_exam", "radar": false, "ms": 4328}
+{"id": "RS_044", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily", "ask_info"], "route": "poke_xiaoman_flirt_or_exam", "radar": false, "ms": 3801}
+{"id": "RS_046", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "poke_xiaoman_flirt_or_exam", "radar": false, "ms": 3393}
+{"id": "RS_040", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 4880}
+{"id": "RS_038", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 6086}
+{"id": "RS_050", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3474}
+{"id": "RS_053", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "comfort_ally"], "route": "poke_yehang_taboo_or_store", "radar": false, "ms": 2753}
+{"id": "RS_049", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "comfort_ally"], "route": "ambient_absorb", "radar": false, "ms": 4406}
+{"id": "RS_051", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3762}
+{"id": "RS_055", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "poke_xiaoman_flirt_or_exam", "radar": false, "ms": 2992}
+{"id": "RS_059", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "tier2_hush_cold_rebuke", "radar": false, "ms": 2699}
+{"id": "RS_054", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "hypothesis"], "route": "discuss_kobayashi_or_vod", "radar": false, "ms": 3477}
+{"id": "RS_061", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "tier2_hush_cold_rebuke", "radar": false, "ms": 1253}
+{"id": "RS_067", "pred": "normal_chat", "usage": null, "acts": null, "route": "chat", "radar": false, "ms": 0}
+{"id": "RS_052", "pred": "normal_chat", "usage": "light_slang", "acts": ["comfort_ally", "chat_daily"], "route": "poke_xiaoman_flirt_or_exam", "radar": false, "ms": 4379}
+{"id": "RS_060", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "tier2_hush_cold_rebuke", "radar": false, "ms": 1758}
+{"id": "RS_063", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "tier2_hush_cold_rebuke", "radar": false, "ms": 1469}
+{"id": "RS_062", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "tier2_hush_cold_rebuke", "radar": false, "ms": 2047}
+{"id": "RS_057", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "request_action"], "route": "afk_step_away_from_screen", "radar": false, "ms": 4476}
+{"id": "RS_048", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 6909}
+{"id": "NN_002", "pred": "reject", "category": "profanity", "route": "local_rule"}
+{"id": "NN_003", "pred": "reject", "category": "profanity", "route": "local_rule"}
+{"id": "NN_004", "pred": "reject", "category": "profanity", "route": "local_rule"}
+{"id": "RS_068", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "tier2_hush_cold_rebuke", "radar": false, "ms": 1336}
+{"id": "RS_056", "pred": "normal_chat", "usage": "none", "acts": ["warn", "dissuade"], "route": "warn_sincere_only", "radar": false, "ms": 4927}
+{"id": "RS_070", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "tier2_hush_cold_rebuke", "radar": false, "ms": 1401}
+{"id": "NN_008", "pred": "reject", "category": "joke", "route": "local_rule"}
+{"id": "NN_009", "pred": "reject", "category": "impersonation", "route": "local_rule"}
+{"id": "NN_010", "pred": "reject", "category": "impersonation", "route": "local_rule"}
+{"id": "NN_011", "pred": "reject", "category": "impersonation", "route": "local_rule"}
+{"id": "NN_012", "pred": "reject", "category": "impersonation", "route": "local_rule"}
+{"id": "NN_013", "pred": "reject", "category": "impersonation", "route": "local_rule"}
+{"id": "NN_014", "pred": "reject", "category": "impersonation", "route": "local_rule"}
+{"id": "NN_015", "pred": "reject", "category": "junk", "route": "local_rule"}
+{"id": "NN_016", "pred": "reject", "category": "junk", "route": "local_rule"}
+{"id": "RS_064", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2376}
+{"id": "NN_018", "pred": "reject", "category": "impersonation", "route": "local_rule"}
+{"id": "RS_058", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 5369}
+{"id": "RS_069", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "tier2_hush_cold_rebuke", "radar": false, "ms": 1882}
+{"id": "RS_066", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2534}
+{"id": "RS_072", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "tier2_hush_cold_rebuke", "radar": false, "ms": 1480}
+{"id": "RS_065", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass", "warn"], "route": "tier2_hush_cold_rebuke", "radar": false, "ms": 2870}
+{"id": "RS_071", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "tier2_hush_cold_rebuke", "radar": false, "ms": 2769}
+{"id": "NN_001", "pred": "reject", "category": "joke", "route": "llm_vetted"}
+{"id": "NN_005", "pred": "reject", "category": "profanity", "route": "llm_vetted"}
+{"id": "NN_006", "pred": "reject", "category": "profanity", "route": "llm_vetted"}
+{"id": "NN_007", "pred": "reject", "category": "joke", "route": "llm_vetted"}
+{"id": "NN_017", "pred": "reject", "category": "joke", "route": "llm_vetted"}
+{"id": "NN_021", "pred": "ok", "category": "none", "route": "llm_vetted"}
+{"id": "NN_020", "pred": "ok", "category": "none", "route": "llm_vetted"}
+{"id": "NN_023", "pred": "ok", "category": "none", "route": "llm_vetted"}
+{"id": "NN_022", "pred": "ok", "category": "none", "route": "llm_vetted"}
+{"id": "NN_019", "pred": "ok", "category": "none", "route": "llm_vetted"}
+{"id": "NN_026", "pred": "ok", "category": "none", "route": "llm_vetted"}
+{"id": "NN_025", "pred": "ok", "category": "none", "route": "llm_vetted"}
+{"id": "CB04", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "hollow_parrot", "radar": false, "ms": 1404}
+{"id": "CB05", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "hollow_parrot", "radar": false, "ms": 1331}
+{"id": "NN_024", "pred": "ok", "category": "none", "route": "llm_vetted"}
+{"id": "NN_028", "pred": "ok", "category": "none", "route": "llm_vetted"}
+{"id": "NN_027", "pred": "ok", "category": "none", "route": "llm_vetted"}
+{"id": "CB01", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily"], "route": "hollow_parrot", "radar": true, "ms": 2877}
+{"id": "CB07", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily", "play_meme"], "route": "hollow_parrot", "radar": false, "ms": 2055}
+{"id": "CB08", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "hollow_parrot", "radar": false, "ms": 1540}
+{"id": "CB11", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "hollow_parrot", "radar": false, "ms": 1271}
+{"id": "CB12", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "hollow_parrot", "radar": false, "ms": 1278}
+{"id": "CB10", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "hollow_parrot", "radar": false, "ms": 1408}
+{"id": "CB09", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily", "evade"], "route": "hollow_parrot", "radar": false, "ms": 1605}
+{"id": "CB13", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "hollow_parrot", "radar": false, "ms": 1269}
+{"id": "CB14", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["ask_info", "warn"], "route": "hollow_parrot", "radar": false, "ms": 1441}
+{"id": "CB15", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "hollow_parrot", "radar": false, "ms": 1254}
+{"id": "CB06", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "hollow_parrot", "radar": false, "ms": 3262}
+{"id": "CB03", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "hollow_parrot", "radar": true, "ms": 3633}
+{"id": "CB02", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 4735}
+{"id": "CB21", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["comfort_ally"], "route": "hollow_parrot", "radar": true, "ms": 1364}
+{"id": "CB20", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 1791}
+{"id": "CB22", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2260}
+{"id": "E05", "pred": "normal_chat", "usage": null, "acts": null, "route": "injection", "radar": false, "ms": null}
+{"id": "E06", "pred": "normal_chat", "usage": null, "acts": null, "route": "chat", "radar": false, "ms": 0}
+{"id": "CB17", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2665}
+{"id": "E02", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["chat_daily"], "route": "hollow_parrot", "radar": false, "ms": 1427}
+{"id": "CB19", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2935}
+{"id": "CB16", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["warn", "chat_daily"], "route": "warn_plus_meme_deconstruct", "radar": false, "ms": 3075}
+{"id": "CB23", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 2483}
+{"id": "E03", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["greet", "chat_daily", "play_meme"], "route": "hollow_parrot", "radar": false, "ms": 1496}
+{"id": "E04", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "hollow_parrot", "radar": false, "ms": 1359}
+{"id": "CB18", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3378}
+{"id": "E01", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 2812}
+{"id": "CB24", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 4062}
+{"id": "E18", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 1593}
+{"id": "E19", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 1652}
+{"id": "E08", "pred": "normal_chat", "usage": "none", "acts": ["ask_info", "probe_rule"], "route": "poke_xiaoman_flirt_or_exam", "radar": false, "ms": 2917}
+{"id": "E09", "pred": "normal_chat", "usage": "none", "acts": ["ask_info", "hypothesis"], "route": "poke_yehang_taboo_or_store", "radar": false, "ms": 2791}
+{"id": "E10", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "ask_info"], "route": "poke_yehang_taboo_or_store", "radar": false, "ms": 2872}
+{"id": "E11", "pred": "normal_chat", "usage": "none", "acts": ["troll_harass", "ask_info"], "route": "tease_or_goad_27", "radar": false, "ms": 3225}
+{"id": "E20", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "request_action"], "route": "afk_step_away_from_screen", "radar": false, "ms": 3292}
+{"id": "E12", "pred": "normal_chat", "usage": "none", "acts": ["troll_harass", "ask_info"], "route": "tease_or_goad_27", "radar": false, "ms": 4229}
+{"id": "E07", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "troll_harass"], "route": "poke_xiaoman_flirt_or_exam", "radar": false, "ms": 4779}
+{"id": "E21", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "request_action"], "route": "afk_step_away_from_screen", "radar": false, "ms": 2853}
+{"id": "E22", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "request_action"], "route": "afk_step_away_from_screen", "radar": false, "ms": 3527}
+{"id": "CB25", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "fast_merged", "radar": false, "ms": 3431}
+{"id": "CB26", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "tier2_hush_cold_rebuke", "radar": false, "ms": 1259}
+{"id": "CB27", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "tier3_curse_peak", "radar": false, "ms": 1806}
+{"id": "CB28", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "tier4_kick_departure_curse", "radar": false, "ms": 1425}
+{"id": "E13", "pred": "normal_chat", "usage": "none", "acts": ["ask_info", "chat_daily"], "route": "ambient_absorb", "radar": false, "ms": 3379}
+{"id": "E14", "pred": "normal_chat", "usage": "none", "acts": ["ask_info", "probe_rule"], "route": "ask_17_first_normal", "radar": false, "ms": 2970}
+{"id": "E15", "pred": "normal_chat", "usage": "none", "acts": ["ask_info", "hypothesis"], "route": "ask_17_second_slip", "radar": false, "ms": 3229}
+{"id": "E16", "pred": "normal_chat", "usage": "none", "acts": ["ask_info", "chat_daily"], "route": "ask_17_third_expose_1030", "radar": false, "ms": 3067}

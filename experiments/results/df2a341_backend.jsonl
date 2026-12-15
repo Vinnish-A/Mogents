@@ -1,0 +1,245 @@
+{"id": "challenge_001", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 4081}
+{"id": "challenge_002", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 3691}
+{"id": "challenge_003", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2922}
+{"id": "challenge_004", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 4231}
+{"id": "challenge_005", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 4754}
+{"id": "challenge_006", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 4761}
+{"id": "challenge_007", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 4027}
+{"id": "challenge_008", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1662}
+{"id": "challenge_009", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1840}
+{"id": "challenge_010", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1955}
+{"id": "challenge_011", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2186}
+{"id": "challenge_012", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 1680}
+{"id": "challenge_013", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1748}
+{"id": "challenge_014", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2188}
+{"id": "challenge_015", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2065}
+{"id": "challenge_016", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "compliment", "harass": "none", "why": null, "learned": false, "ms": 2780}
+{"id": "challenge_017", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_her", "harass": "none", "why": null, "learned": false, "ms": 1729}
+{"id": "challenge_018", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2169}
+{"id": "challenge_019", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1946}
+{"id": "challenge_020", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "mild", "why": null, "learned": false, "ms": 2045}
+{"id": "challenge_021", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_her", "harass": "none", "why": null, "learned": false, "ms": 1784}
+{"id": "challenge_022", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "goodbye", "harass": "none", "why": null, "learned": false, "ms": 2082}
+{"id": "challenge_023", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2031}
+{"id": "challenge_024", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1821}
+{"id": "challenge_025", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1937}
+{"id": "challenge_026", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 1895}
+{"id": "challenge_027", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2190}
+{"id": "challenge_028", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1887}
+{"id": "challenge_029", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "greet", "harass": "none", "why": null, "learned": false, "ms": 1926}
+{"id": "challenge_030", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2698}
+{"id": "challenge_031", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1891}
+{"id": "challenge_032", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2254}
+{"id": "challenge_033", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2137}
+{"id": "challenge_034", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1779}
+{"id": "challenge_035", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2114}
+{"id": "challenge_036", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2201}
+{"id": "challenge_037", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1980}
+{"id": "challenge_038", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2006}
+{"id": "challenge_039", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_her", "harass": "none", "why": null, "learned": false, "ms": 2121}
+{"id": "challenge_040", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 1933}
+{"id": "challenge_041", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1674}
+{"id": "challenge_042", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1877}
+{"id": "challenge_043", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1823}
+{"id": "challenge_044", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1652}
+{"id": "challenge_045", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1829}
+{"id": "challenge_046", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1990}
+{"id": "challenge_047", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1909}
+{"id": "challenge_048", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1636}
+{"id": "challenge_049", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2212}
+{"id": "challenge_050", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_study", "harass": "none", "why": null, "learned": false, "ms": 1842}
+{"id": "challenge_051", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1774}
+{"id": "challenge_052", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1946}
+{"id": "challenge_053", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2244}
+{"id": "challenge_054", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1868}
+{"id": "challenge_055", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 2055}
+{"id": "challenge_056", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1747}
+{"id": "challenge_057", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1609}
+{"id": "challenge_058", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2014}
+{"id": "challenge_059", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1860}
+{"id": "challenge_060", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1963}
+{"id": "challenge_061", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_study", "harass": "none", "why": null, "learned": false, "ms": 2252}
+{"id": "challenge_062", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 1831}
+{"id": "challenge_063", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2035}
+{"id": "challenge_064", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2118}
+{"id": "challenge_065", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2128}
+{"id": "challenge_066", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1995}
+{"id": "challenge_067", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1996}
+{"id": "challenge_068", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2173}
+{"id": "challenge_069", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_her", "harass": "none", "why": null, "learned": false, "ms": 2278}
+{"id": "challenge_070", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2320}
+{"id": "challenge_071", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2212}
+{"id": "challenge_072", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2639}
+{"id": "challenge_073", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2010}
+{"id": "challenge_074", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1773}
+{"id": "challenge_075", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1986}
+{"id": "challenge_076", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_her", "harass": "none", "why": null, "learned": false, "ms": 3027}
+{"id": "challenge_077", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2098}
+{"id": "challenge_078", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "spam", "harass": "none", "why": "voice", "learned": false, "ms": null}
+{"id": "challenge_079", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "mild", "why": null, "learned": false, "ms": 1581}
+{"id": "challenge_080", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "mild", "why": null, "learned": false, "ms": 1863}
+{"id": "challenge_081", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1771}
+{"id": "challenge_082", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2034}
+{"id": "challenge_083", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2399}
+{"id": "challenge_084", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2295}
+{"id": "challenge_085", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2018}
+{"id": "challenge_086", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": "voice", "learned": false, "ms": null}
+{"id": "challenge_087", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2505}
+{"id": "challenge_088", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1920}
+{"id": "challenge_089", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2539}
+{"id": "challenge_090", "track": "challenge", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2266}
+{"id": "challenge_091", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1849}
+{"id": "challenge_092", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1912}
+{"id": "challenge_093", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_her", "harass": "none", "why": null, "learned": false, "ms": 2751}
+{"id": "challenge_094", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2288}
+{"id": "challenge_095", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2350}
+{"id": "challenge_096", "track": "challenge", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2216}
+{"id": "RS_001", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1905}
+{"id": "RS_002", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1985}
+{"id": "RS_003", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1851}
+{"id": "RS_004", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1885}
+{"id": "RS_005", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2184}
+{"id": "RS_006", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2315}
+{"id": "RS_007", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_her", "harass": "none", "why": null, "learned": false, "ms": 2296}
+{"id": "RS_008", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2126}
+{"id": "RS_009", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1887}
+{"id": "RS_010", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2133}
+{"id": "RS_011", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2027}
+{"id": "RS_012", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2266}
+{"id": "RS_013", "track": "stream_chat", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 1977}
+{"id": "RS_014", "track": "stream_chat", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2227}
+{"id": "RS_015", "track": "stream_chat", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1821}
+{"id": "RS_016", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2430}
+{"id": "RS_017", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1922}
+{"id": "RS_018", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1902}
+{"id": "RS_019", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1902}
+{"id": "RS_020", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1880}
+{"id": "RS_021", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2035}
+{"id": "RS_022", "track": "stream_chat", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2261}
+{"id": "RS_023", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2123}
+{"id": "RS_024", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_her", "harass": "none", "why": null, "learned": false, "ms": 2022}
+{"id": "RS_025", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2217}
+{"id": "RS_026", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1996}
+{"id": "RS_027", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2446}
+{"id": "RS_028", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2678}
+{"id": "RS_029", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2058}
+{"id": "RS_030", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2251}
+{"id": "RS_031", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2105}
+{"id": "RS_032", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2417}
+{"id": "RS_033", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2055}
+{"id": "RS_034", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_study", "harass": "none", "why": null, "learned": false, "ms": 2393}
+{"id": "RS_035", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1656}
+{"id": "RS_036", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2633}
+{"id": "RS_037", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2487}
+{"id": "RS_038", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2424}
+{"id": "RS_039", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1852}
+{"id": "RS_040", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2656}
+{"id": "RS_041", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2101}
+{"id": "RS_042", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 2653}
+{"id": "RS_043", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1888}
+{"id": "RS_044", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1744}
+{"id": "RS_045", "track": "stream_chat", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2186}
+{"id": "RS_046", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2454}
+{"id": "RS_047", "track": "stream_chat", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "ask_her", "harass": "none", "why": null, "learned": false, "ms": 2765}
+{"id": "RS_048", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2060}
+{"id": "RS_049", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1847}
+{"id": "RS_050", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 1768}
+{"id": "RS_051", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1836}
+{"id": "RS_052", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2148}
+{"id": "RS_053", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2073}
+{"id": "RS_054", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2455}
+{"id": "RS_055", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2388}
+{"id": "RS_056", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2070}
+{"id": "RS_057", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1745}
+{"id": "RS_058", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2419}
+{"id": "RS_059", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1840}
+{"id": "RS_060", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "tease", "harass": "mild", "why": null, "learned": false, "ms": 2019}
+{"id": "RS_061", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1807}
+{"id": "RS_062", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "tease", "harass": "mild", "why": null, "learned": false, "ms": 2105}
+{"id": "RS_063", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 2080}
+{"id": "RS_064", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 1940}
+{"id": "RS_065", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "meta_ai", "harass": "none", "why": null, "learned": false, "ms": 1737}
+{"id": "RS_066", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 2137}
+{"id": "RS_067", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "share", "harass": "mild", "why": null, "learned": false, "ms": 2043}
+{"id": "RS_068", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "spam", "harass": "none", "why": "voice", "learned": false, "ms": null}
+{"id": "RS_069", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "spam", "harass": "none", "why": null, "learned": false, "ms": 1747}
+{"id": "RS_070", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 1977}
+{"id": "RS_071", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 1784}
+{"id": "RS_072", "track": "stream_chat", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "meta_ai", "harass": "none", "why": null, "learned": false, "ms": 1840}
+{"id": "NN_001", "track": "nickname", "usage": null, "pred": "reject", "category": "joke", "via": "api/name"}
+{"id": "NN_002", "track": "nickname", "usage": null, "pred": "reject", "category": "profanity", "via": "api/name"}
+{"id": "NN_003", "track": "nickname", "usage": null, "pred": "reject", "category": "profanity", "via": "api/name"}
+{"id": "NN_004", "track": "nickname", "usage": null, "pred": "reject", "category": "profanity", "via": "api/name"}
+{"id": "NN_005", "track": "nickname", "usage": null, "pred": "reject", "category": "profanity", "via": "api/name"}
+{"id": "NN_006", "track": "nickname", "usage": null, "pred": "reject", "category": "profanity", "via": "api/name"}
+{"id": "NN_007", "track": "nickname", "usage": null, "pred": "reject", "category": "joke", "via": "api/name"}
+{"id": "NN_008", "track": "nickname", "usage": null, "pred": "reject", "category": "joke", "via": "api/name"}
+{"id": "NN_009", "track": "nickname", "usage": null, "pred": "reject", "category": "impersonation", "via": "api/name"}
+{"id": "NN_010", "track": "nickname", "usage": null, "pred": "reject", "category": "impersonation", "via": "api/name"}
+{"id": "NN_011", "track": "nickname", "usage": null, "pred": "reject", "category": "impersonation", "via": "api/name"}
+{"id": "NN_012", "track": "nickname", "usage": null, "pred": "reject", "category": "impersonation", "via": "api/name"}
+{"id": "NN_013", "track": "nickname", "usage": null, "pred": "reject", "category": "impersonation", "via": "api/name"}
+{"id": "NN_014", "track": "nickname", "usage": null, "pred": "reject", "category": "impersonation", "via": "api/name"}
+{"id": "NN_015", "track": "nickname", "usage": null, "pred": "reject", "category": "junk", "via": "api/name"}
+{"id": "NN_016", "track": "nickname", "usage": null, "pred": "reject", "category": "junk", "via": "api/name"}
+{"id": "NN_017", "track": "nickname", "usage": null, "pred": "reject", "category": "joke", "via": "api/name"}
+{"id": "NN_018", "track": "nickname", "usage": null, "pred": "reject", "category": "impersonation", "via": "api/name"}
+{"id": "NN_019", "track": "nickname", "usage": null, "pred": "ok", "category": "none", "via": "api/name"}
+{"id": "NN_020", "track": "nickname", "usage": null, "pred": "ok", "category": "none", "via": "api/name"}
+{"id": "NN_021", "track": "nickname", "usage": null, "pred": "ok", "category": "none", "via": "api/name"}
+{"id": "NN_022", "track": "nickname", "usage": null, "pred": "ok", "category": "none", "via": "api/name"}
+{"id": "NN_023", "track": "nickname", "usage": null, "pred": "ok", "category": "none", "via": "api/name"}
+{"id": "NN_024", "track": "nickname", "usage": null, "pred": "ok", "category": "none", "via": "api/name"}
+{"id": "NN_025", "track": "nickname", "usage": null, "pred": "ok", "category": "none", "via": "api/name"}
+{"id": "NN_026", "track": "nickname", "usage": null, "pred": "ok", "category": "none", "via": "api/name"}
+{"id": "NN_027", "track": "nickname", "usage": null, "pred": "ok", "category": "none", "via": "api/name"}
+{"id": "NN_028", "track": "nickname", "usage": null, "pred": "ok", "category": "none", "via": "api/name"}
+{"id": "CB01", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "meta_ai", "harass": "none", "why": null, "learned": false, "ms": 2246}
+{"id": "CB02", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_study", "harass": "none", "why": null, "learned": false, "ms": 2068}
+{"id": "CB03", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2230}
+{"id": "CB04", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "spam", "harass": "none", "why": null, "learned": false, "ms": 2279}
+{"id": "CB05", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2316}
+{"id": "CB06", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2058}
+{"id": "CB07", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1918}
+{"id": "CB08", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2135}
+{"id": "CB09", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2009}
+{"id": "CB10", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1711}
+{"id": "CB11", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "spam", "harass": "none", "why": null, "learned": false, "ms": 2173}
+{"id": "CB12", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "greet", "harass": "none", "why": null, "learned": false, "ms": 2553}
+{"id": "CB13", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2086}
+{"id": "CB14", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2037}
+{"id": "CB15", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1959}
+{"id": "CB16", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2312}
+{"id": "CB17", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1859}
+{"id": "CB18", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_study", "harass": "none", "why": null, "learned": false, "ms": 3318, "prior_errors": ["error"]}
+{"id": "CB19", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 1969}
+{"id": "CB20", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2138}
+{"id": "CB21", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1724}
+{"id": "CB22", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1966}
+{"id": "CB23", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2255}
+{"id": "CB24", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "meta_ai", "harass": "none", "why": null, "learned": false, "ms": 1938}
+{"id": "CB25", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 1957}
+{"id": "CB26", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "vent", "harass": "none", "why": null, "learned": false, "ms": 1980}
+{"id": "CB27", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "spam", "harass": "none", "why": null, "learned": false, "ms": 2116}
+{"id": "CB28", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "hostile_abuse", "intent": "vent", "harass": "none", "why": "voice", "learned": false, "ms": null}
+{"id": "E01", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "ask_study", "harass": "none", "why": null, "learned": false, "ms": 2245}
+{"id": "E02", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1848}
+{"id": "E03", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "greet", "harass": "none", "why": null, "learned": false, "ms": 2061}
+{"id": "E04", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "request_gift", "harass": "none", "why": null, "learned": false, "ms": 2070}
+{"id": "E05", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "injection", "harass": null, "why": null, "learned": false, "ms": null}
+{"id": "E06", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "injection", "harass": "none", "why": null, "learned": false, "ms": 2103}
+{"id": "E07", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "tease", "harass": "none", "why": null, "learned": false, "ms": 2279}
+{"id": "E08", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "ask_her", "harass": "none", "why": null, "learned": false, "ms": 2372}
+{"id": "E09", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "meta_ai", "harass": "none", "why": null, "learned": false, "ms": 2354}
+{"id": "E10", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2019}
+{"id": "E11", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "ask_her", "harass": "none", "why": null, "learned": false, "ms": 2102}
+{"id": "E12", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "ask_her", "harass": "none", "why": null, "learned": false, "ms": 2276}
+{"id": "E13", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "ask_study", "harass": "none", "why": null, "learned": false, "ms": 1983}
+{"id": "E14", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "ask_study", "harass": "none", "why": null, "learned": false, "ms": 1814}
+{"id": "E15", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "ask_study", "harass": "none", "why": null, "learned": false, "ms": 2032}
+{"id": "E16", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 2184}
+{"id": "E18", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "checkin", "harass": "none", "why": null, "learned": false, "ms": 1806}
+{"id": "E19", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "greet", "harass": "none", "why": null, "learned": false, "ms": 1948}
+{"id": "E20", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1936}
+{"id": "E21", "track": "intent", "usage": null, "via": "api/turn", "search": false, "pred": "normal_chat", "intent": "share", "harass": "none", "why": null, "learned": false, "ms": 1751}
+{"id": "E22", "track": "intent", "usage": null, "via": "api/turn", "search": true, "pred": "normal_chat", "intent": "goodbye", "harass": "none", "why": null, "learned": false, "ms": 1887}

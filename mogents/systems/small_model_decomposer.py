@@ -493,7 +493,7 @@ class SmallModelMotionDecomposer:
             return None
 
         phase = blackboard.objective.phase if blackboard is not None else "S1_WARM_UNEASE"
-        is_anomaly = phase in ("S3_CALL_EMPTY_CHAIR", "S4_TABLEMATE_SACRIFICE", "S5_UNDERWORLD")
+        is_anomaly = phase in ("S3_TAPPING", "S4_TABLEMATE_SACRIFICE", "S5_UNDERWORLD")
         reply = (
             "看完了 拆开做给你看"
             if is_anomaly

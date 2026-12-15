@@ -149,7 +149,7 @@ def run_stress_30() -> None:
         bb.objective.rooster_crowed = True
         bb.objective.chair_empty = chair_empty
         if chair_empty:
-            bb.objective.cheese_call_failed = True
+            bb.objective.cheese_taken = True
         h = MogentsHarness(client, blackboard=bb, enable_live_probe=True)
         out = h.step(text, channel="public", refresh_ghost_pen=chair_empty)
         g4_rows.append(_fmt_outcome(eid, scene, text, out, bb))

@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STATE_DIR = os.environ['MOMO_STATE']
 ROOT = os.path.join(STATE_DIR, 'regs')
 REGS = ('夜航', '芝士焗饭', '小满', '27')
-HARASS = lambda sid: 0                       # app.py 换成真的（Session.harass）
+HARASS = lambda sid: 0                       # 由 router 注入当前会话的冒犯等级
 
 # ---------------------------------------------------------------- 秘密
 WORDS = ROOM_TEXT["WORDS"]
@@ -56,7 +56,7 @@ CHECK = {
 }
 # 直白的话：一句都不行（站长 2026-12-09：隐藏结局）
 COMFORT = re.compile(r'别怕|有我(们)?在|我一直在|没事的|放心|不用怕|会没事')   # 他们不安慰人（npc.md）
-BLUNT = re.compile(r'两个人一起送|一起送(她|它|走)|要两个人|找我帮|我帮你送|帮你送|结局|通关|攻略|办法是|你应该|你得|你要先|教你|步骤|第一步|拜拜|再见|886|下次再来|先下了|～|~')
+BLUNT = re.compile(r'两个人一起送|一起送(她|它|走)|要两个人|找我帮|我帮你送|帮你送|结局|通关|攻略|办法是|你应该|你得|你要先|教你|步骤|第一步|～|~')
 MEME_TALK = re.compile(r'别刷|刷屏|刷梗|玩梗|梗|复读|烂梗|这句别|又刷|又来了这')   # 常驻不评梗、不笑他（戏言成谶 lore §8：没人接）
 WHAT_RX = re.compile(r'说什么|怎么说|念什么|打什么|说啥|念啥|打啥|哪句|什么话|那句')
 # 不是帮手的人不许答应、不许说陪他（试玩：27「@小周 我陪你 手别松」）；帮手在答应之前也不许
@@ -415,7 +415,7 @@ def _judge(r, j: Judge, req, sid):
         r['heeded'] += 1; _bump(r, 5, 'heeded', sid)
     if j.ignored and warned:
         _bump(r, -4, 'ignored', sid)
-    # 帮了他们：只认真有需要帮的那一刻（芝士焗饭楼道连麦、有人问后面有没有人）
+    # 帮了他们：只认真有需要帮的那一刻（芝士焗饭私聊求助说门外有人砸门、有人问后面有没有人）
     if j.helped in REGS and j.helped not in r['helped'] and _needs_help(req, j.helped):
         r['helped'].append(j.helped); _bump(r, 10, 'helped', sid)
 

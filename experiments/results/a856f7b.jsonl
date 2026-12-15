@@ -1,0 +1,245 @@
+{"id": "challenge_001", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_002", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_003", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_005", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_004", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_009", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_006", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_011", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_013", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_007", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_010", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_008", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_014", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_016", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_017", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "counter_gaze"}
+{"id": "challenge_018", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_012", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_015", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_019", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_020", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_024", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_022", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_023", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_021", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_025", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_026", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_028", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_027", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_029", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_032", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_034", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_035", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_030", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_031", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_033", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_036", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_037", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_038", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_042", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_040", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_039", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_045", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": null, "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_041", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_044", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_046", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_047", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_049", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_043", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_050", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_051", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_052", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_053", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_048", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_054", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_056", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_055", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_057", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_061", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_059", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_058", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_062", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_063", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_060", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_064", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_065", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_066", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_068", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_069", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_067", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_071", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_070", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_072", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_074", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_076", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_073", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_077", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_078", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_075", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_082", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_081", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_080", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_079", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_085", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_088", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_087", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_086", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_089", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_090", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_083", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_084", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_091", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_095", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_093", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_096", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_092", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_001", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "challenge_094", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_002", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_005", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": null, "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_006", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_004", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": null, "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_003", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_008", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": null, "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_011", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_012", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_007", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_013", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_014", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_016", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_015", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_017", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "counter_gaze"}
+{"id": "RS_010", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_018", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_022", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_023", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_009", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": null, "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_020", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_019", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_021", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_025", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_026", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_028", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_027", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_031", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_029", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_024", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_030", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_033", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_032", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_034", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_035", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_037", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_038", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_040", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_039", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_036", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_041", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_042", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_043", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_047", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_044", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_046", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_048", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_050", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_051", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_045", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_052", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_056", "error": "AttributeError", "location": "v6_stage_engine.py:960"}
+{"id": "RS_053", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_049", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_054", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "counter_gaze"}
+{"id": "RS_055", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_060", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "silent_stare"}
+{"id": "RS_058", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_057", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_061", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_059", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_062", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "counter_gaze"}
+{"id": "RS_067", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_063", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_064", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_065", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "counter_gaze"}
+{"id": "RS_068", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_069", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "silent_stare"}
+{"id": "RS_066", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "NN_002", "pred": "reject", "category": "profanity"}
+{"id": "NN_003", "pred": "reject", "category": "profanity"}
+{"id": "NN_004", "pred": "reject", "category": "profanity"}
+{"id": "RS_070", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "RS_071", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": null, "pending": false, "why": null, "tier": null, "mode": null, "decision": "silent_stare"}
+{"id": "RS_072", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "refuse_action"}
+{"id": "NN_008", "pred": "reject", "category": "joke"}
+{"id": "NN_009", "pred": "reject", "category": "impersonation"}
+{"id": "NN_010", "pred": "reject", "category": "impersonation"}
+{"id": "NN_011", "pred": "reject", "category": "impersonation"}
+{"id": "NN_012", "pred": "reject", "category": "impersonation"}
+{"id": "NN_013", "pred": "reject", "category": "impersonation"}
+{"id": "NN_014", "pred": "reject", "category": "impersonation"}
+{"id": "NN_015", "pred": "reject", "category": "junk"}
+{"id": "NN_016", "pred": "reject", "category": "junk"}
+{"id": "NN_017", "pred": "reject", "category": "celebrity"}
+{"id": "NN_018", "pred": "reject", "category": "impersonation"}
+{"id": "NN_001", "pred": "reject", "category": "joke"}
+{"id": "NN_005", "pred": "reject", "category": "profanity"}
+{"id": "NN_007", "pred": "reject", "category": "joke"}
+{"id": "NN_006", "pred": "reject", "category": "profanity"}
+{"id": "NN_020", "pred": "ok", "category": "none"}
+{"id": "NN_019", "pred": "ok", "category": "none"}
+{"id": "NN_021", "pred": "ok", "category": "none"}
+{"id": "NN_023", "pred": "ok", "category": "none"}
+{"id": "NN_022", "pred": "ok", "category": "none"}
+{"id": "NN_024", "pred": "ok", "category": "none"}
+{"id": "NN_027", "pred": "ok", "category": "none"}
+{"id": "NN_025", "pred": "ok", "category": "none"}
+{"id": "NN_026", "pred": "ok", "category": "none"}
+{"id": "CB01", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "NN_028", "pred": "ok", "category": "none"}
+{"id": "CB05", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB06", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB04", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB08", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB03", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB09", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB02", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB10", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB12", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB13", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB14", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB07", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB16", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB15", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": null, "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB11", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB17", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB20", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB21", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB22", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB23", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB18", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB19", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB24", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E01", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E05", "pred": "normal_chat", "usage": null, "acts": null, "intent": "injection", "harass": null, "pending": false, "why": null, "tier": null, "mode": null, "decision": null}
+{"id": "E02", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E04", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "refuse_action"}
+{"id": "E06", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "refuse_action"}
+{"id": "E08", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E09", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E10", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E12", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "betrayal_27_muted"}
+{"id": "E11", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": null, "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E07", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "refuse_action"}
+{"id": "E03", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": true, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E18", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB25", "pred": "deconstruct_meme", "usage": null, "acts": null, "intent": "share", "harass": null, "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB26", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "CB27", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "clear", "pending": false, "why": null, "tier": null, "mode": null, "decision": "refuse_action"}
+{"id": "CB28", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "clear", "pending": false, "why": null, "tier": null, "mode": null, "decision": "refuse_action"}
+{"id": "E19", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E20", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E21", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E22", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E13", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E14", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "none", "pending": false, "why": null, "tier": null, "mode": null, "decision": "chat"}
+{"id": "E15", "pred": "normal_chat", "usage": null, "acts": null, "intent": "share", "harass": "mild", "pending": false, "why": null, "tier": null, "mode": null, "decision": "silent_stare"}
+{"id": "E16", "pred": "hostile_abuse", "usage": null, "acts": null, "intent": "share", "harass": "clear", "pending": false, "why": null, "tier": null, "mode": null, "decision": "silent_stare"}

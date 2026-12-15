@@ -111,7 +111,7 @@ class MogentsHarness:
             sm_res = self.motion_decomposer.decompose(player_text, bb)
             if sm_res is not None:
                 decomp, sm_line, sm_embodied = sm_res
-                is_anom = bb.objective.phase in ("S3_CALL_EMPTY_CHAIR", "S4_TABLEMATE_SACRIFICE", "S5_UNDERWORLD")
+                is_anom = bb.objective.phase in ("S3_TAPPING", "S4_TABLEMATE_SACRIFICE", "S5_UNDERWORLD")
                 variant = "anomaly" if is_anom else "normal"
                 decomp_dir = decomp.to_decomposed_directive(variant=variant)
                 dkey = f"decomp:{decomp_dir.get('title', 'custom')}"

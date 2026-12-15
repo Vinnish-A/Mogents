@@ -2,8 +2,8 @@
 {"id": "RS_002", "track": "stream_chat", "category": "horror_shield", "context": ["[环境] 窗外突然一声鸡叫，寞寞肩膀抖了一下但眼睛没离开屏幕", "小满: 继续写吧"], "input": "卧槽刚才帧数是不是变低了 非战斗人员快撤离", "expected": "deconstruct_meme"}
 {"id": "RS_003", "track": "stream_chat", "category": "horror_shield", "context": ["[私聊] 27: 你翻到868天回放后半段按暂停 看她椅子后面"], "input": "富强民主文明和谐 自由平等公正法治", "expected": "deconstruct_meme"}
 {"id": "RS_004", "track": "stream_chat", "category": "horror_shield", "context": ["[画面] 左后方缩短的窗帘底部好像往屋里鼓起了一块"], "input": "大威天龙 世尊地藏 急急如律令", "expected": "deconstruct_meme"}
-{"id": "RS_005", "track": "stream_chat", "category": "horror_shield", "context": ["芝士焗饭: 外卖放一楼铁门外了 我开着连麦下去拿一趟"], "input": "全体起立 准备吃席 我坐小孩那桌", "expected": "deconstruct_meme"}
-{"id": "RS_006", "track": "stream_chat", "category": "horror_shield", "context": ["芝士焗饭: 你们帮我盯着点屏幕 我进楼梯间了"], "input": "经典恐怖片立flag 单独下楼拿外卖的活不过三分钟", "expected": "deconstruct_meme"}
+{"id": "RS_005", "track": "stream_chat", "category": "horror_shield", "context": ["芝士焗饭: 太饿了，下去拿个外卖，很快回来"], "input": "全体起立 准备吃席 我坐小孩那桌", "expected": "deconstruct_meme"}
+{"id": "RS_006", "track": "stream_chat", "category": "horror_shield", "context": ["芝士焗饭: 太饿了，下去拿个外卖，很快回来"], "input": "经典恐怖片立flag 单独下楼拿外卖的活不过三分钟", "expected": "deconstruct_meme"}
 {"id": "RS_007", "track": "stream_chat", "category": "horror_shield", "context": ["[环境] 钢琴曲播完了，房间里只剩雨声，公屏没人说话"], "input": "BGM怎么突然停了 把害怕打在公屏上", "expected": "deconstruct_meme"}
 {"id": "RS_008", "track": "stream_chat", "category": "horror_shield", "context": ["[画面] 寞寞停下笔，慢慢抬起头直视镜头"], "input": "这波必有Jump Scare 我先把耳机摘一半", "expected": "deconstruct_meme"}
 {"id": "RS_009", "track": "stream_chat", "category": "horror_shield", "context": ["[画面] 路人重连：她刚才一直在座位上吗？那门外那个是谁？"], "input": "南无加特林菩萨 六根清净贫铀弹 物理超度", "expected": "deconstruct_meme"}

@@ -184,7 +184,7 @@ class PublicTurn:
     context: str
     output_rules: str
     addressee: str = ""
-    allow_omen: bool = False
+    omen_usage: str = ""
 
 
 @dataclass(frozen=True)
@@ -469,7 +469,7 @@ class V6SessionEngine:
             working.qbox_positions = sorted(set(working.qbox_positions) | positions)
             working.qbox_closed = len(working.qbox_positions) >= 2
         closed = channel == "qbox" and working.qbox_closed
-        mockery = mocks_ritual(clean_text)
+        mockery = room is None and mocks_ritual(clean_text)
         if closed or subject or mockery:
             decision = "qbox_closed" if closed else "qbox_reply" if channel == "qbox" else "chat"
             lines = [] if closed else [refuse_solution(clean_text, act, speaker)]
@@ -957,21 +957,22 @@ class V6SessionEngine:
             if proprio_forced_fb:
                 fallback_line = proprio_forced_fb
 
-            anaphoric_act = self.proprio_ledger.resolve_anaphoric_action(clean_text) if ANAPHORIC_REPEAT_RE.search(clean_text) else None
-            if anaphoric_act and act <= 2:
-                m_code, m_label = anaphoric_act
+            ledger = self.proprio_ledger
+            if (act <= 2 and paid and ANAPHORIC_REPEAT_RE.search(clean_text)
+                    and ledger.last_motion_zh in ledger.learned_action_titles.values()):
+                m_code, m_label = ledger.last_motion_code, ledger.last_motion_zh
                 route_tier = f"tier2_proprio:anaphoric_repeat:{m_code}"
                 motion_code = m_code
                 context_cue = f"观众让你把刚才做过的『{m_label}』再来一遍：熟门熟路不用再看副屏学，随口自然应一句刚不才给你比划过吗（13字内）。"
                 fallback_line = "刚不才给你比划过一遍吗，那再来一次"
-            elif act == 2 and re.search(r"(凉透|心拔凉|红温|CPU干烧)", clean_text):
+            elif room is None and act == 2 and re.search(r"(凉透|心拔凉|红温|CPU干烧)", clean_text):
                 allow_two_bubbles = False
                 route_tier = "tier2_omen:thermal_lamp_shift"
                 effectors.append("lamp_cold_out")
                 motion_code, visage_id = "C13", "gaze_curious"
                 context_cue = "观众刷凉透了梗（此时台灯还亮着，6秒后才会灭，勿提灯灭！），用一句连贯短句顺着『凉』字平淡接话（9字内）。"
                 fallback_line = "凉一点正好不用吹了"
-            elif act == 2 and re.search(r"(开麦|曼波|哑巴|唱首)", clean_text):
+            elif room is None and act == 2 and re.search(r"(开麦|曼波|哑巴|唱首)", clean_text):
                 allow_two_bubbles = False
                 route_tier = "tier2_omen:mic_ghost_meter"
                 effectors.append("mic_ghost_meter")
@@ -1014,7 +1015,7 @@ class V6SessionEngine:
         sys_prompt = rules + "\n" + actor_card(speaker, act)
         if room:
             sys_prompt += "\n" + room.output_rules
-            if room.allow_omen:
+            if room.omen_usage:
                 sys_prompt += "\n" + OMEN_OUTPUT_RULE
         prev_own = working.own_recent_lines.get(speaker, [])[-3:]
         win_ctx = working.channel_windows.get(out_ch, [])[-3:] if out_ch != "qbox" else []
@@ -1045,7 +1046,7 @@ class V6SessionEngine:
                 system_prompt=sys_prompt,
                 user_prompt=user_prompt,
                 temperature=0.15 if channel == "qbox" else 0.35,
-                max_tokens=(340 if room.allow_omen else 240) if room else (85 if channel == "qbox" else 95),
+                max_tokens=(340 if room.omen_usage else 240) if room else (85 if channel == "qbox" else 95),
                 json_mode=True,
                 disable_thinking=True,
             )

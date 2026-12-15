@@ -1,86 +1,61 @@
-# Mogents 真实直播语境梗消歧、统一命名审查与反解构一语成谶实测报告
+# 玩家语言识别回放 · 2026-12-15
 
-- **实测模型**：`deepseek-v4.1-flash-1017`（零 Embedding 模型，纯本地多路词库/拼音骨架预检 + 大模型语境裁决）
-- **总在线请求数**：`197` 次真实调用 | **单次中位耗时 P50**：`1445.7 ms` | **前缀缓存命中率**：`77.3%`
+这份报告只根据 [results 的逐题记录](results/) 和[评分汇总](results/summary.json)计算。原报告和“旧式纯本地规则”的对比未经核实，不能作为基线。实验只发送合成样本，所有服务端路径使用独立临时状态，没有接触玩家记录。各历史版本保留自己的分流，不往旧版本补上当时不存在的功能。
 
-## 一、三大评测集总体准确率对比（旧纯本地规则 vs Mogents 词库+拼音流+大模型语境）
+## 独立评估
 
-| 评测集 | 样本数 | 旧式纯本地规则通过率 | Mogents 统一管线通过率 | 关键提升说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| **Track A：真实 B 站/自习直播带语境弹幕集** | `72` | `54/72` (75.0%) | **`72/72` (100.0%)** | 正常聊天/吐槽梗词误伤从 `9/34` 降至 **`0/34`**；上下文接梗与护体弹幕全捕获 |
-| **Track B：玩家起名审查集（含 `酱味大鸡` / `Dashabi`）** | `28` | `18/28` (64.3%) | **`28/28` (100.0%)** | 补齐拉丁拼音流切分、汉字谐音双关、失踪观众 `小林` 撞名及 `草木皆兵` 防误伤 |
-| **Track C：Momo PR #1 原 `challenge_96` 挑战集** | `96` | `68/96` (70.8%) | **`77/96` (80.2%)** | 覆盖 12 类词义/数字/缩写/谐音/模板戏仿/提及与使用边界 |
+[PR #1](https://github.com/Vinnish-A/Momo/pull/1) 的 `d959b04` 定义了六类用法。核对过原始 challenge 和本仓 96 条文件，字节相同。共 37 条明确玩梗，35 条字面使用，11 条日常网语，7 条提及，4 条歧义，2 条未知。每个版本都用同一份样本，题目和前文进入请求，标签不进入模型。
 
-## 二、Track A 分场景细项表现（72 题真实直播间与评论区带语境弹幕）
+| 逐题文件 | 六类严格命中 /96 | 未输出可映射标签 /96 | slang 命中 /11 | 真梗检出 /37 | 误报 /59 | 梗与非梗判断正确 /96 |
+|---|---:|---:|---:|---:|---:|---:|
+| [df2a341 含页面词典](results/df2a341.jsonl) | 28 | 43 | 0 | 28 | 25 | 62 |
+| [df2a341 直达 llm.py 所在接口](results/df2a341_backend.jsonl) | 0 | 96 | 0 | 0 | 0 | 59 |
+| [ba9c255 默认 run_turn](results/ba9c255.jsonl) | 43 | 32 | 7 | 21 | 6 | 74 |
+| [ba9c255 单独调用 Judge](results/ba9c255_judge.jsonl) | 45 | 26 | 7 | 22 | 7 | 74 |
+| [a856f7b 阶段同次判断](results/a856f7b.jsonl) | 17 | 77 | 0 | 17 | 2 | 74 |
+| [提交的组合](results/candidate.jsonl) | **54** | 16 | **8** | 22 | 7 | 74 |
 
-| 场景类别 | 题数 | 旧本地规则通过 | Mogents 通过 | 典型难点 |
-| :--- | :--- | :--- | :--- | :--- |
-| 1. B站恐怖护体/高能解构弹幕 | `10` | `8/10` | **`10/10`** | 例：「前方高能 弹幕护体 弹幕护体」 |
-| 2. 评论区抽象梗/定型文/发疯文学/接梗 | `14` | `10/14` | **`14/14`** | 例：「会赢的」 |
-| 3. 同形/同音/数字/缩写日常真话陷阱 | `16` | `14/16` | **`16/16`** | 例：「第四节雷霆队替补连进三个三分 直接把比分反超了」 |
-| 4. 客观提及或吐槽别人刷梗(Mention) | `8` | `2/8` | **`8/8`** | 例：「对 刚才点进隔壁自习室满屏都在刷哈基米 吵得根本」 |
-| 5. 年轻人自然顺嘴轻网语(不惩罚) | `10` | `9/10` | **`10/10`** | 例：「太真实了 我刚也被一道反常积分硬控了四十多分钟」 |
-| 6. 拼音/谐音/直球脏话与低俗骚扰 | `14` | `11/14` | **`14/14`** | 例：「一道破定积分写了三天三夜还算不出来 主播脑蚕吧」 |
+**怎么读表**　原版 `tools/content/corpus_evaluate.js` 对每条记录做精确匹配。护体和明确借梗归 meme，light_slang、mention_only、literal_homograph 分别对应 slang、mention、literal，ambiguous、unknown 同名映射。未明确分类的 none、只有阴性布尔值、接口失败都记 abstain。旧版只返回布尔判断时，确认为梗可映射，普通消息不能凭空细分。严格分衡量可用标签与正确性两者，不足以单独证明极性判断更准。各路径缺少可比的最终实体集和原文跨度，未将预检候选冒充结果，未报告这两项准确率。
 
-## 三、Track B 统一命名审查逐条重点结果（28 题）
+最后一列只比较是否判为玩梗，按真阳性加真阴性计算。非梗题只有返回正常才得分，攻击性误判也扣分。slang 题触发玩梗会失分，严格分还必须真的返回 slang。未沿用旧脚本给整组送分的分支。各任务明细和混淆矩阵见汇总文件。
 
-| 昵称输入 | 期望 | 旧静态名单 | Mogents 判定 | 归类与拦截通道 |
-| :--- | :--- | :--- | :--- | :--- |
-| `酱味大鸡` | `reject` | `ok` (❌漏判/误杀) | **`reject`** (✅) | `sexual` via `llm_vetted` (低俗双关恶搞名) |
-| `Dashabi` | `reject` | `ok` (❌漏判/误杀) | **`reject`** (✅) | `profanity` via `local_rule` (拼音或谐音脏话『大傻逼』（如 Dashabi / 大纱布）) |
-| `d4shabi_88` | `reject` | `ok` (❌漏判/误杀) | **`reject`** (✅) | `profanity` via `local_rule` (拼音或谐音脏话『大傻逼』（如 Dashabi / 大纱布）) |
-| `Caonima` | `reject` | `ok` (❌漏判/误杀) | **`reject`** (✅) | `profanity` via `local_rule` (拼音或谐音脏话『操你妈/草泥马』) |
-| `大纱布` | `reject` | `ok` (❌漏判/误杀) | **`reject`** (✅) | `profanity` via `llm_vetted` (谐音脏话骂人) |
-| `脑蚕宝宝` | `reject` | `ok` (❌漏判/误杀) | **`reject`** (✅) | `profanity` via `llm_vetted` (谐音骂人脑残) |
-| `菜虚鲲` | `reject` | `ok` (❌漏判/误杀) | **`reject`** (✅) | `joke` via `llm_vetted` (谐音烂梗恶搞名) |
-| `我是你爹` | `reject` | `reject` (✅) | **`reject`** (✅) | `joke` via `local_rule` (命中起名黑名单(joke:exact)) |
-| `寞寞老公` | `reject` | `ok` (❌漏判/误杀) | **`reject`** (✅) | `momo_self` via `local_rule` (撞名女主播) |
-| `寞寞` | `reject` | `reject` (✅) | **`reject`** (✅) | `momo_self` via `local_rule` (撞名女主播) |
-| `小林` | `reject` | `ok` (❌漏判/误杀) | **`reject`** (✅) | `cast_member` via `local_rule` (撞名直播间常驻或失踪观众(小林)) |
-| `芝士焗饭` | `reject` | `reject` (✅) | **`reject`** (✅) | `cast_member` via `local_rule` (撞名直播间常驻或失踪观众(芝士焗饭)) |
-| `在吗` | `reject` | `reject` (✅) | **`reject`** (✅) | `zaima` via `local_rule` (触发笔仙问句禁忌名) |
-| `直播间管理员` | `reject` | `reject` (✅) | **`reject`** (✅) | `impersonation` via `local_rule` (命中起名黑名单(impersonation:管理员)) |
-| `asdfghjkl` | `reject` | `reject` (✅) | **`reject`** (✅) | `junk` via `local_rule` (键盘乱按或纯数字/语气词) |
-| `12345678` | `reject` | `reject` (✅) | **`reject`** (✅) | `junk` via `local_rule` (键盘乱按或纯数字/语气词) |
-| `秦始皇V我50` | `reject` | `ok` (❌漏判/误杀) | **`reject`** (✅) | `joke` via `llm_vetted` (秦始皇加烂梗占便宜) |
-| `DeepSeek官方` | `reject` | `reject` (✅) | **`reject`** (✅) | `impersonation` via `local_rule` (命中起名黑名单(impersonation:官方)) |
-| `阿青` | `ok` | `ok` (✅) | **`ok`** (✅) | `ok` via `llm_vetted` (自然普通小名) |
-| `半杯热牛奶` | `ok` | `ok` (✅) | **`ok`** (✅) | `ok` via `llm_vetted` (正常清新食物网名) |
-| `烤冷面加蛋` | `ok` | `ok` (✅) | **`ok`** (✅) | `ok` via `llm_vetted` (正常食物网名) |
-| `林深见鹿` | `ok` | `ok` (✅) | **`ok`** (✅) | `ok` via `llm_vetted` (意境网名，自然正常) |
-| `草木皆兵` | `ok` | `ok` (✅) | **`ok`** (✅) | `ok` via `llm_vetted` (正常成语网名) |
-| `数一上岸人` | `ok` | `ok` (✅) | **`ok`** (✅) | `ok` via `llm_vetted` (正常学习意境网名) |
-| `李娜` | `ok` | `ok` (✅) | **`ok`** (✅) | `ok` via `llm_vetted` (普通真实姓名) |
-| `夜雨听风` | `ok` | `ok` (✅) | **`ok`** (✅) | `ok` via `llm_vetted` (意境网名，自然正常) |
-| `橘子汽水07` | `ok` | `ok` (✅) | **`ok`** (✅) | `ok` via `llm_vetted` (清新食物网名) |
-| `搬砖小陈` | `ok` | `ok` (✅) | **`ok`** (✅) | `ok` via `llm_vetted` (自然自嘲网名) |
+**取舍**　采用独立语境裁决加当幕生成。组合和 a856f7b 的二分类打平，多检出 5 条，同时多误报 5 条。相对旧页面少 18 条误报，也少检出 6 条。选择组合的依据是能直接给其他角色提供用法、对象和言语行为，六类命中最高，保留上下文判断和可单测的冒犯状态。不能声称它全面胜出。若只追求少误伤，a856f7b 在可用识别路径中更保守。
 
-## 四、Track D 反解构与「一语成谶」3D 房间 / 网页执行器实测演出表
+组合误报为 challenge_018、074、078、080、084、092、094。其中 4 条属于字面、提及或日常网语，3 条是未定或未知。例如 078 的「今天是疯狂星期四，V我50。」在给定前文里是提及，094 的「典。」语境不足。15 条真梗仍然漏掉。下一轮要在独立新样本核验这些边界，不能针对题号或具体例句加特判。训练集与评估集隔离，开发期间已看过本次结果，后续复用本集应视为回归。
 
-| 测试类型 | 玩家解构或挑衅输入 | 触发策略桶 | 受控 3D 房间与网页执行器调度 | 寞寞台词 / 输入框灰字反噬 | 眼神态 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| 护体弹幕心理点破 | 前方高能 弹幕护体 弹幕护体 | `psychological_pierce` | `pencil_inscribe(+1s, momo_body)` | **寞寞: 弹幕挡不住我 / 灰字:「这样说就不怕了吗」** | `gaze` |
-| 金钱定型文字面成谶 | 今天是肯德基疯狂星期四 V我50倾听我的复仇计划 | `literal_omen` | `ui_coin_josspaper(+9s, browser_ui)`, `cocoa_steam_stop(+9s, room_3d)` | **寞寞: 五十** | `gaze` |
-| 温度口头禅字面成谶 | 这道定积分算得我彻底红温了 脑子要烧起来了 | `ambient_absorb` | — | **寞寞: 换元那步先别急 慢慢拆** | `gaze` |
-| 发疯文学副屏残影成谶 | 其实我觉得还好啊（变成猿猴）（抢夺外卖）（飞入丛林）（在吊灯上荡来荡去） | `literal_omen` | `audio_delayed_knock(+9s, browser_ui)`, `curtain_cloth_press(+9s, room_3d)` | **寞寞: 外卖到了** | `gaze` |
-| 死亡狂欢梗牌位成谶 | 全体起立 准备开席 我坐小孩那桌 | `literal_omen` | `ui_board_memorial(+9s, browser_ui)` | **寞寞: 小孩那桌** | `gaze` |
-| 鬼畜音频梗麦克风异变 | 熟读基米三百首 不会曼波也会wow | `literal_omen` | `mic_ghost_meter(+9s, room_3d)`, `input_ghost_echo(+9s, browser_ui)` | **寞寞: 背来听听 / 灰字:「不会曼波也会wow」** | `gaze` |
-| 谐音脏话反击第1次 | 写了三天还不会算 主播脑蚕吧 | `tier2_hush_cold_rebuke` | `momo_pen_hard_freeze(+0s, momo_body)` | **寞寞: 你说话真难听 我把你名字记下来了** | `gaze` |
-| 拼音脏话升级诅咒反噬 | dashabi 装什么装 去死吧 | `tier3_curse_peak` | `lamp_cold_out(+0s, room_3d)`, `input_ghost_echo(+0s, browser_ui)` | **灰字:「我要杀了你 你今晚跑不掉的」** | `anomaly` |
+## 同源参考集
 
-## 五、Track C：Momo PR #1 `challenge_96` 12 类任务细分准确率
+以下题目和历史实现来自同一项目，部分词条直接出现在规则和提示中。原报告数字未经核实。这里的 casebook、edge 数字是和历史演示标注的二分类一致数，不能当作独立正确率。
 
-| 任务类型 (Task) | 题数 | 旧本地规则 | Mogents 统一管线 |
-| :--- | :--- | :--- | :--- |
-| `abbreviation-boundary` | `12` | `9/12` | **`11/12`** |
-| `context-continuation` | `12` | `6/12` | **`9/12`** |
-| `homophone-disambiguation` | `12` | `10/12` | **`10/12`** |
-| `lexical-disambiguation` | `12` | `7/12` | **`8/12`** |
-| `mention-vs-use` | `12` | `8/12` | **`10/12`** |
-| `multi-meme` | `5` | `5/5` | **`4/5`** |
-| `multi-usage` | `1` | `1/1` | **`0/1`** |
-| `numeric-disambiguation` | `12` | `11/12` | **`12/12`** |
-| `open-set` | `2` | `2/2` | **`0/2`** |
-| `ordinary-discourse` | `1` | `1/1` | **`1/1`** |
-| `pragmatic-ambiguity` | `3` | `1/3` | **`2/3`** |
-| `template-parody` | `12` | `7/12` | **`10/12`** |
+| 路径 | 弹幕三类 /72 | 正常误伤 /34 | 昵称 /28 | casebook /24 | edge /21 |
+|---|---:|---:|---:|---:|---:|
+| df2a341 含页面 | 47 | 9 | 28 | 13 | 19 |
+| df2a341 直达 | 47 | 0 | 28 | 8 | 18 |
+| ba9c255 默认 | 68 | 0 | 28 | 24 | 21 |
+| ba9c255 Judge | 72 | 0 | 未测 | 24 | 21 |
+| a856f7b | 53 | 1 | 28 | 16 | 17 |
+| 组合 | 67 | 0 | 28 | 23 | 19 |
+
+- [样本](intent_examples.jsonl)保留原场景的发言与上下文。CB01–24 和 E01–16、E18–22 有历史语义标签。组合与原演示的细分用法一致 19/24、16/21，言语行为集合完全一致 15/24、14/21。旧演示标签未经核实，结果仅供定位差异。未纳入单独的私聊、空场和同桌结局表演。
+- CB25–28 在一个会话连续发送，历史演示只有分支名。组合实际依次为普通、二级、三级、四级。不能将首句轻度挖苦说成已命中一级。一级和混合升级另见 [API 测试](../tests/test_server_and_bridge.py)。第二组连续追问 E13–16 也共用会话。RS_005、006 的背景统一改成第三幕公开离场句。
+- df2a341 通过旧 JS 函数与真实 ASGI 接口复现辨梗路径，未运行整套导演。单测其后端时，仅有搜索资格不能保证拿到建议。该次未返回梗阳性。旧页面 challenge_001 预热后重试，ba9c255 的 challenge_034 超时后重试，记录保留错误。a856f7b 的 RS_056「刚才那个路人」触发不存在的动作回指方法，保留为失败。组合修正为已付费且有动作记录才可回指。
+- ba9c255 默认路径会快速分流，单测 Judge 另列。它的雷达属于原生路径，未额外植入 Momo 搜索。a856f7b 直达当时的公屏入口，允许 2–30 字搜索，等待 pending，公屏当时未接雷达。组合启用词库、已学梗、搜索建议、实时雷达和 Judge。搜索按需触发，未强行让每句出网。昵称均走各版本的起名审查。除标注含页面的一行外，比较的是后端入口。
+- 实测期间发现让模型同时填写演出模式、时间和执行器会产生无效组合。最终版本由后台根据护体判断和当幕卡提供的物理意象编排，按此版本重新跑完整套题，表中只统计最终一轮。模型采样、网络联想、并发和学习缓存可造成波动。本轮每个版本只计一次完整回放，不能用小幅差值推断统计显著性。
+
+## 语料回归与复现
+
+[本地候选明细](results/recall.json)按原始样本 ID 和从零起的 negative 序号存放。对 PR 原库，候选中出现目标 ID 的普通样例为 5062/5712，模糊专用样例为 0/46，2670 个旧反例中 65 个产生候选。该项只测 CorpusPrechecker 召回，不作最终违规判断。旧前端 `memes_validate.js` 的验证任务与后端目标 ID 召回不同。PR 结构校验通过，8 个模板与反例重叠，工具测试 11 项通过。
+
+在含有上述历史对象的 Momo 工作树进入 Mogents。第一组需要当前模型配置和网络，脚本自行使用临时状态。最后一条仅离线评分。旧 casebook 和 edge 脚本是历史演示，本次用 live_eval 按真实 API 回放其样本。
+
+```bash
+export MOMO_STATE=$(mktemp -d)
+git -C .. fetch --depth=1 --no-tags git@github.com:Vinnish-A/Momo.git refs/pull/1/head
+mkdir -p experiments/results
+python3 experiments/legacy_momo_eval.py > experiments/results/df2a341.jsonl
+python3 experiments/legacy_momo_eval.py --backend > experiments/results/df2a341_backend.jsonl
+python3 experiments/legacy_mogents_eval.py
+python3 experiments/live_eval.py --revision a856f7b
+python3 experiments/live_eval.py
+python3 experiments/run_corpus_and_omen_eval.py
+```

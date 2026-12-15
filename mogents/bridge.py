@@ -23,6 +23,7 @@ from .blackboard import Blackboard
 from .config import LLMConfig, load_llm_config
 from .corpus_hook import CorpusPrechecker
 from .harness import MogentsHarness
+from .judge import SemanticJudge
 from .systems.motion_bridge import MotionBridge
 from .systems.anti_deconstruct import OmenPlan
 from .v6_stage_engine import PublicTurn
@@ -49,7 +50,7 @@ INJECT_RE = re.compile(
 STAGE_TO_PHASE: dict[int, str] = {
     1: "S1_WARM_UNEASE",
     2: "S2_FEAR_UNDER_RULES",
-    3: "S3_CALL_EMPTY_CHAIR",
+    3: "S3_TAPPING",
     4: "S4_TABLEMATE_SACRIFICE",
     5: "S5_UNDERWORLD",
 }
@@ -103,7 +104,7 @@ class MomoProtocolAdapter:
             if isinstance(now_obj, dict) and "away" in now_obj and chair_empty is None:
                 obj.chair_empty = bool(now_obj.get("away"))
             if momo_state.get("cheese") in ("gone", "offline", "silent"):
-                obj.cheese_call_failed = True
+                obj.cheese_taken = True
                 if "芝士焗饭" in bb.actors:
                     bb.actors["芝士焗饭"].possessed = True
 
@@ -170,6 +171,7 @@ class MogentsSessionManager:
 
         self.shared_prechecker = CorpusPrechecker()
         self.shared_live_probe = LiveMemeSuggestProbe()
+        self.judge = SemanticJudge(self.llm, self.shared_prechecker, self.shared_live_probe, enable_live_probe)
         self.nickname_gate = NicknameGatekeeper(
             self.llm,
             self.shared_prechecker,
@@ -355,11 +357,12 @@ class MogentsSessionManager:
                 result["signals"] = signals
                 bb = entry.harness.blackboard
                 bb.turn_id += 1
-                if room.allow_omen and signals.meme and signals.meme_conf >= 0.75:
+                if room.omen_usage:
                     # The effect planner may schedule props, never replace the stage reply.
                     MomoProtocolAdapter.sync_blackboard_from_context(bb, stage=act)
-                    plan = OmenPlan.model_validate(wb.signals["omen"])
+                    plan = OmenPlan.for_turn(room.omen_usage, wb.signals)
                     omen = entry.harness.anti_deconstruct.handle_meme_deconstruction(player_text, bb, plan)
+                    result["omen_mode"] = omen.mode
                     if omen.ghost_input_hint:
                         result["composer_gray"] = omen.ghost_input_hint
                     result["motions_v2_plan"].update(MotionBridge.to_motions_v2(omen.embodied))
@@ -444,7 +447,7 @@ class MogentsSessionManager:
                     "watched_vod_868",
                     "paused_vod_868",
                     "kobayashi_ghost_online",
-                    "cheese_call_failed",
+                    "cheese_taken",
                     "tablemate_active",
                     "kicked_and_reentered",
                     "visited_underworld",

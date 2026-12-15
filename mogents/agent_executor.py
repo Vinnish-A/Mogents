@@ -468,7 +468,7 @@ class MonetAgentExecutor:
         if bool(env["allow_player_action_override"]) and player_text.strip():
             temp_bb = Blackboard(seed=1030)
             if act >= 3:
-                temp_bb.objective.phase = "S3_CALL_EMPTY_CHAIR"
+                temp_bb.objective.phase = "S3_TAPPING"
             act_match = match_player_action_request(player_text, temp_bb, allow_generic_fallback=False)
             if act_match is None and ANAPHORIC_REPEAT_RE.search(player_text):
                 last_m = next((k for k in reversed(list(eff_ledger.learned_action_titles)) if k.startswith("M")), None)

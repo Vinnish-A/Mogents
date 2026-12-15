@@ -31,7 +31,6 @@ TIEBA_CLICHE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("dafeiyu_slang", re.compile(r"(家人们谁懂|家人们|太有画面感了?|深深打动了我|狠狠共情|属于是|一整个.{1,6}住|绝绝子|泰裤辣|尊嘟假嘟)")),
 )
 
-DEFAULT_FORBIDDEN_FAREWELL_RE = re.compile(r"(拜拜|再见|886|下次再来|先下了)")
 BLUNT_SPOILER_RE = re.compile(
     r"(笔仙|两个人一起送|一起送(她|它|走)|我帮你送|通关|攻略|隐藏结局|A结局|B结局|C结局|Ω结局|纯白终章|第一步你应该|系统提示)"
 )
@@ -93,13 +92,6 @@ def bad_line(text: str) -> bool:
     ))
 
 
-def _build_taboo_re(policy: PunctuationPolicy) -> re.Pattern[str]:
-    if not policy.taboo_words:
-        return DEFAULT_FORBIDDEN_FAREWELL_RE
-    escaped = [re.escape(w) for w in (*policy.taboo_words, "下次再来") if w]
-    return re.compile("(" + "|".join(dict.fromkeys(escaped)) + ")")
-
-
 @dataclass
 class LintDiagnostics:
     original: str
@@ -121,7 +113,6 @@ def audit_chinese_naturalness(
         return issues
 
     policy = policy_override or get_persona_spec(actor_name).policy
-    taboo_re = _build_taboo_re(policy)
 
     if BANNED.search(s):
         issues.append("ai_flavor:banned")
@@ -145,8 +136,6 @@ def audit_chinese_naturalness(
         issues.append("style:tilde_or_emoji")
     if STAGE_BRACKET_RE.search(s):
         issues.append("style:stage_direction_brackets")
-    if taboo_re.search(s):
-        issues.append("lore:forbidden_farewell")
     if BLUNT_SPOILER_RE.search(s):
         issues.append("lore:blunt_spoiler")
     if len(s) > policy.max_chars + 6:
@@ -193,13 +182,6 @@ class ChineseSurfaceLinter:
         s = STAGE_BRACKET_RE.sub("", s)
         s = EMOJI_OR_KAOMOJI_RE.sub("", s)
         s = s.replace("**", "").replace("*", "").replace("`", "")
-
-        taboo_re = _build_taboo_re(policy)
-        if taboo_re.search(s):
-            s = taboo_re.sub("早点睡", s)
-
-        s = re.sub(r"^(关于你问的[^，, ]*[，, ]*|针对你的问题[，, ]*)", "", s)
-        s = re.sub(r"进行了一个?([^，,。！？\s]{2,4})", r"\1了一下", s)
 
         if policy.allow_lone_period and s == "。":
             return LintDiagnostics(original=raw, cleaned="。", violations=violations)

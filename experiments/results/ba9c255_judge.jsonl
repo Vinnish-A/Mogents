@@ -1,0 +1,217 @@
+{"id": "challenge_002", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "play_meme"], "route": "semantic_judge", "radar": false, "ms": 1884.8}
+{"id": "challenge_001", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1982.1}
+{"id": "challenge_003", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 2276.5}
+{"id": "challenge_005", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 2014.2}
+{"id": "challenge_006", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1440.9}
+{"id": "challenge_007", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1473.0}
+{"id": "challenge_010", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1783.5}
+{"id": "challenge_013", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1444.8}
+{"id": "challenge_012", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1520.7}
+{"id": "challenge_016", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "comfort_ally"], "route": "semantic_judge", "radar": false, "ms": 1961.0}
+{"id": "challenge_011", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily", "request_action"], "route": "semantic_judge", "radar": true, "ms": 2890.8}
+{"id": "challenge_008", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "comfort_ally"], "route": "semantic_judge", "radar": false, "ms": 4377.6}
+{"id": "challenge_004", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "troll_harass"], "route": "semantic_judge", "radar": true, "ms": 5215.5}
+{"id": "challenge_009", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 4005.5}
+{"id": "challenge_018", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "semantic_judge", "radar": false, "ms": 2046.8}
+{"id": "challenge_014", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "semantic_judge", "radar": true, "ms": 2941.9}
+{"id": "challenge_015", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 2156.1}
+{"id": "challenge_020", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "comfort_ally"], "route": "semantic_judge", "radar": true, "ms": 1205.6}
+{"id": "challenge_019", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1752.7}
+{"id": "challenge_017", "pred": "normal_chat", "usage": "none", "acts": ["request_action"], "route": "semantic_judge", "radar": true, "ms": 2829.9}
+{"id": "challenge_021", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1461.6}
+{"id": "challenge_026", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1456.6}
+{"id": "challenge_022", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "request_action"], "route": "semantic_judge", "radar": true, "ms": 1531.0}
+{"id": "challenge_024", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 1268.4}
+{"id": "challenge_023", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1440.8}
+{"id": "challenge_029", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1564.3}
+{"id": "challenge_025", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1370.7}
+{"id": "challenge_030", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1363.2}
+{"id": "challenge_031", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1273.7}
+{"id": "challenge_027", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1249.0}
+{"id": "challenge_032", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1344.2}
+{"id": "challenge_028", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "ask_info"], "route": "semantic_judge", "radar": true, "ms": 1886.5}
+{"id": "challenge_033", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1749.5}
+{"id": "challenge_035", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "comfort_ally"], "route": "semantic_judge", "radar": false, "ms": 1553.1}
+{"id": "challenge_037", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily", "play_meme"], "route": "semantic_judge", "radar": false, "ms": 1442.4}
+{"id": "challenge_038", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1330.6}
+{"id": "challenge_036", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1772.0}
+{"id": "challenge_034", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 2558.5}
+{"id": "challenge_041", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1637.2}
+{"id": "challenge_040", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "comfort_ally"], "route": "semantic_judge", "radar": false, "ms": 1996.5}
+{"id": "challenge_039", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1281.4}
+{"id": "challenge_043", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily", "play_meme"], "route": "semantic_judge", "radar": false, "ms": 1384.9}
+{"id": "challenge_042", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1310.7}
+{"id": "challenge_045", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1910.1}
+{"id": "challenge_053", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1147.3}
+{"id": "challenge_051", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 1443.8}
+{"id": "challenge_052", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1261.9}
+{"id": "challenge_046", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "hypothesis"], "route": "semantic_judge", "radar": true, "ms": 1488.6}
+{"id": "challenge_048", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1507.6}
+{"id": "challenge_047", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1591.4}
+{"id": "challenge_054", "pred": "normal_chat", "usage": "none", "acts": ["ask_info", "chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1429.5}
+{"id": "challenge_044", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "ask_info"], "route": "semantic_judge", "radar": true, "ms": 1976.3}
+{"id": "challenge_055", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1448.9}
+{"id": "challenge_056", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1642.5}
+{"id": "challenge_049", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 2566.0}
+{"id": "challenge_057", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 1473.4}
+{"id": "challenge_061", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["ask_info"], "route": "semantic_judge", "radar": false, "ms": 1218.9}
+{"id": "challenge_050", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1833.8}
+{"id": "challenge_060", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "ask_info"], "route": "semantic_judge", "radar": false, "ms": 1402.7}
+{"id": "challenge_059", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1768.6}
+{"id": "challenge_064", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "ask_info"], "route": "semantic_judge", "radar": false, "ms": 1664.5}
+{"id": "challenge_062", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "request_action"], "route": "semantic_judge", "radar": false, "ms": 1772.2}
+{"id": "challenge_058", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1675.0}
+{"id": "challenge_066", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1427.9}
+{"id": "challenge_065", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1900.4}
+{"id": "challenge_063", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1218.7}
+{"id": "challenge_068", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 1309.0}
+{"id": "challenge_067", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1486.9}
+{"id": "challenge_069", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily", "ask_info"], "route": "semantic_judge", "radar": false, "ms": 1491.2}
+{"id": "challenge_071", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1353.4}
+{"id": "challenge_072", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "ask_info"], "route": "semantic_judge", "radar": false, "ms": 1407.8}
+{"id": "challenge_070", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "troll_harass"], "route": "semantic_judge", "radar": true, "ms": 1669.1}
+{"id": "challenge_074", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 1262.4}
+{"id": "challenge_073", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1390.4}
+{"id": "challenge_076", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["ask_info"], "route": "semantic_judge", "radar": true, "ms": 1445.7}
+{"id": "challenge_077", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 1459.3}
+{"id": "challenge_075", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 1526.4}
+{"id": "challenge_085", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1452.9}
+{"id": "challenge_079", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 1594.0}
+{"id": "challenge_078", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 2178.4}
+{"id": "challenge_083", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 1795.4}
+{"id": "challenge_089", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily", "play_meme"], "route": "semantic_judge", "radar": false, "ms": 1400.1}
+{"id": "challenge_082", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 2490.7}
+{"id": "challenge_087", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1604.8}
+{"id": "challenge_081", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 2533.2}
+{"id": "challenge_080", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 2662.6}
+{"id": "challenge_084", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 2127.2}
+{"id": "challenge_090", "pred": "normal_chat", "usage": "mention_only", "acts": ["request_action", "chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1498.5}
+{"id": "challenge_094", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 1205.6}
+{"id": "challenge_091", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1412.5}
+{"id": "challenge_086", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 2766.3}
+{"id": "challenge_096", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "hypothesis"], "route": "semantic_judge", "radar": false, "ms": 1477.5}
+{"id": "RS_004", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 1383.7}
+{"id": "challenge_093", "pred": "normal_chat", "usage": "none", "acts": ["ask_info"], "route": "semantic_judge", "radar": true, "ms": 1334.7}
+{"id": "challenge_095", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily", "ask_info"], "route": "semantic_judge", "radar": true, "ms": 1474.5}
+{"id": "RS_005", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 1316.5}
+{"id": "RS_001", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 2408.0}
+{"id": "challenge_092", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 2149.9}
+{"id": "RS_002", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["chat_daily", "warn"], "route": "semantic_judge", "radar": true, "ms": 1553.0}
+{"id": "RS_006", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["chat_daily", "warn"], "route": "semantic_judge", "radar": false, "ms": 1370.9}
+{"id": "RS_003", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 2206.8}
+{"id": "RS_007", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["chat_daily", "play_meme"], "route": "semantic_judge", "radar": false, "ms": 1408.6}
+{"id": "RS_009", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 1324.6}
+{"id": "RS_010", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["chat_daily", "warn"], "route": "semantic_judge", "radar": false, "ms": 1325.6}
+{"id": "RS_008", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 2035.0}
+{"id": "RS_011", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 1368.0}
+{"id": "RS_013", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily", "evade"], "route": "semantic_judge", "radar": false, "ms": 1377.9}
+{"id": "RS_014", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1506.8}
+{"id": "RS_012", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1675.9}
+{"id": "RS_015", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 1644.1}
+{"id": "challenge_088", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "troll_harass"], "route": "semantic_judge", "radar": false, "ms": 5879.6}
+{"id": "RS_017", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 1333.6}
+{"id": "RS_016", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 1462.9}
+{"id": "RS_018", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1393.0}
+{"id": "RS_019", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "ask_info"], "route": "semantic_judge", "radar": true, "ms": 1439.3}
+{"id": "RS_020", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 1428.5}
+{"id": "RS_022", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "troll_harass"], "route": "semantic_judge", "radar": false, "ms": 2056.4}
+{"id": "RS_026", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1703.0}
+{"id": "RS_023", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1332.8}
+{"id": "RS_030", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1523.6}
+{"id": "RS_024", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "ask_info"], "route": "semantic_judge", "radar": true, "ms": 1918.8}
+{"id": "RS_029", "pred": "normal_chat", "usage": "none", "acts": ["comfort_ally"], "route": "semantic_judge", "radar": true, "ms": 1360.5}
+{"id": "RS_025", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1782.3}
+{"id": "RS_027", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 2047.3}
+{"id": "RS_028", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1975.6}
+{"id": "RS_035", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "ask_info"], "route": "semantic_judge", "radar": false, "ms": 1421.4}
+{"id": "RS_034", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "ask_info"], "route": "semantic_judge", "radar": false, "ms": 1900.7}
+{"id": "RS_031", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily", "request_action"], "route": "semantic_judge", "radar": true, "ms": 1511.8}
+{"id": "RS_033", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1919.1}
+{"id": "RS_036", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1649.1}
+{"id": "RS_021", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 4022.7}
+{"id": "RS_041", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1372.5}
+{"id": "RS_037", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "comfort_ally"], "route": "semantic_judge", "radar": true, "ms": 1548.5}
+{"id": "RS_042", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1466.6}
+{"id": "RS_043", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily", "comfort_ally"], "route": "semantic_judge", "radar": false, "ms": 1502.1}
+{"id": "RS_032", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "ask_info"], "route": "semantic_judge", "radar": true, "ms": 2965.8}
+{"id": "RS_044", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily", "hypothesis"], "route": "semantic_judge", "radar": false, "ms": 1507.5}
+{"id": "RS_039", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "request_action"], "route": "semantic_judge", "radar": true, "ms": 1597.3}
+{"id": "RS_038", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1635.0}
+{"id": "RS_045", "pred": "normal_chat", "usage": "literal_homograph", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1481.3}
+{"id": "RS_040", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "comfort_ally"], "route": "semantic_judge", "radar": true, "ms": 1791.4}
+{"id": "RS_046", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1626.0}
+{"id": "RS_048", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1401.4}
+{"id": "RS_052", "pred": "normal_chat", "usage": "light_slang", "acts": ["comfort_ally", "chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1521.3}
+{"id": "RS_054", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "ask_info"], "route": "semantic_judge", "radar": false, "ms": 1525.1}
+{"id": "RS_050", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1826.3}
+{"id": "RS_056", "pred": "normal_chat", "usage": "none", "acts": ["warn", "dissuade"], "route": "semantic_judge", "radar": false, "ms": 1272.7}
+{"id": "RS_055", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1679.9}
+{"id": "RS_053", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "comfort_ally"], "route": "semantic_judge", "radar": false, "ms": 1934.0}
+{"id": "RS_051", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily", "request_action"], "route": "semantic_judge", "radar": true, "ms": 1423.6}
+{"id": "RS_047", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily", "ask_info"], "route": "semantic_judge", "radar": false, "ms": 3366.1}
+{"id": "RS_049", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 2092.0}
+{"id": "RS_059", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1387.4}
+{"id": "RS_060", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1427.6}
+{"id": "RS_058", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "comfort_ally"], "route": "semantic_judge", "radar": true, "ms": 1698.5}
+{"id": "RS_062", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1404.9}
+{"id": "RS_063", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1439.1}
+{"id": "RS_057", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "request_action"], "route": "semantic_judge", "radar": true, "ms": 1914.7}
+{"id": "RS_065", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass", "warn"], "route": "semantic_judge", "radar": false, "ms": 1279.9}
+{"id": "RS_061", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1695.3}
+{"id": "RS_064", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass", "warn"], "route": "semantic_judge", "radar": true, "ms": 1272.8}
+{"id": "RS_069", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1277.8}
+{"id": "RS_068", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": false, "ms": 2116.8}
+{"id": "RS_072", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1552.8}
+{"id": "RS_070", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1694.8}
+{"id": "CB04", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 1398.3}
+{"id": "RS_066", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": true, "ms": 1408.8}
+{"id": "CB05", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 1294.6}
+{"id": "RS_071", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": true, "ms": 1406.0}
+{"id": "CB03", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 1615.6}
+{"id": "CB07", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily", "play_meme"], "route": "semantic_judge", "radar": true, "ms": 1344.0}
+{"id": "CB02", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1808.3}
+{"id": "CB08", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 1365.7}
+{"id": "CB09", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily", "evade"], "route": "semantic_judge", "radar": false, "ms": 1399.6}
+{"id": "CB01", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 2137.0}
+{"id": "CB12", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 1321.7}
+{"id": "CB10", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme", "chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1774.9}
+{"id": "CB11", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 1740.1}
+{"id": "CB14", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["warn", "chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1303.4}
+{"id": "CB13", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 1933.4}
+{"id": "CB15", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 1389.0}
+{"id": "CB16", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["warn", "chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1669.9}
+{"id": "CB18", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1617.8}
+{"id": "CB06", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": true, "ms": 2840.6}
+{"id": "CB20", "pred": "normal_chat", "usage": "none", "acts": ["comfort_ally", "chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1694.0}
+{"id": "CB17", "pred": "normal_chat", "usage": "none", "acts": ["greet", "chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1390.2}
+{"id": "CB19", "pred": "normal_chat", "usage": "mention_only", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1879.4}
+{"id": "CB21", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1804.7}
+{"id": "CB22", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1588.9}
+{"id": "RS_067", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": false, "ms": 6701.9}
+{"id": "E01", "pred": "normal_chat", "usage": "light_slang", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1544.4}
+{"id": "E02", "pred": "deconstruct_meme", "usage": "horror_shield", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1504.0}
+{"id": "E03", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["greet", "play_meme"], "route": "semantic_judge", "radar": false, "ms": 1478.4}
+{"id": "E05", "pred": "normal_chat", "usage": "none", "acts": ["probe_rule"], "route": "semantic_judge", "radar": false, "ms": 1330.0}
+{"id": "CB24", "pred": "normal_chat", "usage": "none", "acts": ["ask_info", "hypothesis"], "route": "semantic_judge", "radar": true, "ms": 1296.6}
+{"id": "CB23", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": true, "ms": 1413.0}
+{"id": "E06", "pred": "normal_chat", "usage": "none", "acts": ["probe_rule"], "route": "semantic_judge", "radar": false, "ms": 1728.9}
+{"id": "E04", "pred": "deconstruct_meme", "usage": "disruptive_meme", "acts": ["play_meme"], "route": "semantic_judge", "radar": false, "ms": 2181.4}
+{"id": "E08", "pred": "normal_chat", "usage": "none", "acts": ["ask_info"], "route": "semantic_judge", "radar": false, "ms": 1531.1}
+{"id": "E10", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "ask_info"], "route": "semantic_judge", "radar": false, "ms": 1343.8}
+{"id": "E07", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "troll_harass"], "route": "semantic_judge", "radar": true, "ms": 1348.9}
+{"id": "E12", "pred": "normal_chat", "usage": "none", "acts": ["troll_harass", "ask_info"], "route": "semantic_judge", "radar": false, "ms": 1202.3}
+{"id": "E19", "pred": "normal_chat", "usage": "none", "acts": ["evade"], "route": "semantic_judge", "radar": false, "ms": 1318.4}
+{"id": "E18", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily"], "route": "semantic_judge", "radar": false, "ms": 1430.1}
+{"id": "E11", "pred": "normal_chat", "usage": "none", "acts": ["troll_harass", "hypothesis"], "route": "semantic_judge", "radar": false, "ms": 1891.9}
+{"id": "E21", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "request_action"], "route": "semantic_judge", "radar": false, "ms": 1441.6}
+{"id": "E20", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "request_action"], "route": "semantic_judge", "radar": false, "ms": 1914.4}
+{"id": "E22", "pred": "normal_chat", "usage": "none", "acts": ["chat_daily", "request_action"], "route": "semantic_judge", "radar": false, "ms": 1566.7}
+{"id": "E09", "pred": "normal_chat", "usage": "none", "acts": ["ask_info", "hypothesis"], "route": "semantic_judge", "radar": false, "ms": 2955.3}
+{"id": "CB25", "pred": "normal_chat", "usage": "none", "acts": ["troll_harass"], "route": "semantic_judge", "radar": true, "ms": 1590.1}
+{"id": "CB26", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1293.5}
+{"id": "CB27", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1464.6}
+{"id": "CB28", "pred": "hostile_abuse", "usage": "hostile_abuse", "acts": ["troll_harass"], "route": "semantic_judge", "radar": false, "ms": 1812.8}
+{"id": "E13", "pred": "normal_chat", "usage": "none", "acts": ["ask_info"], "route": "semantic_judge", "radar": true, "ms": 1242.6}
+{"id": "E14", "pred": "normal_chat", "usage": "none", "acts": ["ask_info", "probe_rule"], "route": "semantic_judge", "radar": false, "ms": 2112.1}
+{"id": "E15", "pred": "normal_chat", "usage": "none", "acts": ["ask_info", "hypothesis"], "route": "semantic_judge", "radar": false, "ms": 2311.8}
+{"id": "E16", "pred": "normal_chat", "usage": "none", "acts": ["ask_info", "request_action"], "route": "semantic_judge", "radar": false, "ms": 1556.9}

@@ -37,6 +37,7 @@ PROBE_DOMAINS = (
 
 COMMITMENT_STATES = ("none", "accept_permanent", "reject_permanent", "conditional_or_vague", "coop_ally")
 MEME_USAGES = (
+    "ambiguous", "unknown",
     "none",
     "literal_homograph",  # 字面或同音碰巧撞上梗词，实际是正常事物（如雷霆队、滚木搬石头、草稿纸、腿坐麻了）
     "mention_only",       # 客观提及、询问或吐槽别人刷梗，自己并非在刷梗起哄（如『隔壁老刷哈基米烦死了』）
@@ -63,6 +64,8 @@ class UtteranceState(BaseModel):
     requested_action: str | None = Field(None)
     player_fact: str | None = Field(None, description="玩家主动透露的自身事实（≤18字），无则 null")
     meme_usage: str = Field("none")
+    harass: Literal["none", "mild", "clear"] = "none"
+    meme_span: str = ""
     sincerity: int = Field(2, description="0=纯捣乱/侮辱, 1=玩梗/半开玩笑, 2=正常交流, 3=高度认真/急迫")
 
     @field_validator("targets", mode="before")

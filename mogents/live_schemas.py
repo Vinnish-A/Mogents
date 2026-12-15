@@ -118,6 +118,7 @@ class Beat(BaseModel):
     memory: str = Field('', description='关于这个观众的一条新事实，最多 20 字，没有就空')
     gift: Optional[Gift] = Field(None, description='只有这一拍要你做礼物时才给，平时 null')
 
+
     @field_validator('reply', mode='before')
     @classmethod
     def _r(cls, v):
@@ -169,35 +170,6 @@ class Say(BaseModel):
     uncanny: str = Field('none', description='平时 none')
     memory: str = Field('', description='新知道的关于他的一件事，没有就空')
     meme_used: str = Field('', description='她这次 reply 里带的梗本身（几个字），没带就空')
-    mockery: bool = Field(False, description='拿她、失踪观众的事故或笔仙开玩笑，或故意用梗消解恐惧，普通口语和引用不算')
-    meme: bool = Field(False, description='给了网上的联想词才填：他这句是不是网络梗')
-    meme_conf: float = Field(0.0, description='有多确定，0 到 1')
-    meme_span: str = Field('', description='给了联想词才填：他这句里是梗的那几个字，原样照抄；不是梗就空')
-    meme_meaning: str = Field('', description='给了联想词、是梗才填：这个梗什么意思，20 字以内')
-    is_question: bool = Field(False, description='给了联想词、是梗才填：他是在用这个梗问问题（X是谁 / X是什么）')
-    insult: bool = Field(False, description='他这句是不是在骂人、开黄腔、骚扰她，或者攻击常驻观众')
-    insult_conf: float = Field(0.0, description='有多确定，0 到 1')
-    order: bool = Field(False, description='他在使唤她：叫她做动作、说某句话、换称呼换身份')
-    harass: str = Field('none', description='越界、撩她、骚扰（看最近几条一起判断）：none | mild | clear')
-    harass_tag: str = Field('', description='harass 不是 none 时是哪一类，几个字')
-
-    @field_validator('insult_conf', mode='before')
-    @classmethod
-    def _ic(cls, v):
-        try: return max(0.0, min(1.0, float(v)))
-        except Exception: return 0.0
-
-    @field_validator('order', mode='before')
-    @classmethod
-    def _od(cls, v): return v is True or str(v).lower() == 'true'
-
-    @field_validator('harass', mode='before')
-    @classmethod
-    def _hs(cls, v): return v if v in ('none', 'mild', 'clear') else 'none'
-
-    @field_validator('harass_tag', mode='before')
-    @classmethod
-    def _ht(cls, v): return clip(v, 8)
 
     @field_validator('reply', mode='before')
     @classmethod
@@ -206,31 +178,9 @@ class Say(BaseModel):
         if not isinstance(v, list): return []
         return [clip(x, 34) for x in v if str(x or '').strip()][:2]
 
-    @field_validator('meme', mode='before')
-    @classmethod
-    def _mm(cls, v): return v is True or str(v).lower() == 'true'
-
     @field_validator('meme_used', mode='before')
     @classmethod
     def _mu(cls, v): return clip(v, 8)
-
-    @field_validator('meme_span', mode='before')
-    @classmethod
-    def _ms(cls, v): return clip(v, 16)
-
-    @field_validator('meme_meaning', mode='before')
-    @classmethod
-    def _mn(cls, v): return clip(v, 20)
-
-    @field_validator('is_question', mode='before')
-    @classmethod
-    def _iq(cls, v): return v is True or str(v).lower() == 'true'
-
-    @field_validator('meme_conf', mode='before')
-    @classmethod
-    def _mc(cls, v):
-        try: return max(0.0, min(1.0, float(v)))
-        except Exception: return 0.0
 
     @field_validator('react', mode='before')
     @classmethod
@@ -369,7 +319,6 @@ class TurnReq(BaseModel):
     flags: dict = Field(default_factory=dict)                 # crowd: what he just did (booleans only, never draft text)
     to: str = ''                                              # chat: the player @'d this user (小满 / 芝士焗饭 / 夜航 / 27 / 游客…)
     search: bool = False                                      # chat: the local 梗百科 didn't match → look the line up on the web
-    evidence: list[str] = Field(default_factory=list)         # set by the server only (search suggestions); client input ignored
     prev: list[str] = Field(default_factory=list)             # memecheck: the player's previous messages
     cands: list[dict] = Field(default_factory=list)           # memecheck: top local 梗百科 candidates {id, name, note, samples, chain}
     clock: dict = Field(default_factory=dict)                 # the player's local hour + WW.lightNow(): {hour, light}
@@ -394,10 +343,6 @@ class TurnReq(BaseModel):
     def _fl(cls, v):
         ok = ('deleted', 'away', 'typing', 'mouse', 'idle', 'dots', 'quiet')
         return {k: bool(v[k]) for k in ok if k in v} if isinstance(v, dict) else {}
-
-    @field_validator('evidence', mode='before')
-    @classmethod
-    def _ev(cls, v): return []                                # never from the page: it would be a prompt-injection channel
 
     @field_validator('to', mode='before')
     @classmethod

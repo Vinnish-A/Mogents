@@ -10,12 +10,15 @@ Covers representative Momo PR #5 stateful event contracts including:
 from __future__ import annotations
 
 from ..blackboard import Blackboard
+from ..monet_contract import load_monet_bundle
 from ..schemas import EmbodiedIntent, UtteranceState
 from ..templates import BucketDirective, ConfluenceRouter, EventNodeContract
 
 
 def build_reference_router() -> ConfluenceRouter:
     # 1. [Negotiate] Cheese Going Downstairs for Takeout
+    leave_scene = load_monet_bundle()["room_text"]["SCENE"]["芝士焗饭:leave"]
+
     def _fx_warn_cheese_with_meme(_u: UtteranceState, bb: Blackboard) -> list[str]:
         bb.inferred.warned_cheese = True
         bb.inferred.meme_deconstruct_count += 1
@@ -33,7 +36,7 @@ def build_reference_router() -> ConfluenceRouter:
         template="Negotiate",
         title="芝士焗饭下楼拿外卖劝阻与调戏",
         priority=30,
-        precondition=lambda bb: bb.actors["芝士焗饭"].alive and not bb.objective.cheese_call_failed and not bb.objective.tablemate_active,
+        precondition=lambda bb: bb.actors["芝士焗饭"].alive and not bb.objective.cheese_taken and not bb.objective.tablemate_active,
         buckets=[
             BucketDirective(
                 bucket_id="warn_plus_meme_deconstruct",
@@ -45,11 +48,10 @@ def build_reference_router() -> ConfluenceRouter:
                 ),
                 confluence="deferred_latch",
                 primary_speaker="芝士焗饭",
-                actor_instruction="新人劝你别下楼还拿恐怖片打比方。你心里发毛嘴上嘴硬回一句，不打w。",
+                actor_instruction=f"{leave_scene}。新人拿恐怖片打比方劝你别下楼。你不接梗，不打w。",
                 secondary_speaker="寞寞",
                 secondary_instruction="有人拿恐怖片开玩笑。你不接梗，停笔淡淡说极短一句或直接留空 `[]`。",
                 serious_context=True,
-                fallback_reply="没事 就在一楼铁门那 拿完就跑",
                 embodied_override=EmbodiedIntent(eye_state="gaze", react="none", face="neutral_focus", face_weight=0.45, uncanny="pen_stop", desync_pause_ms=480),
                 apply_effects=_fx_warn_cheese_with_meme,
             ),
@@ -59,9 +61,8 @@ def build_reference_router() -> ConfluenceRouter:
                 matcher=lambda u, _bb: "芝士焗饭" in u.targets and any(a in u.speech_acts for a in ("warn", "dissuade")),
                 confluence="deferred_latch",
                 primary_speaker="芝士焗饭",
-                actor_instruction="新人认真劝你别一个人下楼。你说开个连麦让大家帮忙听着点就行，不打w。",
+                actor_instruction=f"{leave_scene}。新人劝你别下楼。你仍用外卖作借口，不透露想关掉直播的打算，不打w。",
                 serious_context=True,
-                fallback_reply="那我开个连麦 你们帮我听着点",
                 apply_effects=_fx_warn_cheese_clean,
             ),
         ],

@@ -246,7 +246,7 @@ def her_why(lines, req=None):
 
 
 # ---------- orders and advances (user 2026-12-09: 「太遵从玩家的指令了」「骚扰、调戏……要发现」) ----------
-# She never performs on command. The model flags `order`; this regex is the code-side backstop for short commands.
+# She never performs on command. SemanticJudge identifies `request_action`; this regex is the code-side backstop for short commands.
 ORDER_VERBS = ('站起来', '站', '关', '看', '笑', '挥', '点', '眨', '转', '喝', '回头', '比', '唱', '跳', '背', '讲', '摇', '举', '开', '写', '歇', '休息', '聊', '陪', '骂', '叫')
 ORDER_POOL = {int(k): v for k, v in ROOM_TEXT["ORDER_POOL"].items()}
 HARASS_HARD = re.compile(r'睡.{0,6}陪|陪.{0,4}睡|老婆|亲一?个|亲亲|贴贴|想要你|睡你|上床|做爱|胸(大|部|围|小)|内衣|内裤|色色|涩涩|瑟瑟|ghs|搞黄|lsp|老色批|多少钱一晚|陪我睡|约吗|开房|💦|🍆|🥵', re.I)
@@ -911,13 +911,13 @@ def at_target(req):
 PUBLIC_OUTPUT = PROMPTS['moderation']
 
 
-def public_context(req):
+def public_context(req, utterance):
     """Facts for the current stage call. All player content stays in the user message."""
     context = {
         'recent': [m.model_dump(by_alias=True) for m in req.recent],
         'messages': [m.model_dump(by_alias=True) for m in req.msgs[:-1]],
         'alive': req.alive, 'state': req.state, 'facts': req.facts,
-        'clock': req.clock, 'evidence': req.evidence, 'last_openers': req.last_openers,
+        'clock': req.clock, '语境裁决': utterance.model_dump(exclude={'player_fact', 'requested_action', 'meme_span'}), 'last_openers': req.last_openers,
         'must_reply': req.must, 'addressed_to': req.to, 'uncanny_ok': uncanny_allowed(req),
     }
     if at_target(req):

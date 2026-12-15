@@ -16,7 +16,7 @@ def create_app(manager):
 
     stage_routes.set_manager(manager)
     app = FastAPI()
-    app.include_router(create_router(record=Mock(), memes=Mock(), on_name=Mock()))
+    app.include_router(create_router(record=Mock(), memes=Mock(**{"find.return_value": None}), on_name=Mock()))
     return app
 
 

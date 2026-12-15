@@ -21,7 +21,7 @@ class ObjectiveLedger:
     """Strictly program-controlled objective game state."""
 
     secrets: WorldTruth
-    phase: str = "S1_WARM_UNEASE"  # S1_WARM_UNEASE | S2_FEAR_UNDER_RULES | S3_CALL_EMPTY_CHAIR | S4_TABLEMATE_SACRIFICE | S5_UNDERWORLD
+    phase: str = "S1_WARM_UNEASE"  # S1_WARM_UNEASE | S2_FEAR_UNDER_RULES | S3_TAPPING | S4_TABLEMATE_SACRIFICE | S5_UNDERWORLD
     elapsed_sec: int = 0
     rooster_crowed: bool = False
     require_dual_opening_gate: bool = True  # Configurable: 180s + rooster dual gate vs single gate
@@ -36,7 +36,7 @@ class ObjectiveLedger:
     watched_vod_868: bool = False
     paused_vod_868: bool = False
     kobayashi_ghost_online: bool = False
-    cheese_call_failed: bool = False
+    cheese_taken: bool = False
 
     tablemate_active: bool = False
     permanent_promise_answer: str | None = None  # "accepted" | "rejected" | None
@@ -115,7 +115,7 @@ class ActorRuntimeStatus:
     name: str
     present: bool = True
     alive: bool = True
-    possessed: bool = False  # True when entity speaks through dead/trapped account (小林, post-call 芝士焗饭)
+    possessed: bool = False  # True when entity speaks through dead/trapped account (小林, 失踪后的芝士焗饭)
     visible_channels: tuple[str, ...] = ("public",)
     strain: int = 30  # 0-100 internal tension
 

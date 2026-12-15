@@ -13,6 +13,7 @@ import re
 from typing import Any, Literal
 
 from ..blackboard import Blackboard
+from ..monet_contract import load_monet_bundle
 from ..llm_client import MinimalLLMClient, extract_json_object
 
 GhostStage = Literal["cozy_assist", "mind_read_half", "pen_contention"]
@@ -42,7 +43,7 @@ class GhostPenEngine:
         obj = blackboard.objective
         if obj.kicked_and_reentered or obj.phase == "S4_TABLEMATE_SACRIFICE":
             return "pen_contention"
-        if obj.cheese_call_failed or obj.chair_empty or obj.paused_vod_868 or obj.phase == "S3_CALL_EMPTY_CHAIR":
+        if obj.cheese_taken or obj.chair_empty or obj.paused_vod_868 or obj.phase == "S3_TAPPING":
             return "mind_read_half"
         return "cozy_assist"
 
@@ -67,14 +68,22 @@ class GhostPenEngine:
         triggers: list[str] = []
         if obj.paused_vod_868:
             triggers.append("玩家刚暂停了868天回放，看见椅子后面的人影还在自己动")
-        if obj.cheese_call_failed:
-            triggers.append("芝士焗饭下楼连麦传出逼近脚步声断掉，公屏他的号却自己打字说没事了")
+        if obj.cheese_taken:
+            triggers.append(load_monet_bundle()["room_text"]["SCENE"]["芝士焗饭:last"])
         if obj.chair_empty:
             triggers.append("寞寞起身离开了画面，空椅子对着镜头已经安静了很久")
 
         # Deterministic zero-latency fallbacks
         if stage == "mind_read_half":
-            fallback = ["椅子后面刚才那个人", "刚才发消息的真是芝士"] if triggers else ["第17题她写了多少天", "刚才那声鸡叫你们没听"]
+            fallback = []
+            if obj.cheese_taken:
+                fallback.append("刚才发消息的真是芝士")
+            if obj.paused_vod_868:
+                fallback.append("椅子后面刚才那个人")
+            if obj.chair_empty:
+                fallback.append("她离开多久了")
+            fallback.extend(["第17题她写了多少天", "刚才那声鸡叫你们没听"])
+            fallback = fallback[:2]
         else:
             fallback = ["在写哪套数学卷呀", "外面雨下好大"]
 

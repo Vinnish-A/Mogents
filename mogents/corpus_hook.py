@@ -381,8 +381,9 @@ class CorpusPrechecker:
 
         return candidates[:8]
 
-    def format_hint_for_judge(self, text: str, *, live_web_note: str = "") -> str:
-        hits = self.scan(text)
+    def format_hint_for_judge(self, text: str, *, hits: list[LexicalCandidate] | None = None, live_web_note: str = "") -> str:
+        if hits is None:
+            hits = self.scan(text)
         py_seq = self.to_pinyin_string(text)
         parts: list[str] = []
         if py_seq:
