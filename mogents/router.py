@@ -5,8 +5,9 @@ import time
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from . import stage_routes, storage
+from . import dialogue, regs, stage_routes, storage
 from .monet_contract import rooms, script
+from .turns import Step, play
 
 router = APIRouter()
 
@@ -20,10 +21,13 @@ async def reap_sessions():
 
 
 class SessionRequest(BaseModel):
-    sid: str = Field(default_factory=lambda: secrets.token_urlsafe(12), pattern=r"^[A-Za-z0-9_-]{8,48}$")
+    sid: str = Field(
+        default_factory=lambda: secrets.token_urlsafe(12),
+        pattern=r"^[A-Za-z0-9_-]{8,48}$",
+    )
 
 
-@router.post('/api/session')
+@router.post("/api/session")
 async def new_session(request: SessionRequest | None = None):
     sid = (request or SessionRequest()).sid
     async with stage_routes.locked(sid) as current:
@@ -32,10 +36,10 @@ async def new_session(request: SessionRequest | None = None):
 
 class NameRequest(BaseModel):
     name: str
-    sid: str = ''
+    sid: str = ""
 
 
-@router.post('/api/name')
+@router.post("/api/name")
 async def name(request: NameRequest):
     result = await stage_routes.review_nickname(request.name, sid=request.sid)
     storage.note_verdict(request.name, result)
@@ -50,4 +54,120 @@ def create_router(*, record, memes, on_name):
     routes = APIRouter()
     routes.include_router(router)
     routes.include_router(stage_routes.router)
+    routes.include_router(regs.router)
     return routes
+
+
+class Message(BaseModel):
+    text: str
+    id: str = ""
+    to: str = ""
+
+
+class Turn(BaseModel):
+    sid: str
+    kind: str = "chat"
+    key: str = ""
+    msgs: list[Message] = []
+    name: str = ""
+    to: str | None = ""
+    alive: list[str] = []
+    cands: list[dict] = []
+    prev: list[str] = []
+    gift: str = ""
+    stage_step: dict = {}
+    search: bool = False
+
+
+async def side_turn(current, req):
+    s = current.session
+    if req.kind == "npc":
+        actors = [
+            a
+            for a in req.alive
+            if a in s.script.actors
+            and s.script.actors[a].private
+            and a not in current.exited
+        ]
+        if not actors:
+            return dict(ok=True, lines=[])
+        actor = actors[len(s.dialogue) % len(actors)]
+        result = await dialogue.respond(
+            current, actor, "public", task="在公屏接一句刚才的话。", name=req.name
+        )
+        return dict(
+            ok=True,
+            lines=[dict(name=actor, text=result["line"])],
+            fallback=result.get("fallback", False),
+        )
+    actor = "群众" if req.kind == "crowd" else "寞寞"
+    task = (
+        "作为路人，顺着公屏聊一句。"
+        if req.kind == "crowd"
+        else "挑一件对方之前提到的事，问问后来怎么样了。"
+    )
+    result = await dialogue.respond(
+        current, actor, "public", task=task, name=req.name, record=False
+    )
+    return dict(
+        ok=not result.get("fallback"), line=result["line"], lines=[result["line"]]
+    )
+
+
+@router.post("/api/mogents/turn")
+async def turn(req: Turn):
+    text = req.msgs[-1].text if req.msgs else req.stage_step.get("text", "")
+    if req.kind == "memecheck":
+        try:
+            verdict = await dialogue.ask(
+                (dialogue.DATA / "memecheck.md").read_text(),
+                dict(text=text, candidates=req.cands, previous=req.prev),
+                timeout=4.5,
+            )
+            found = verdict.get("id") in [x.get("id") for x in req.cands]
+            return dict(
+                ok=True,
+                meme=found and verdict.get("meme") is True,
+                id=verdict.get("id", ""),
+                conf=float(verdict.get("conf", 0)),
+            )
+        except Exception as exc:
+            dialogue.log.warning("memecheck failed error=%s", type(exc).__name__)
+            return dict(ok=False, meme=False, conf=0)
+    async with stage_routes.locked(req.sid) as current:
+        if req.kind in ("crowd", "npc", "callback"):
+            return await side_turn(current, req)
+        target = req.to if req.to in script().actors and req.to != "寞寞" else ""
+        step = Step(
+            sid=req.sid,
+            text=text,
+            player_name=req.name,
+            window_tag=req.stage_step.get("window_tag", ""),
+        )
+        task = "对方想要一份小礼物，你准备递给他。" if req.kind == "gift" else ""
+        result = await play(current, step, target=target, task=task)
+        beat = dict(
+            reply=result["reply"], react=result.get("react", "none"), viewers=[]
+        )
+        if req.kind == "gift" and req.gift in dialogue.GIFTS:
+            beat["gift"] = dict(type=req.gift, params={})
+        at = (
+            dict(name=target, text=result["reply"][0])
+            if target and result["reply"]
+            else None
+        )
+        storage.record(
+            req.sid,
+            "turn",
+            decision=result["decision"],
+            fallback=result.get("fallback", False),
+        )
+        return dict(
+            ok=True,
+            beat=beat,
+            at=at,
+            stage_outcome=result,
+            intent=result["decision"],
+            safety=result.get("safety", False),
+            fallback=result.get("fallback", False),
+        )

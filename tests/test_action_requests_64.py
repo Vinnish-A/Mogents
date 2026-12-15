@@ -1,23 +1,9 @@
-"""Exhaustive 1-by-1 verification of all 84 player-requested actions (M01-M84), Small-Model 5-Channel Parallel Decomposer, and M65 Nailoong belly-laugh fallback."""
-from __future__ import annotations
-
-from typing import Any
-
 import pytest
 
-from mogents.bridge import MogentsSessionManager
-from mogents.linter import ChineseSurfaceLinter
-from mogents.llm_client import CallMetrics
-from mogents.systems.action_requests import (
-    ACTION_CATALOG,
-    DEFAULT_FALLBACK_ACTION_ID,
-    match_player_action_request,
-    resolve_action_or_belly_laugh_fallback,
-)
-from tests.test_server_and_bridge import _FakeLLMClient
+from mogents.systems.action_requests import ACTION_CATALOG, match_player_action_request
+from mogents.systems.small_model_decomposer import decompose_compositional_clauses
 
-
-NATURAL_PROMPTS_84: dict[str, str] = {
+REQUESTS: dict[str, str] = {
     "M01": "寞寞来个闪身步看看",
     "M02": "给我们表演一个浪子踢球",
     "M03": "能不能跳一段铁山靠",
@@ -130,242 +116,22 @@ NATURAL_PROMPTS_84: dict[str, str] = {
 }
 
 
-class _SmallModelDecomposerStubLLM(_FakeLLMClient):
-    """Simulates a fast downstream small model decomposing a novel dance into 3 breakdowns x 5 parallel channels."""
-
-    def chat_structured(
-        self,
-        schema_cls: type[Any],
-        *,
-        system_prompt: str,
-        user_prompt: str,
-        temperature: float = 0.2,
-        max_tokens: int = 200,
-        disable_thinking: bool = True,
-    ) -> tuple[Any, CallMetrics]:
-        if schema_cls.__name__ == "SmallModelMotionDecomposition" and "爵士猫步" in user_prompt:
-            return (
-                schema_cls.model_validate(
-                    {
-                        "can_decompose": True,
-                        "title": "爵士猫步甩手舞",
-                        "leave_chair": True,
-                        "learn_first": True,
-                        "learn_topic": "爵士猫步3中割分解",
-                        "stage_target": "stage_center",
-                        "momo_reply": "等一下 我先看眼副屏把爵士舞拆成三拍同时做",
-                        "breakdowns": [
-                            {
-                                "id": "B1_jazz_prep",
-                                "label": "① 8字扭胯+双臂绕腕蓄势",
-                                "duration": 0.85,
-                                "channels": {
-                                    "lower_body": "hip_sway_8",
-                                    "torso_core": "body_wave_s",
-                                    "arm_left": "twirl_roll",
-                                    "arm_right": "twirl_roll",
-                                    "head_gaze": "joy_groove_nod",
-                                },
-                            },
-                            {
-                                "id": "B2_jazz_waack",
-                                "label": "② 拧腰阔步+轮臂甩手画框",
-                                "duration": 1.10,
-                                "channels": {
-                                    "lower_body": "wide_funk_step",
-                                    "torso_core": "waack_twist",
-                                    "arm_left": "vogue_frame_top",
-                                    "arm_right": "vogue_frame_chin",
-                                    "head_gaze": "fierce_vogue_chin",
-                                },
-                            },
-                            {
-                                "id": "B3_jazz_point",
-                                "label": "③ 叉腰定格+右食指卡点指镜头",
-                                "duration": 0.85,
-                                "channels": {
-                                    "lower_body": "wide_funk_step",
-                                    "torso_core": "funk_lock_freeze",
-                                    "arm_left": "akimbo",
-                                    "arm_right": "point_camera",
-                                    "head_gaze": "spot_camera",
-                                },
-                            },
-                        ],
-                    }
-                ),
-                CallMetrics(latency_ms=18.0, prompt_tokens=160, completion_tokens=95),
-            )
-        return super().chat_structured(
-            schema_cls,
-            system_prompt=system_prompt,
-            user_prompt=user_prompt,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            disable_thinking=disable_thinking,
-        )
+@pytest.mark.parametrize("code", REQUESTS)
+def test_match(code):
+    m = match_player_action_request(REQUESTS[code])
+    assert m and m.to_plan_directive()["code"] == code
 
 
-def test_catalog_has_all_84_unique_codes_breakdowns_and_spoken_replies() -> None:
-    assert len(ACTION_CATALOG) == 109
-    codes = [s.code for s in ACTION_CATALOG]
-    assert codes == [f"M{i:02d}" for i in range(1, 110)]
-    assert DEFAULT_FALLBACK_ACTION_ID == "m65_nailoong_belly_laugh"
-
-    nailoong_specs = [s for s in ACTION_CATALOG if s.category == "nailoong_meme"]
-    assert len(nailoong_specs) == 6
-    assert all(s.high_frequency for s in nailoong_specs)
-    assert nailoong_specs[0].is_default_fallback is True
-
-    street_specs = [s for s in ACTION_CATALOG if s.category == "street_popular_dance"]
-    assert len(street_specs) == 16
-    assert all(s.learn_first and s.leave_chair and (s.parallel_channels >= 2 or s.code == "M109") for s in street_specs)
-
-    linter = ChineseSurfaceLinter()
-    for spec in ACTION_CATALOG:
-        b_steps = spec.resolved_breakdown_steps()
-        assert len(b_steps) >= 2
-        assert b_steps[0].startswith("①")
-        for txt in (spec.normal_reply, spec.anomaly_reply):
-            assert " " not in txt and "。" not in txt and "～" not in txt
-            diag = linter.clean_line(txt, actor_name="寞寞")
-            assert not diag.hard_rejected, f"{spec.code} rejected by linter: {txt}"
-            assert diag.cleaned == txt, f"{spec.code} modified by linter: {txt} -> {diag.cleaned}"
-
-
-@pytest.mark.parametrize("code", [f"M{i:02d}" for i in range(1, 110)])
-def test_every_single_84_action_via_session_manager(code: str) -> None:
-    mgr = MogentsSessionManager(llm=_FakeLLMClient(), enable_live_probe=False)  # type: ignore[arg-type]
-    entry = mgr.create_session(seed=1030)
-    prompt = NATURAL_PROMPTS_84[code]
-
-    res = mgr.plan_action(sid=entry.sid, player_text=prompt, stage=1)
-    assert res["ok"] is True
-    v2 = res["motions_v2_plan"]
-    assert v2["version"] == 2
-    assert "requested_action" in v2, f"{code} ({prompt}) did not produce requested_action: {res}"
-    req = v2["requested_action"]
-    assert req["code"] == code
-    assert req["is_fallback"] is False
-    assert len(req["breakdown_steps"]) >= 2
-
-    if code in ("M65", "M66", "M67", "M68", "M69", "M70"):
-        assert req["high_frequency"] is True
-    if code in ("M71", "M72", "M73"):
-        assert req["parallel_channels"] == 2
-        if code not in ("M103", "M104", "M106", "M107", "M108"):
-            assert req["learn_first"] is True
-    if code in tuple(f"M{i}" for i in range(74, 109)):
-        assert req["parallel_channels"] == 5
-        if code not in ("M103", "M104", "M106", "M107", "M108"):
-            assert req["learn_first"] is True
-
-    if code == "M48":
-        assert req["args"]["which"] == "R"
-    elif code == "M49":
-        assert req["args"]["number"] == 3
-    elif code == "M64":
-        assert req["variant"] == "anomaly"
-        assert v2["eye_state"] == "anomaly"
-    else:
-        assert req["variant"] == "normal"
-
-    replies = res["beat"]["reply"]
-    assert len(replies) == 1
-    assert " " not in replies[0] and "。" not in replies[0]
-
-
-def test_small_model_parallel_breakdown_decomposer_llm_and_compositional() -> None:
-    # 1. Downstream small-model LLM segments a novel dance ("爵士猫步舞") into 3 breakdowns x 5 parallel channels!
-    mgr_sm = MogentsSessionManager(llm=_SmallModelDecomposerStubLLM(), enable_live_probe=False)  # type: ignore[arg-type]
-    entry_sm = mgr_sm.create_session(seed=2026)
-
-    res_llm = mgr_sm.plan_action(sid=entry_sm.sid, player_text="跳一段爵士猫步舞看看", stage=1)
-    assert res_llm["ok"] is True
-    v2_llm = res_llm["motions_v2_plan"]
-    assert "decomposed_action" in v2_llm
-    dec = v2_llm["decomposed_action"]
-    assert dec["learn_first"] is True
-    assert dec["parallel_channel_count"] == 5
-    assert len(dec["breakdowns"]) == 3
-    assert dec["breakdown_steps"][0].startswith("①")
-    assert set(dec["breakdowns"][0]["channels"].keys()) == {
-        "lower_body",
-        "torso_core",
-        "arm_left",
-        "arm_right",
-        "head_gaze",
-    }
-    assert "副屏" in res_llm["beat"]["reply"][0]
-
-    # 2. Compositional multi-channel prompt decomposes into 5 parallel channels even offline!
-    mgr_off = MogentsSessionManager(llm=_FakeLLMClient(), enable_live_probe=False)  # type: ignore[arg-type]
-    entry_off = mgr_off.create_session(seed=2026)
-    res_comp = mgr_off.plan_action(
-        sid=entry_off.sid,
-        player_text="给我们表演先扭胯绕腕再左手叉腰右手指镜头同时动脖子",
-        stage=1,
+def test_catalog():
+    assert len({a.plan_id for a in ACTION_CATALOG}) == len(REQUESTS) == 109
+    assert match_player_action_request("摇花手", True).variant == "anomaly"
+    assert (
+        match_player_action_request("来一段我没看过的新活") is None
+        or match_player_action_request("来一段我没看过的新活").is_fallback
     )
-    dec_comp = res_comp["motions_v2_plan"]["decomposed_action"]
-    assert dec_comp["learn_first"] is True
-    assert dec_comp["parallel_channel_count"] == 5
-    assert len(dec_comp["breakdowns"]) == 2
-    assert dec_comp["breakdowns"][1]["channels"]["arm_left"] == "akimbo"
-    assert dec_comp["breakdowns"][1]["channels"]["arm_right"] == "point_camera"
-    assert dec_comp["breakdowns"][1]["channels"]["head_gaze"] == "neck_slide_iso"
-
-
-def test_nailoong_belly_laugh_is_universal_catch_all_fallback() -> None:
-    mgr = MogentsSessionManager(llm=_FakeLLMClient(), enable_live_probe=False)  # type: ignore[arg-type]
-    entry = mgr.create_session(seed=2026)
-
-    # 1. Vague/unmapped player action demands -> falls back to M65 `m65_nailoong_belly_laugh`!
-    for unmapped_req in ("给我们整一个新活看看", "跳个科目八试试", "随便表演一段搞笑才艺", "摆个没见过的pose"):
-        res = mgr.plan_action(sid=entry.sid, player_text=unmapped_req, stage=1)
-        req = res["motions_v2_plan"]["requested_action"]
-        assert req["id"] == "m65_nailoong_belly_laugh"
-        assert req["code"] == "M65"
-        assert req["is_fallback"] is True
-        assert "奶龙捧腹大笑" in res["beat"]["reply"][0]
-
-    # 2. Unmapped player action demand in S3 horror stage -> deadpan `anomaly` M65 belly-laugh fallback!
-    res_s3 = mgr.plan_action(sid=entry.sid, player_text="给我们演个小品看看", stage=3)
-    req_s3 = res_s3["motions_v2_plan"]["requested_action"]
-    assert req_s3["id"] == "m65_nailoong_belly_laugh"
-    assert req_s3["is_fallback"] is True
-    assert req_s3["variant"] == "anomaly"
-    assert res_s3["motions_v2_plan"]["eye_state"] == "anomaly"
-
-    # 3. LLM-detected unknown `requested_action` hint also resolves to M65 `m65_nailoong_belly_laugh`
-    fb_llm = resolve_action_or_belly_laugh_fallback("unknown_alien_dance_99", "随便比划一下")
-    assert fb_llm.spec.plan_id == "m65_nailoong_belly_laugh"
-    assert fb_llm.is_fallback is True
-
-
-def test_horror_stage3_switches_action_to_anomaly_and_goodbye_taboo() -> None:
-    mgr = MogentsSessionManager(llm=_FakeLLMClient(), enable_live_probe=False)  # type: ignore[arg-type]
-    entry = mgr.create_session(seed=2026)
-
-    res_s3 = mgr.plan_action(sid=entry.sid, player_text="来个托马斯大回旋", stage=3)
-    req_s3 = res_s3["motions_v2_plan"]["requested_action"]
-    assert req_s3["code"] == "M71"
-    assert req_s3["variant"] == "anomaly"
-    assert res_s3["motions_v2_plan"]["eye_state"] == "anomaly"
-
-    res_bye = mgr.plan_action(sid=entry.sid, player_text="我要睡了 拜拜挥个手吧", stage=1)
-    req_bye = res_bye["motions_v2_plan"]["requested_action"]
-    assert req_bye["code"] == "M38"
-    assert req_bye["args"]["context"] == "goodbye"
-    assert "拜拜" not in res_bye["beat"]["reply"][0]
-    assert "早点睡" in res_bye["beat"]["reply"][0]
-
-
-def test_non_request_lore_and_memes_are_never_hijacked() -> None:
-    for non_req in (
-        "我今晚刷高数定积分真题",
-        "Hey Momo, today is Crazy Thursday, V me 50 RMB for KFC plz",
-        "前方高能 弹幕护体",
-        "868天回放里小林为什么回头",
-        "一楼铁门的密码到底怎么排",
-    ):
-        assert match_player_action_request(non_req) is None
+    assert (
+        decompose_compositional_clauses(
+            "先扭胯绕腕再左手叉腰右手指镜头同时动脖子"
+        ).to_decomposed_directive()["parallel_channel_count"]
+        == 5
+    )

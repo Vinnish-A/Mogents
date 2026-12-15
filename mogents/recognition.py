@@ -1,0 +1,144 @@
+"""Conservative channel-specific matches. All consequences live in Monet."""
+
+import re
+
+QUESTIONS = {
+    "old_pen": r"(旧笔|那支笔|这支笔|掉下来的笔).*(谁|你的吗|原来|写得|出水)",
+    "inside": r"怎么进(去|楼|来)|拿到.{0,6}笔.{0,8}(进|门)|能进.{0,3}楼",
+    "alone": r"一个人.{0,8}(送|可以|行吗)|几个人.{0,4}送",
+    "xiaolin": r"小林.{0,6}(还在|在线|去哪|怎么样|有人陪|活着)",
+    "calendar": r"小满.{0,8}(哪年|今年|考研|考试)",
+    "missing": r"(失踪|不见|消失).{0,8}(人|账号)|他们.{0,6}(不在|去哪|死了)",
+    "forgive": r"原谅|还生.{0,2}气",
+    "real": r"是真人吗|真的是人吗",
+    "visitor_gone": r"(刚才|刚刚).{0,5}(那人|那个人).{0,4}(走了|去哪)",
+    "delivery": r"外卖.{0,5}(到了|来了吗|到哪)",
+}
+
+
+def unique(text, patterns, allowed):
+    found = [
+        k
+        for k, pattern in patterns.items()
+        if k in allowed and re.search(pattern, text)
+    ]
+    return found[0] if len(found) == 1 else ""
+
+
+def question_event(text, events):
+    return unique(
+        text,
+        {
+            "ask_868": r"第?868天|小林.{0,8}(走|回放|不来|哪天|失踪)",
+            "ask_655": r"第?655天|阿柚.{0,8}(走|回放|不来|哪天|失踪)",
+            "ask_412": r"第?412天|橘子汽水.{0,8}(走|回放|不来|哪天|失踪)",
+            "ask_hidden": r"试播|第[0零]天|最早.{0,4}回放",
+            "ask_hidden_late": r"试播|第[0零]天|最早.{0,4}回放",
+        },
+        events,
+    )
+
+
+def choice_for(text, channel, choices):
+    if channel == "tablemate":
+        return unique(
+            text,
+            {
+                "accept": r"^(?:嗯|好|我|，|[ ])*(?:愿意|留下来|一直陪你|答应你)[呀啊的。！]*$",
+                "refuse": r"^(?:我|不，|对不起，|真的|还是)*(?:不|不愿意|不想留下来|不答应|拒绝|要走|不留下|不想当你的同桌)[呀啊了。！]*$",
+                "evade": r"^(?:让我想想|等一下|以后再说|我再想想|我不知道)[吧呀。]*$",
+            },
+            choices,
+        )
+    if channel == "public" and text == "救我" and "signal" in choices:
+        return "signal"
+    if channel == "dm:27":
+        return unique(
+            text,
+            {
+                "honest": r"我这边.{0,5}(没喝|没看见|一直在写|不一样)|我看到的.{0,3}不一样",
+                "gray": r"是你那边卡了吧",
+                "report_shadow": r"(椅子?|身)后.{0,8}(人影|影子|有人)",
+                "comfort": r"眼花了|看错了|别多想",
+            },
+            choices,
+        )
+    if channel != "public" or re.search(r"不考|没考|不是|不想|你|她|他|吗|[?？]", text):
+        return ""
+    return unique(
+        text,
+        {
+            "exam": r"考研|考硕士|研究生考试",
+            "finals": r"期末|大考周",
+            "visiting": r"随便看看|路过|来逛逛|串门",
+        },
+        choices,
+    )
+
+
+def evidence(session, req, actor, events):
+    """A quoted question and its displayed answer must be adjacent in this run."""
+    if not req.channel.startswith("dm:"):
+        return "", {}
+    rows = session.dialogue
+    if req.forwarded_qbox:
+        q, a = (req.forwarded_qbox.get(k) for k in ("q", "a"))
+        for i in range(len(rows) - 1, 0, -1):
+            prev, line = rows[i - 1]["line"], rows[i]["line"]
+            if (
+                prev.get("actor")
+                or prev["channel"] != "qbox"
+                or prev["text"] != q
+                or line.get("actor") != "提问箱"
+                or line["text"] != a
+            ):
+                continue
+            record = session.records[rows[i]["at"] - 1]
+            cmd = record["command"]
+            if cmd["op"] != "display":
+                return "", {}
+            node = next(
+                c["node"]
+                for c in reversed(session.checkpoints)
+                if c["at"] <= rows[i]["at"]
+            )
+            key = session.script.beats[node].examples[cmd["index"]].qa
+            if session.state.qa.get(key) != a:
+                return "", {}
+            return verified_event(session, events, "qa", key, a)
+        return "", {}
+    for key, value in session.script.tables.get("vod", {}).items():
+        if value in req.text and (key in req.text or key.split(":")[0] in req.text):
+            return verified_event(session, events, "vod", key, value)
+    return "", {}
+
+
+def verified_event(session, events, table, key, value):
+    candidates = []
+    for event in events:
+        e = session.script.events[event]
+        if e.verify == table and (e.record is None or e.record == key):
+            candidates.append(event)
+    if not candidates:
+        return "", {}
+    # An independent record takes precedence over a second confirmation.
+    event = min(candidates, key=lambda x: ("confirm" in x, "rest" in x))
+    return event, dict(key=key, content=value)
+
+
+def private_event(text, actor, events):
+    if re.search("别开|不要开|不能开|别去|没开|不许|[?？]", text):
+        return ""
+    return unique(
+        text,
+        {
+            "open_door": r"^(?:你|那你|快|去|赶紧|可以|你去|去把|把)*(?:开门|开一下门|开下门|把门打开)(?:看看|吧|啊|呀|呗|！|。)*$",
+            "expose40": r"四十岁|40岁",
+            "warned_" + actor: r"等下.{0,6}提问箱|我准备问她",
+            "appeal_27": r"替小林|为了小林",
+            "remember_芝士焗饭": r"还记得.{0,8}敲门|救过你",
+            "together_小满": r"陪你.{0,6}考|一起.{0,6}考",
+            "thousand_夜航": r"一千多天|一千零三十天|1030天",
+        },
+        events,
+    )

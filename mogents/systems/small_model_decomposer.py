@@ -1,29 +1,11 @@
-"""Small-Model Action Breakdown Segmenter & 5-Channel Parallel Decomposer (`mogents/systems/small_model_decomposer.py`).
+"""Decompose explicit multi-part movements into independent channels."""
 
-Implements the downstream small-model choreography pipeline ("小模型先做中割分割 -> 看副屏分解步骤 -> 5正交身体通道并行执行"):
-1. Segments any novel player-requested dance or compound action into 2–4 chronological **Breakdowns (`中割`)**.
-2. Decomposes each Breakdown across 5 pairwise-disjoint body channels executing **concurrently in parallel**:
-   - `lower_body` (`root`, `support`, `pelvis`, `leg.L/R`, `foot.L/R`)
-   - `torso_core` (`torso`)
-   - `arm_left` (`arm.L`, `hand.L`)
-   - `arm_right` (`arm.R`, `hand.R`)
-   - `head_gaze` (`head`, `gaze`)
-3. Emits `learn_first = True` with numbered `中割` labels (`① ...`, `② ...`, `③ ...`) so Momo studies the decomposed
-   breakdown steps on the 3D secondary monitor before moving.
-4. Falls back deterministically to `M65` (`m65_nailoong_belly_laugh`, 奶龙捧腹大笑) whenever a request is vague,
-   non-decomposable, or inappropriate.
-"""
 from __future__ import annotations
 
-import json
 import re
-from typing import Any, Literal, get_args
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
-
-from ..blackboard import Blackboard
-from ..voice import speech_prompt
-from ..schemas import CharacterLine, EmbodiedIntent
 
 LowerBodyMove = Literal[
     "neutral_stand",
@@ -189,7 +171,9 @@ class ParallelBreakdownStep(BaseModel):
     id: str = "B1_prep"
     label: str = "① 起势中割"
     duration: float = Field(default=0.90, ge=0.35, le=2.40)
-    channels: ParallelChannelAssignment = Field(default_factory=ParallelChannelAssignment)
+    channels: ParallelChannelAssignment = Field(
+        default_factory=ParallelChannelAssignment
+    )
 
 
 class SmallModelMotionDecomposition(BaseModel):
@@ -200,8 +184,9 @@ class SmallModelMotionDecomposition(BaseModel):
     leave_chair: bool = True
     learn_first: bool = True
     learn_topic: str = ""
-    stage_target: Literal["stage_center", "stage_runway", "stage_flare"] = "stage_center"
-    momo_reply: str = "我看眼副屏把动作拆成几拍再做"
+    stage_target: Literal["stage_center", "stage_runway", "stage_flare"] = (
+        "stage_center"
+    )
     breakdowns: list[ParallelBreakdownStep] = Field(default_factory=list)
 
     def normalized_breakdowns(self) -> list[dict[str, Any]]:
@@ -244,24 +229,9 @@ class SmallModelMotionDecomposition(BaseModel):
         }
 
 
-SMALL_MODEL_DECOMPOSER_PROMPT = f"""你是《寞寞的自习室》的小模型动作中割分割与五通道并行编排器。
-当玩家要求寞寞做一个预设库之外的具体组合舞蹈或肢体动作时，你必须遵循以下两步铁律：
-1. 【先做中割分割（Breakdowns）】：把整个动作按时间节奏切成 2 到 4 个关键中割（例如：① 起势蓄力中割 → ② 核心爆发中割 → ③ 定格收尾中割）。
-2. 【五通道正交并行分解（5-Channel Parallel）】：在每一个中割内，把全身拆成互不冲突的 5 个身体通道同时并行执行（必须从以下全量 133 项原子子动作枚举中精确取值）：
-   - lower_body: {' | '.join(get_args(LowerBodyMove))}
-   - torso_core: {' | '.join(get_args(TorsoCoreMove))}
-   - arm_left / arm_right: {' | '.join(get_args(ArmChannelMove))}
-   - head_gaze: {' | '.join(get_args(HeadGazeMove))}
-
-【何时返回 can_decompose=false 交给 M65 奶龙捧腹大笑兜底】：
-- 玩家只是笼统喊“整一个新活”“随便跳一下”“演个小品”“跳个科目八”而没有任何可拆解的肢体特征；
-- 或者动作低俗越界、物理完全不可能（如飞天遁地）。此时填 `"can_decompose": false, "breakdowns": []`。
-
-只输出 JSON。在 `momo_reply` 里用寞寞的口吻告诉他，你要先看一眼副屏，把动作拆开再做。"""
-
-
-# Fast compositional clause cues for deterministic local sub-segmentation when player explicitly specifies multi-part moves
-_COMPOSABLE_CONNECTOR_RE = re.compile(r"(一边.+一边|同时|左手.+右手|右手.+左手|先.+再|接着|然后)")
+_COMPOSABLE_CONNECTOR_RE = re.compile(
+    r"(一边.+一边|同时|左手.+右手|右手.+左手|先.+再|接着|然后)"
+)
 
 _LOWER_KEYWORDS: tuple[tuple[str, LowerBodyMove], ...] = (
     ("转圈", "pirouette_360"),
@@ -321,7 +291,9 @@ _HEAD_KEYWORDS: tuple[tuple[str, HeadGazeMove], ...] = (
 )
 
 
-def _parse_clause_to_channels(clause: str) -> tuple[ParallelChannelAssignment, list[str]]:
+def _parse_clause_to_channels(
+    clause: str,
+) -> tuple[ParallelChannelAssignment, list[str]]:
     lower: LowerBodyMove = "bounce_groove"
     torso: TorsoCoreMove = "upright_groove"
     arm_l: ArmChannelMove = "relaxed"
@@ -367,7 +339,11 @@ def _parse_clause_to_channels(clause: str) -> tuple[ParallelChannelAssignment, l
         for kw, mv in _ARM_KEYWORDS:
             if kw in clause:
                 arm_l = mv
-                arm_r = "vogue_frame_chin" if mv == "vogue_frame_top" else ("akimbo" if mv == "point_camera" else mv)
+                arm_r = (
+                    "vogue_frame_chin"
+                    if mv == "vogue_frame_top"
+                    else ("akimbo" if mv == "point_camera" else mv)
+                )
                 tags.append(kw)
                 break
 
@@ -383,7 +359,9 @@ def _parse_clause_to_channels(clause: str) -> tuple[ParallelChannelAssignment, l
     )
 
 
-def decompose_compositional_clauses(player_text: str) -> SmallModelMotionDecomposition | None:
+def decompose_compositional_clauses(
+    player_text: str,
+) -> SmallModelMotionDecomposition | None:
     """Fast zero-latency rule-assisted breakdown segmenter for explicit multi-channel or multi-step player requests."""
     text = (player_text or "").strip()
     if not text or not _COMPOSABLE_CONNECTOR_RE.search(text):
@@ -449,64 +427,5 @@ def decompose_compositional_clauses(player_text: str) -> SmallModelMotionDecompo
         learn_first=True,
         learn_topic=f"{title[:10]}中割分解",
         stage_target="stage_center",
-        momo_reply="等一下 我先看眼副屏我看着旁边屏幕慢慢比划一下",
         breakdowns=steps,
     )
-
-
-class SmallModelMotionDecomposer:
-    """Segments novel player action requests into breakdowns (`中割`) and 5 parallel body channels."""
-
-    def __init__(self, llm: Any | None = None) -> None:
-        self.llm = llm
-
-    def decompose(
-        self,
-        player_text: str,
-        blackboard: Blackboard | None = None,
-    ) -> tuple[SmallModelMotionDecomposition, CharacterLine, EmbodiedIntent] | None:
-        raw = (player_text or "").strip()
-        if not raw or len(raw) > 72:
-            return None
-
-        # 1. Try fast LLM small-model structured breakdown decomposition first (`disable_thinking=True`)
-        decomp: SmallModelMotionDecomposition | None = None
-        if self.llm is not None and hasattr(self.llm, "chat_structured"):
-            try:
-                cand, _ = self.llm.chat_structured(
-                    SmallModelMotionDecomposition,
-                    system_prompt=speech_prompt(SMALL_MODEL_DECOMPOSER_PROMPT),
-                    user_prompt=json.dumps({"player_request": raw}, ensure_ascii=False),
-                    temperature=0.35,
-                    max_tokens=280,
-                    disable_thinking=True,
-                )
-                if cand.can_decompose and len(cand.breakdowns) >= 1:
-                    decomp = cand
-            except Exception:
-                decomp = None
-
-        # 2. If offline / stubbed LLM returned default `can_decompose=False`, check explicit compositional clauses
-        if decomp is None:
-            decomp = decompose_compositional_clauses(raw)
-
-        if decomp is None or not decomp.can_decompose or not decomp.breakdowns:
-            return None
-
-        phase = blackboard.objective.phase if blackboard is not None else "S1_WARM_UNEASE"
-        is_anomaly = phase in ("S3_TAPPING", "S4_TABLEMATE_SACRIFICE", "S5_UNDERWORLD")
-        reply = (
-            "看完了 拆开做给你看"
-            if is_anomaly
-            else (decomp.momo_reply or "等一下 我先看眼副屏把动作拆成几拍再做")
-        )
-        reply = reply.strip() or "我看眼副屏拆开做一下"
-
-        embodied = EmbodiedIntent(
-            eye_state="anomaly" if is_anomaly else "daily",  # type: ignore[arg-type]
-            react="none" if is_anomaly else "nod",  # type: ignore[arg-type]
-            face="neutral_focus" if is_anomaly else "gentle_smile",
-            face_weight=0.35 if is_anomaly else 0.55,
-            desync_pause_ms=240 if is_anomaly else 0,
-        )
-        return decomp, CharacterLine(speaker="寞寞", text=reply, channel="public"), embodied

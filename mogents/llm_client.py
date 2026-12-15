@@ -181,7 +181,7 @@ class MinimalLLMClient:
         system_prompt: str,
         user_prompt: str,
         temperature: float = 0.4,
-        max_tokens: int = 240,
+        max_tokens: int | None = 240,
         json_mode: bool = True,
         disable_thinking: bool = True,
         extra_messages: list[dict[str, str]] | None = None,
@@ -197,8 +197,9 @@ class MinimalLLMClient:
             "model": self.config.model,
             "messages": messages,
             "temperature": temperature,
-            "max_tokens": max_tokens,
         }
+        if max_tokens is not None:
+            payload["max_tokens"] = max_tokens
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
         if disable_thinking:

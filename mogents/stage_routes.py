@@ -1,4 +1,6 @@
 import asyncio
+import os
+import secrets
 import time
 from contextlib import asynccontextmanager
 
@@ -6,8 +8,18 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from . import dialogue
-from .monet_contract import forget, ring, room, rooms, script
+from .monet_contract import (
+    Session,
+    forget,
+    ring,
+    room,
+    rooms,
+    script,
+    settlement,
+    world,
+)
 from .nickname import NicknameGatekeeper, NicknameSessionState
+from .turns import Step, play, report, stage_lines
 
 router = APIRouter(prefix="/api/mogents")
 
@@ -19,30 +31,54 @@ async def locked(sid):
         async with current.lock:
             if rooms.get(sid) is not current:
                 raise ValueError("expired")
+            now = time.monotonic()
+            while current.recent and now - current.recent[0] > 60:
+                current.recent.popleft()
+            if len(current.recent) >= int(os.getenv("MOMO_PER_MIN", "120")):
+                raise HTTPException(429, "请求太频繁了")
+            current.recent.append(now)
             yield current
     except (ValueError, FileNotFoundError) as exc:
         raise HTTPException(400, "无效的会话、操作或存档") from exc
 
 
 async def review_nickname(name, *, sid=""):
-    gate = NicknameGatekeeper(llm=dialogue.client())
+    gate = NicknameGatekeeper(llm=dialogue.client(), enable_live_probe=True)
+
+    async def review(names):
+        try:
+            result = await asyncio.wait_for(
+                asyncio.to_thread(gate.review, name, names), 7.4
+            )
+            return result.public_payload()
+        except Exception as exc:
+            dialogue.log.warning(
+                "nickname review unavailable error=%s", type(exc).__name__
+            )
+            raise HTTPException(503, "昵称审核暂时不可用") from exc
+
     if not sid:
-        return (await asyncio.to_thread(gate.review, name)).public_payload()
+        return await review(None)
     async with locked(sid) as current:
         if not hasattr(current, "names"):
             current.names = NicknameSessionState()
-        return (await asyncio.to_thread(gate.review, name, current.names)).public_payload()
+        return await review(current.names)
 
 
 @router.get("/health")
 def health():
-    return dict(ok=True, nodes=len(script().beats), entry=script().entry, active_sessions=len(rooms))
+    return dict(
+        ok=True,
+        nodes=len(script().beats),
+        entry=script().entry,
+        active_sessions=len(rooms),
+    )
 
 
 @router.get("/story/{sid}")
 async def story(sid: str):
     async with locked(sid) as current:
-        return current.view()
+        return dict(current.view(), lines=stage_lines(current))
 
 
 @router.get("/story/{sid}/ring")
@@ -54,7 +90,19 @@ async def graph(sid: str):
 @router.post("/story/{sid}/choose/{choice}")
 async def choose(sid: str, choice: str):
     async with locked(sid) as current:
-        return current.apply(dict(op="choice", name=choice))
+        if choice in (
+            "paid_action",
+            "drink",
+            "code",
+            "wrong",
+            "safe",
+            "trap",
+            "under_30",
+            "true_door",
+        ):
+            raise HTTPException(400, "请通过兑换或验门接口提交")
+        current.apply(dict(op="choice", name=choice))
+        return dict(current.view(), lines=stage_lines(current))
 
 
 @router.post("/story/{sid}/save/{slot}")
@@ -81,7 +129,10 @@ async def settle(sid: str, receipt: Receipt):
         if not active or receipt.ticket != current.ticket or active[1] != receipt.name:
             raise HTTPException(409, "演出回执已过期")
         op = "action_settled" if active[0] == "action" else "finish"
-        return current.apply(dict(op=op, name=receipt.name))
+        if op == "action_settled":
+            stage_lines(current, record=True)
+        current.apply(dict(op=op, name=receipt.name))
+        return dict(current.view(), lines=stage_lines(current))
 
 
 @router.post("/story/{sid}/{op}")
@@ -90,7 +141,9 @@ async def timer(sid: str, op: str):
         if op == "leave":
             return current.apply(dict(op=op))
         if op in ("timeout", "return"):
-            return current.apply(dict(op=op, elapsed=int(time.monotonic() - current.since)))
+            return current.apply(
+                dict(op=op, elapsed=int(time.monotonic() - current.since))
+            )
         raise HTTPException(400)
 
 
@@ -104,3 +157,111 @@ async def clear(req: SessionRequest):
         return dict(ok=True, removed=await forget(req.sid))
     except ValueError as exc:
         raise HTTPException(400) from exc
+
+
+@router.post("/v6-step")
+async def step(req: Step):
+    async with locked(req.sid) as current:
+        return await play(current, req)
+
+
+@router.post("/qbox/reopen")
+async def reopen(req: SessionRequest):
+    async with locked(req.sid) as current:
+        ok = report(current, "dark_done", secrets.token_hex(10))
+        if ok:
+            current.probe = ""
+            if current.session.stage()["active"] == ("insert", "dark_room"):
+                current.apply(dict(op="finish", name="dark_room"))
+        return dict(ok=ok, stage=current.view())
+
+
+class Sync(SessionRequest):
+    seed: int | None = None
+    exited_actors: list[str] | None = None
+    qbox_solution_not_asked: bool = True
+
+
+def state(current):
+    return dict(
+        ok=True,
+        stage=current.view(),
+        exited_actors=current.exited,
+        qbox_solution_not_asked=not current.tainted,
+        taints=dict(qboxSolutionNotAsked=not current.tainted),
+        **settlement(current.session),
+    )
+
+
+@router.post("/session-state")
+async def sync(req: Sync):
+    async with locked(req.sid) as current:
+        if req.seed and not current.session.records:
+            current.session = Session(script(), req.seed)
+        if req.exited_actors is not None:
+            for actor in req.exited_actors:
+                if actor not in current.exited and report(
+                    current, "exit_" + actor, secrets.token_hex(10)
+                ):
+                    current.exited.append(actor)
+        current.tainted |= not req.qbox_solution_not_asked
+        return state(current)
+
+
+@router.get("/session-state")
+@router.get("/ledger")
+async def ledger(sid: str):
+    async with locked(sid) as current:
+        return state(current)
+
+
+class Door(SessionRequest):
+    code: str = ""
+    entered_room: str = ""
+
+
+@router.post("/verify-door")
+async def verify(req: Door):
+    async with locked(req.sid) as current:
+        pin, door = world(current.session.seed)
+        stage = current.view()
+        room_number = req.entered_room.zfill(4)
+        correct = False
+        if stage["node"] == "gate":
+            current.apply(
+                dict(op="choice", name="code" if req.code == pin else "wrong")
+            )
+        elif stage["node"] == "stairs" and req.entered_room:
+            correct = room_number == door
+            if correct:
+                fast = time.time_ns() - current.store.started < 1800 * 10**9
+                choice = "under_30" if fast else "true_door"
+            else:
+                choice = "safe" if room_number == "0314" else "trap"
+            current.apply(dict(op="choice", name=choice))
+        elif req.code == pin:
+            correct = room_number == door
+        return dict(
+            ok=True,
+            matched=req.code == pin,
+            true_room_matched=correct,
+            stage=current.view(),
+        )
+
+
+@router.post("/ghost-pen")
+async def ghost(req: SessionRequest):
+    async with locked(req.sid) as current:
+        key = (current.session.state.node, len(current.session.dialogue))
+        if key not in current.cues:
+            result = await dialogue.respond(
+                current,
+                "灰字",
+                "composer",
+                record=False,
+                task="接着刚才的聊天，写一句我可以发出去的话。",
+            )
+            if result.get("fallback"):
+                return dict(ok=False, candidates=[])
+            current.cues = {key: [result["line"]]}
+        return dict(ok=True, candidates=current.cues[key])

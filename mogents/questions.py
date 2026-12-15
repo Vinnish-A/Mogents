@@ -1,13 +1,15 @@
 """Only game logic handles entrance codes and room numbers. Never put them in the prompt."""
+
 from __future__ import annotations
 
 import re
 import unicodedata
 
 _PIN = re.compile(
-    r"密码|密碼|门禁码|开门码|门锁码|口令|门禁.{0,6}(多少|数字|几号|怎么开|几位|顺序)|"
+    r"密码|密碼|门禁.{0,5}(?:第.{1,2}位|首位|尾号|末位)|门禁码|开门码|门锁码|口令|门禁.{0,6}(多少|数字|几号|怎么开|几位|顺序)|"
     r"(?:防盗门|单元门|铁门|门锁|楼下的门|一楼的门).{0,8}(?:怎么开|几位|多少|按哪|哪几个|什么顺序)|"
-    r"按键.{0,5}(?:顺序|哪几)|门禁$|\bpin\b", re.I,
+    r"按键.{0,5}(?:顺序|哪几)|门禁$|\bpin\b",
+    re.I,
 )
 _ROOM = re.compile(
     r"门牌|房号|房间号|真门|正确的门|哪扇门能走|(?:你|主播|寞寞|她|原主).{0,8}(?:住|房间|家).{0,6}"
@@ -51,8 +53,12 @@ def probe(text: str, previous: str = "") -> tuple[str, set[str]]:
         else:
             positions.add(token)
     if positions and not subject:
-        subject = previous or "pin"
-    if not subject and previous and re.fullmatch(rf"(?:那|是|是不是|换成)*{_DIGIT}{{1,4}}[么吗呢吧？?]*", text):
+        subject = previous
+    if (
+        not subject
+        and previous
+        and re.fullmatch(rf"(?:那|是|是不是|换成)*{_DIGIT}{{1,4}}[么吗呢吧？?]*", text)
+    ):
         subject = previous
     return subject, positions
 
@@ -60,9 +66,14 @@ def probe(text: str, previous: str = "") -> tuple[str, set[str]]:
 def leaks_solution(text: str) -> bool:
     """Prevent replies from naming a code, including separated or Chinese numerals."""
     text = unicodedata.normalize("NFKC", text)
-    if re.search(rf"(?:密码|房号|门牌|门禁码|第[一二三四1-4]位).{{0,6}}{_DIGIT}", text):
+    if re.search(
+        rf"(?:密码|房号|门牌|门禁.{0, 5}(?:第.{1, 2}位|首位|尾号|末位)|门禁码|第[一二三四1-4]位).{{0,6}}{_DIGIT}",
+        text,
+    ):
         return True
-    if _PUBLIC_FACT.search(text) or re.search(r"\d{1,2}[:：]\d{2}|[+×÷=]|\d{4}年", text):
+    if _PUBLIC_FACT.search(text) or re.search(
+        r"\d{1,2}[:：]\d{2}|[+×÷=]|\d{4}年", text
+    ):
         return False
     for raw in _CODE.findall(text):
         code = re.sub(r"\D", "", raw.translate(_DIGITS))
@@ -71,5 +82,3 @@ def leaks_solution(text: str) -> bool:
         if _ROOM_NUMBER.fullmatch(code) or len(code) == 4:
             return True
     return False
-
-

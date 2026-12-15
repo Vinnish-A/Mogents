@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mogents"
 version = "0.4.0"
-description = "Decoupled Agent Node Action Executor, Live Meme/Pinyin Radar & Chinese Surface Linter for Monet, Momo & Motions v2"
+description = "Momo dialogue and Monet session service"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

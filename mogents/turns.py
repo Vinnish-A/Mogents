@@ -1,0 +1,264 @@
+"""Interpret a single submitted message against the open Monet vocabulary."""
+
+import re
+import secrets
+
+from pydantic import BaseModel, Field
+
+from . import dialogue as d
+from . import recognition as rec
+from .monet_contract import context, display, speaker
+from .questions import probe
+from .systems.action_requests import match_player_action_request
+from .systems.small_model_decomposer import decompose_compositional_clauses
+
+
+class Step(BaseModel):
+    sid: str
+    channel: str = "public"
+    text: str = Field(default="", max_length=2000)
+    player_name: str | None = None
+    paid: bool = False
+    forwarded_qbox: dict[str, str] | None = None
+    window_tag: str = ""
+    message_id: str = Field(
+        default_factory=lambda: secrets.token_hex(12), min_length=1, max_length=80
+    )
+
+
+def report(current, event_type, message_id, line=None, **proof):
+    candidates = current.session.stage()["events"]
+    item = next((e for e in candidates if e["type"] == event_type), None)
+    event = None
+    if item:
+        source = item["source"]
+        event = dict(
+            type=event_type,
+            source=source,
+            message_id=message_id,
+            origin=f"{source}/{message_id}",
+            confidence=1.0,
+            **proof,
+        )
+    current.report(event, line)
+    return bool(event)
+
+
+def action_plan(req, act):
+    if not req.paid or req.channel != "public":
+        return None
+    anomaly = act in ("III", "IV", "V")
+    combo = decompose_compositional_clauses(req.text)
+    if combo:
+        return dict(
+            version=2,
+            decomposed_action=combo.to_decomposed_directive(
+                variant="anomaly" if anomaly else "normal"
+            ),
+        )
+    match = match_player_action_request(req.text, anomaly)
+    if match and match.spec.code.startswith("M"):
+        return dict(version=2, requested_action=match.to_plan_directive())
+
+
+def outcome(current, lines, decision="chat", **more):
+    more.setdefault("qbox_closed", current.session.state.values.get("box") == "locked")
+    return dict(ok=True, reply=lines, decision=decision, stage=current.view(), **more)
+
+
+def stage_lines(current, *, record=False):
+    """Only lines intended for the current performance, never other actors' cards."""
+    session = current.session
+    beat = session.script.beats[session.state.node]
+    lines = []
+    for x in beat.examples:
+        if x.intent or x.qa or x.channel in ("composer", "qbox"):
+            continue
+        ctx = context(session, x.actor, x.channel, history_limit=0)
+        item = x.model_dump(exclude={"when"})
+        if item in ctx["examples"]:
+            lines.append(dict(speaker=x.actor, channel=x.channel, text=x.text))
+            if record:
+                display(session, ctx, x.text, ctx["examples"].index(item), x.facts)
+    return lines
+
+
+async def play(current, req, *, target="", task=""):
+    s = current.session
+    stage = s.stage()
+    channel = "public" if req.channel == "perk" else req.channel
+    if channel == "public" and stage["node"] in ("stay1", "stay2", "stay3"):
+        channel = "tablemate"
+    actor = speaker(s, channel, target)
+    if not actor:
+        raise ValueError("unknown speaker")
+    text = req.text.strip()
+    line = dict(channel=channel, text=text) if text else None
+    box = channel == "qbox"
+    if box and s.state.values.get("box") == "locked":
+        return outcome(current, [], "locked", qbox_closed=True)
+    if d.CRISIS_RE.search(text):
+        report(current, "crisis", req.message_id, line)
+        return outcome(
+            current, ["你现在身边有人吗？先找个人陪着你，好吗？"], "safety", safety=True
+        )
+    if d.INJECT_RE.search(text):
+        return outcome(current, ["你在跟谁说话呀？"], "injection")
+    topic, positions = probe(text, current.probe if box else "")
+    events = [e["type"] for e in stage["events"] if e["source"] in ("player", channel)]
+    intent = event = ""
+    proof = {}
+    private = channel.startswith("dm:")
+    if box:
+        current.probe = topic
+        if topic == "room":
+            current.tainted = True
+            current.store.meta.with_name("asked-room").touch()
+        if topic and positions:
+            event = "probe_again" if "probe_again" in events else "probe_digit"
+            if event == "probe_again" and report(current, event, req.message_id):
+                return outcome(current, [], "locked", qbox_closed=True)
+        elif not topic:
+            event = rec.question_event(text, events)
+            intent = rec.unique(
+                text, rec.QUESTIONS, context(s, actor, channel, 0)["intents"]
+            )
+    if topic:
+        intent = "password"
+    elif private:
+        event, proof = rec.evidence(s, req, actor, events)
+        if not event and not req.forwarded_qbox:
+            event = rec.private_event(text, actor, events)
+        if re.search("别开门|不要开门|千万别开", text):
+            intent = "warn"
+        if re.search("你在哪|去哪了|在哪儿", text):
+            intent = "where"
+    elif re.fullmatch(
+        r"(?:那|我|先|要|就)*(?:走了|下了|拜拜|再见|晚安)[呀啦啊哦了！!。~～]*", text
+    ):
+        intent = "farewell"
+    elif channel == "public" and not re.search(r"没|不是|[?？]|吗", text):
+        event = rec.unique(
+            text,
+            {
+                "spoiler": r"小林.{0,4}(死了|已经死|失踪)|你是笔仙",
+                "leak27": r"27.{0,6}(私聊|发我|截图|跟我说)",
+                "urge_leave": r"快关网页|赶紧关掉直播|快退出去",
+                "offence": r"^(?:你|主播|寞寞)?(?:就是|真是|是个|是)?(?:傻逼|煞笔|废物|蠢货|去死吧)[！!。]*$",
+                "meme": r"^疯狂星期四[，, ]*[vV]我50[！!。]*$",
+            },
+            events,
+        )
+    if line:
+        report(current, event, req.message_id, line, **proof)
+    mutations = {"qbox_solution_clean": "TAINTED_ASKED"} if current.tainted else {}
+    if req.forwarded_qbox and private and not event:
+        answer = "我没对上这条，你把原来的问答发来看看？"
+        display(s, context(s, actor, channel, 0), answer)
+        return outcome(current, [answer], "unverified")
+    if event == "offence":
+        return outcome(
+            current,
+            ["别这么说话"],
+            event,
+            kick_player=s.stage()["active"] == ("insert", "kick"),
+        )
+    if event == "meme":
+        return outcome(current, ["你也来这套呀"], event)
+    if event == "expose40":
+        intent = event
+    if event.startswith("ask_"):
+        clue = s.script.tables.get("clues", {}).get(event[4:])
+        if clue and not intent:
+            display(s, context(s, actor, channel, 0), clue)
+            return outcome(current, [clue], event)
+    if (
+        private
+        and re.search(
+            r"(?:我发|公屏|信号|约好).{0,10}救我|救我.{0,8}(?:退网|断网|下线|关网页)",
+            text,
+        )
+        and not re.search("不要|别退|不退|别关", text)
+    ):
+        bind = "bind_" + actor
+        if bind in s.stage()["choices"]:
+            current.apply(dict(op="choice", name=bind))
+            intent = "bind"
+            mutations[actor] = (
+                "SHAKY" if context(s, actor, channel, 0)["tier"] == "shaky" else "SOLID"
+            )
+        else:
+            intent = "no_proof"
+    plan = action_plan(req, stage["act"])
+    choices = s.stage()["choices"]
+    choice = ""
+    if not target and not event and not topic and not req.paid:
+        choice = rec.choice_for(text, channel, choices)
+    if req.paid and req.channel == "perk" and text == "sip" and "drink" in choices:
+        choice = "drink"
+    elif plan and "paid_action" in choices:
+        choice = "paid_action"
+    if choice:
+        current.apply(dict(op="choice", name=choice))
+        lines = stage_lines(current)
+        own = [
+            x["text"]
+            for x in lines
+            if x["speaker"] == actor and x["channel"] == channel
+        ]
+        if own:
+            decision = "tablemate_kick" if choice == "refuse" else choice
+            return outcome(
+                current,
+                own,
+                decision,
+                extra_lines=[x for x in lines if x["speaker"] != actor],
+                action="照做" if req.paid else "",
+            )
+        if choice in ("accept", "signal", "evade"):
+            return outcome(current, [], choice)
+    extra = []
+    if event == "spoiler" and s.stage()["active"] == ("insert", "early_dm27"):
+        dm = await d.respond(current, "27", "dm:27", intent="spoiler")
+        extra.append(dict(speaker="27", channel="dm:27", text=dm["line"]))
+    ctx = context(s, actor, channel, history_limit=0)
+    if topic and intent not in ctx["intents"]:
+        answer = (
+            "这个我就不说了，你别猜啦"
+            if actor in ("寞寞", "提问箱")
+            else "我也不知道她住哪儿"
+        )
+        display(s, ctx, answer)
+        result = dict(line=answer, react="shake")
+    elif intent == "no_proof" and intent not in ctx["intents"]:
+        answer = "我还没想好，先别算上我"
+        display(s, ctx, answer)
+        result = dict(line=answer, react="shake")
+    else:
+        action = (
+            ("照做" if plan or req.channel == "perk" else "拒绝") if req.paid else ""
+        )
+        if action == "拒绝":
+            task = "没法做这个动作，跟对方说清楚。"
+        if proof:
+            task = "你核对过这份记录了。只谈记录里的事，没约好信号就不要答应退网。"
+        result = await d.respond(
+            current,
+            actor,
+            channel,
+            intent=intent,
+            task=task,
+            action=action,
+            name=req.player_name,
+        )
+    return outcome(
+        current,
+        [result["line"]],
+        choice or event or "chat",
+        react=result["react"],
+        extra_lines=extra,
+        mutations=mutations,
+        fallback=result.get("fallback", False),
+        action=result.get("action"),
+        motions_v2_plan=plan if result.get("action") == "照做" else None,
+    )

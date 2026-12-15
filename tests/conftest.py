@@ -1,30 +1,46 @@
-"""Test the router mounted by Momo, with isolated state and in-memory storage hooks."""
+import json
 import os
 from tempfile import TemporaryDirectory
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import Mock
 
 import pytest
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 _state = TemporaryDirectory()
 os.environ["MOMO_STATE"] = _state.name
 
+from mogents import dialogue, monet_contract, nickname, router
+from mogents.llm_client import CallMetrics, LLMResponse
 
-def create_app(manager):
-    from mogents import stage_routes
-    from mogents.router import create_router
 
-    stage_routes.set_manager(manager)
+def speech(line="刚下班啊，吃过饭了吗？", memory="", action=""):
+    return LLMResponse(
+        json.dumps(dict(line=line, memory=memory, react="nod", action=action)),
+        CallMetrics(1),
+    )
+
+
+@pytest.fixture
+def room(monkeypatch, tmp_path):
+    monkeypatch.setenv("MOMO_STATE", str(tmp_path))
+    monet_contract.rooms.clear()
+    model = Mock()
+    model.chat.return_value = speech()
+    model.chat_structured.side_effect = lambda schema, **kw: (
+        schema(verdict="ok", category="ok", confidence=0.99),
+        CallMetrics(1),
+    )
+    monkeypatch.setattr(dialogue, "client", lambda: model)
+    monkeypatch.setattr(
+        nickname.LiveMemeSuggestProbe, "should_probe", lambda *a, **kw: False
+    )
     app = FastAPI()
-    app.include_router(create_router(record=Mock(), memes=Mock(**{"find.return_value": None}), on_name=Mock()))
-    return app
-
-
-@pytest.fixture(autouse=True)
-def isolate_models(monkeypatch):
-    from mogents import dialogue, stage_routes, websearch
-
-    monkeypatch.setattr(dialogue, "client", lambda: stage_routes.get_manager().llm)
-    monkeypatch.setattr(websearch, "warm", AsyncMock())
-    yield
-    stage_routes.set_manager(None)
+    app.include_router(
+        router.create_router(
+            record=Mock(), memes=Mock(**{"find.return_value": None}), on_name=Mock()
+        )
+    )
+    with TestClient(app) as client:
+        yield client, model
+    monet_contract.rooms.clear()
