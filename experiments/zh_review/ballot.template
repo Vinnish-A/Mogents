@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>自习室 · 台词盲评</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#213c36;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:820px;margin:auto;padding:18px 24px 55px}
+h1{font:700 28px/1.3 Georgia,"Songti SC",serif;margin:6px 0}header,nav,.flex{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+button,select,textarea,.load{font:inherit;color:inherit;background:#fff;border:1px solid #bfccc6;border-radius:8px;padding:7px 13px}
+button,.load,select{cursor:pointer}button:hover,.load:hover{border-color:#19634d}button:disabled{opacity:.45;cursor:default}button:focus-visible,textarea:focus,select:focus{outline:3px solid #c89235}
+.primary{background:#185746;color:white;border-color:#185746}small,.muted{color:#536f66;font-size:13px}
+progress{accent-color:#25745d;width:100%;height:9px;display:block;margin:10px 0 18px}
+section{border-top:2px solid #547669;padding-top:14px;margin-top:15px}
+#badge{font-weight:650;letter-spacing:.04em}#context{margin:12px 0 6px}blockquote{background:#e4ede6;padding:12px 16px;border-radius:8px;margin:7px 0;font-size:18px;font-weight:600}
+#options{display:grid;gap:9px;margin:10px 0}.row{width:100%;display:flex;text-align:left;align-items:center;gap:13px;padding:12px 15px;line-height:1.45}
+[aria-pressed=true]{border-color:#19634d;box-shadow:inset 0 0 0 1px #19634d;background:#e4f3eb}
+.num{border:1px solid #ccd7cf;text-align:center;border-radius:50%;width:26px;height:26px;flex:none;font-size:14px;line-height:24px}
+[aria-pressed=true] .num{background:#185746;color:white;border-color:#185746}
+.words{flex:1;display:grid;gap:6px;font-size:18px;white-space:pre-wrap;overflow-wrap:anywhere}.words span+span{border-top:1px dashed #cfdbd5;padding-top:6px}
+.mark{font-size:15px;color:#19634d}textarea{width:100%;height:58px;resize:vertical;margin:10px 0 3px}nav{margin:6px 0 13px}
+details{font-size:14px;margin:10px 0}summary{cursor:pointer}#status{display:block;margin:12px 0}footer{margin-top:20px;padding-top:14px;border-top:1px solid #bcc9c1}
+@media(max-width:570px){main{padding:13px 14px}h1{font-size:24px}.words,blockquote{font-size:16px}button,select,.load{padding:7px 10px}.row{padding:10px;gap:9px}}
+</style>
+<main>
+<header><h1>自习室 · 台词盲评</h1><div id="done"></div></header>
+<progress id="meter" max="50"></progress>
+<div class="flex"><span id="badge"></span><select aria-label="跳到题目" id="jump"></select></div>
+<div id="context"></div><blockquote id="line"></blockquote><div id="goal"></div>
+<section><strong>哪句最像这个人此刻会打出来的话？</strong>
+<div class="muted">选最喜欢的一条，难分高下可以并列。每题独立乱序，虚线分隔同一人的多条消息。</div>
+<div id="options"></div>
+<div class="flex"><button id="none">都不合适</button><small id="state"></small></div>
+<textarea id="note" aria-label="本题备注" placeholder="选填 · 哪儿读着别扭？有更合适的说法吗？"></textarea>
+<nav><button id="prev">上一题</button><button id="unrated">下一道未评</button><button class="primary" id="next">下一题 →</button></nav>
+</section>
+<details><summary>盲评说明与快捷键</summary>
+<p>先看谁在说、对谁说，再读一遍。留意口气、停顿、意思是否读得通，有没有凭空多说一句。灰字是替玩家拟的完整消息。完全相同的候选只展示一次。</p>
+<p>按数字选句或取消，0 表示都不合适，方向键翻题。可以跳过、回看或改选。所有操作都在本机。换设备、换文件位置或清除浏览数据前，请先导出，再导入继续。导入会替换当前页面的进度。</p></details>
+<footer><div class="flex"><label class="load">导入进度<input hidden type="file" id="import" accept=".json"></label><button class="primary" id="save">导出盲评结果</button></div>
+<small id="status" role="status"></small></footer>
+</main>
+<script>
+const questions=__QUESTIONS__;
+const version='__VERSION__', key='momo-zh-'+version, $=id=>document.getElementById(id);
+let answers={},index=0;
+function load(x){
+ if(x.version!==version)throw Error('这份结果对应另一版题目');
+ answers=x.answers;index=x.index;
+}
+try{const cached=localStorage.getItem(key);if(cached)load(JSON.parse(cached))}catch{$('status').textContent='此处无法恢复进度，请导入已导出的文件。'}
+const current=()=>questions[index];
+function rated(i){const a=answers[i];return a&&(a.none||a.pick.length>0)}
+function answer(){return answers[current().id]??={pick:[],none:false,note:''}}
+function update(){
+ let n=questions.filter(x=>rated(x.id)).length;
+ $('meter').value=n;$('done').textContent='已评 '+n+' / '+questions.length;
+ $('state').textContent=rated(current().id)?'本题已评，可改选':'尚未选择';
+ $('unrated').disabled=n===questions.length;
+ for(const [i,q] of questions.entries())$('jump').options[i].textContent='第 '+q.id+' 题 '+(rated(q.id)?'✓':'');
+}
+function persist(){
+ try{localStorage.setItem(key,JSON.stringify({version,index,answers}));$('status').textContent='进度已保存在当前浏览器。评完请导出 JSON 文件。'}
+ catch{$('status').textContent='浏览器未开放本地保存，请及时导出 JSON 文件。'}
+}
+function refresh(){
+ let a=answer();$('none').setAttribute('aria-pressed',String(a.none));
+ [...$('options').children].forEach((b,i)=>{let on=a.pick.includes(i+1);b.setAttribute('aria-pressed',String(on));b.lastChild.textContent=on?'✓':''});
+ update();
+}
+function choose(n){
+ const a=answer();
+ if(n===0){a.none=!a.none;a.pick=[]}
+ else if(n<=current().options.length){a.none=false;a.pick=a.pick.includes(n)?a.pick.filter(x=>x!==n):[...a.pick,n]}
+ refresh();persist();
+}
+function show(){
+ const q=current(),s=q.scene;
+ $('badge').textContent='第'+s.幕+'幕　/　'+s.频道+'　/　'+s.角色;
+ $('context').textContent=s.现场;$('line').textContent=s.来句;$('goal').textContent=s.任务;
+ $('options').replaceChildren();
+ q.options.forEach((lines,i)=>{
+  const b=document.createElement('button');b.className='row';
+  b.innerHTML='<span class="num"></span><span class="words"></span><span class="mark"></span>';
+  b.firstChild.textContent=i+1;
+  for(const t of lines){const x=document.createElement('span');x.textContent=t;b.children[1].append(x)}
+  b.onclick=()=>choose(i+1);$('options').append(b);
+ });
+ $('note').value=answer().note;$('jump').value=index;$('prev').disabled=index===0;$('next').disabled=index===questions.length-1;
+ refresh();
+}
+function go(i){if(i>=0&&i<questions.length){index=i;show();persist();scrollTo(0,0)}}
+questions.forEach((q,i)=>$('jump').add(new Option(q.id,i)));
+$('jump').onchange=e=>go(+e.target.value);
+$('note').oninput=e=>{answer().note=e.target.value;persist()};
+$('none').onclick=()=>choose(0);$('prev').onclick=()=>go(index-1);$('next').onclick=()=>go(index+1);
+$('unrated').onclick=()=>{for(let j=1;j<=questions.length;j++){let i=(index+j)%questions.length;if(!rated(questions[i].id)){go(i);break}}};
+document.onkeydown=e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey||['TEXTAREA','SELECT','INPUT'].includes(e.target.tagName))return;
+ if(/^[0-7]$/.test(e.key))choose(+e.key);
+ if(e.key==='ArrowRight')go(index+1);if(e.key==='ArrowLeft')go(index-1)
+};
+$('save').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify({version,index,answers},null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='自习室盲评-'+version+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('import').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{load(JSON.parse(await f.text()));show();persist()}catch(err){$('status').textContent='无法导入。'+err.message}
+ e.target.value='';
+};
+show();
+</script>
+</html>
