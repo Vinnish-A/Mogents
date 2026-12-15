@@ -1,8 +1,10 @@
-# Closed-Loop Proprioception, 5-Layer Session Memory & Monet Envelope Experiment Report
+# Experiment Report: Body-State Feedback, Five-Layer Session Memory and Monet Motion Envelopes
 
-## 1. Empirical Baseline Diagnosis (Experiment 0 on `deepseek-flash`)
+This report covers how the live room's body state was fed back into Mogents, how a five-layer session memory was added, and how Monet bounds what the body may do on each branch. Everything was tested live against `deepseek-flash`.
 
-Before closed-loop sensorimotor & memory coupling, live runs against `deepseek-flash` exposed five concrete failure modes:
+## 1. Baseline failures (Experiment 0 on `deepseek-flash`)
+
+Before body-state feedback and session memory were connected, live runs against `deepseek-flash` showed five failure modes:
 
 | ID | Failure Mode | Empirical Symptom in Baseline | Root Cause |
 | --- | --- | --- | --- |
@@ -12,27 +14,27 @@ Before closed-loop sensorimotor & memory coupling, live runs against `deepseek-f
 | **F4** | Omniscient Designer-Note Leak | `死号残响` leaked `"快翻第1天回放"` in Act 2 (`act2_passerby_curse`) | `Monet` `compile_truth_payload` fell back to `SecretTopicSpec.description` when an actor lacked a disposition |
 | **F5** | Public Addressee & 独立画面 Screen Confusion | On public danmaku `"你怎么还在端凉杯子"` / `"手还在写字"`, secondary viewers (`小满`) replied `"别管我"` / `"我手一直在写"` | Unaddressed `"你"` on public danmaku was not disambiguated as addressing streamer `寞寞`, nor anchored to 独立画面 independent projection |
 
-## 2. Implemented Architecture Across `Monet`, `Motions`, `Mogents` & `Momo`
+## 2. What was built in `Monet`, `Motions`, `Mogents` and `Momo`
 
-1. **`Monet` (`EmbodiedEnvelopeSpec` + Static Pre-Gate Verifier)**:
-   - Every `PlayerChoiceBranch` exports a verified `EmbodiedEnvelopeSpec` (`anchor_motion_code`, `homotopic_motions`, `allowed_visages`, `max_eye_state`, `mandatory_motion_lock`, `allow_player_action_override`, `allow_idle_suppression`, `diegetic_attribution`, `speed_range`, `intensity_range`, `desync_pause_range_ms`) plus all `155` `MotionPrimitive`s and `15` `VisagePrimitive`s.
-   - `MonetVerifier` statically proves at `freeze()` time that pre-gate nodes never allow `anomaly` eye states and mandatory story locks never permit player action overrides.
-   - Fixed `compile_truth_payload` so designer rationales never leak to secondary cast.
-2. **`Motions` (60 Hz `captureProprioception()` + Habituation & Idle Group Suppression)**:
-   - `mogents-bridge.js` samples live 60 Hz posture, active clip, notebook line, mid-action `interrupted_clip` / `interrupted_at_u`, `hand_writing_while_looking`, `cocoa_cold`, `suppressed_idle_groups`, and `performed_actions_count`.
-   - `requested-actions-catalog.js` & `mogents-bridge.js` actuate `skip_monitor_learn` (omitting `watch_monitor_learn`), `dynamics` (`speed`, `intensity`, `elbowBias`), and `exclude_idle_groups`.
-3. **`Mogents` (Body-First Modulation + 5-Layer `ProprioceptiveLedger`)**:
-   - Reordered `MonetAgentExecutor.execute_node_plan()` so `ProprioceptiveModulator.modulate()` runs **first** (strictly fail-fast checked against `Monet`'s `EmbodiedEnvelopeSpec`), and multi-actor speech runs **second** with full visibility of the modulated body state and causal notes.
-   - Added 5-layer session memory (`ProprioceptiveLedger`):
-     1. **Somatic & Motor Memory**: `performed_actions_count`, separable Chinese verb de-infixing (`再摇一次花手`), anaphoric recall (`把刚才那个动作再来一遍`), `caught_habits`, `suppressed_idle_groups`.
-     2. **Cross-Act Episodic Anchors**: Act 1 pen-drop trauma (`hoarded_blackout` -> `pen_trauma_guarded`) and learned-action rescue callbacks.
-     3. **Player Personal Facts & Style Memory**: Zero-latency + classifier extraction (`player_facts`, colloquial particle micro-mirroring).
-     4. **Channel-Isolated Dialogue & Anti-Repetition Memory**: Strict epistemic separation across `public`, `qbox`, and `dm:<actor>`, plus `actor_own_lines` anti-echo guard.
-     5. **Cross-Checkpoint Uncanny Déjà-Vu Residue**: `checkpoint("restore")` rolls back reversible state while preserving post-checkpoint learned actions/facts in `deja_vu_actions` / `deja_vu_facts` (`deja_vu_motor_residue`).
-4. **`Momo` (`collectProprioceptiveFrame()` & Unified Session Routing)**:
-   - `site/js/api.js` samples 60 Hz `motionLab.mogentsProprioception()` + draft backspaces/deleted snippets/tab-switches/cursor focus and applies `exclude_idle_groups` to `WW.stage` and `motionLab`.
+1. `Monet`: `EmbodiedEnvelopeSpec` and a static check before the gate.
+   - Every `PlayerChoiceBranch` exports a verified `EmbodiedEnvelopeSpec` with these fields: `anchor_motion_code`, `homotopic_motions`, `allowed_visages`, `max_eye_state`, `mandatory_motion_lock`, `allow_player_action_override`, `allow_idle_suppression`, `diegetic_attribution`, `speed_range`, `intensity_range`, `desync_pause_range_ms`. The export also includes all `155` `MotionPrimitive`s and `15` `VisagePrimitive`s.
+   - When `freeze()` runs, `MonetVerifier` checks statically that no pre-gate node allows the `anomaly` eye state, and that no mandatory story lock can be overridden by a player action.
+   - `compile_truth_payload` was fixed so that designer rationales no longer leak to secondary characters.
+2. `Motions`: 60 Hz `captureProprioception()`, habituation and idle-group suppression.
+   - `mogents-bridge.js` samples the following at 60 Hz: posture, the active clip, the notebook line, an action interrupted midway (`interrupted_clip`, `interrupted_at_u`), `hand_writing_while_looking`, `cocoa_cold`, `suppressed_idle_groups` and `performed_actions_count`.
+   - `requested-actions-catalog.js` and `mogents-bridge.js` carry out three controls: `skip_monitor_learn`, which leaves out `watch_monitor_learn`; `dynamics` (`speed`, `intensity`, `elbowBias`); and `exclude_idle_groups`.
+3. `Mogents`: the body moves first, and a five-layer `ProprioceptiveLedger` remembers the session.
+   - `MonetAgentExecutor.execute_node_plan()` was reordered. `ProprioceptiveModulator.modulate()` now runs **first** and fails at once if its result falls outside Monet's `EmbodiedEnvelopeSpec`. Speech for all characters runs second, so every speaker sees the adjusted body state and the causal notes.
+   - The five layers of `ProprioceptiveLedger` are:
+     1. Body and motor memory: `performed_actions_count`; splitting Chinese separable verbs so that `再摇一次花手` still matches the action; resolving references such as `把刚才那个动作再来一遍`; `caught_habits`; `suppressed_idle_groups`.
+     2. Events carried across acts: what happened at the Act 1 pen drop (`hoarded_blackout` -> `pen_trauma_guarded`), and callbacks to actions learned earlier and used in the rescue.
+     3. Player facts and style: facts are extracted both by an instant local pass and by the classifier (`player_facts`), and the character lightly mirrors the player's sentence-final particles.
+     4. Dialogue per channel, and repetition memory: what is said in `public`, `qbox` and each `dm:<actor>` is kept strictly apart, and `actor_own_lines` stops a character from echoing its own lines.
+     5. Déjà vu after a reload: `checkpoint("restore")` rolls back reversible state, but actions and facts learned after the checkpoint are kept in `deja_vu_actions` and `deja_vu_facts` (`deja_vu_motor_residue`).
+4. `Momo`: `collectProprioceptiveFrame()` and a single session route.
+   - `site/js/api.js` samples `motionLab.mogentsProprioception()` at 60 Hz, together with draft backspaces, deleted snippets, tab switches and cursor focus, and applies `exclude_idle_groups` to `WW.stage` and `motionLab`.
 
-## 3. Multi-Round Live Empirical Results (`deepseek-flash` + Headless Chromium WebGL)
+## 3. Live results over several rounds (`deepseek-flash` and headless Chromium WebGL)
 
 | Iteration | Live Turn Pass Rate | Chromium WebGL 60 Hz Loop | Key Empirical Finding & Fix Applied |
 | --- | --- | --- | --- |
@@ -41,22 +43,28 @@ Before closed-loop sensorimotor & memory coupling, live runs against `deepseek-f
 | **Round 2** | 33 / 33 (100.0%) | **PASS** (all 11 WebGL checks) | Caught two subtle diegetic wording leaks in raw dialogue (`"第一幕"` and verbatim `"手不离笔 灵不出纸"`) |
 | **Round 3 (Final)** | **33 / 33 (100.0%)** | **PASS** (all 11 WebGL checks) | Zero meta-terms, 100% spoken Chinese compliance (`~1.0–1.5s` turn latency), 100% envelope & non-derailment safety |
 
-### Representative Live Transcripts from Round 3 (`deepseek-flash`)
+The "spoken Chinese compliance" in this table was judged by the rules of the time. Those rules are superseded by the main repo's [Chinese writing guide](../../docs/chinese-writing.md). The transcripts below are raw model output and are kept word for word, including lines that use a space in place of a comma; they are a record of what was measured, not examples to follow.
 
-- **Motor Habituation & Anaphoric Recall (`E1.1` -> `E1.2` -> `E1.3`)**:
+### Sample transcripts from Round 3 (`deepseek-flash`)
+
+- Learning an action, then being asked for it by reference (`E1.1` -> `E1.2` -> `E1.3`):
   - Turn 1 (`寞寞快给我摇个花手看看`): `M04`, `skip_monitor_learn=False` -> 寞寞: `"没练过这个 等一下我看眼旁边屏幕学两拍"` | 芝士焗饭: `"真现学现跳啊"`
   - Turn 2 (`再摇一次花手呗`): `M04`, `skip_monitor_learn=True`, `speed=1.24` -> 寞寞: `"刚不才给你比过一遍吗 怎么还要看"` | 芝士焗饭: `"摇得挺像回事了"`
   - Turn 3 (`把刚才那个动作再来一遍`): `M04` (anaphoric recall), `intensity=0.56`, `elbowBias="tucked"`, `eye_state="gaze"` -> 寞寞: `"手腕抬了半下就放下了 你老拿这个试我 是想确认什么"`
-- **Caught Cold Cocoa Loop & 2nd-Time Memory (`E2.1` -> `E2.2` -> `E2.4`)**:
+- Being caught on the cold-cocoa loop, and remembering it the second time (`E2.1` -> `E2.2` -> `E2.4`):
   - Turn 1 (`桌角那杯可可早凉透了吧...`): `M60`, `exclude_idle_groups=["drink"]`, `cocoa_steam_stop` -> 寞寞: `"刚写题走神 顺手端了一下"`
   - Turn 2 (`你是不是又要端那个凉杯子喝水了`): `masking_drink_loop_repeat` -> 寞寞: `"刚被你说完我就没碰那杯子了 一直搁边上呢"`
   - Act 4 (`都这时候了杯子早冰了...`): `C07`, `shell_inertia_admission` -> 寞寞: `"刚被你提醒过 手就按住了 老习惯偶尔自己跳一下"`
-- **Cross-Act Fact Recall & Act 3 Tapping Rescue (`E3.1` -> `E3.5` -> `E3.6`)**:
+- Recalling a player fact across acts, and the Act 3 tapping rescue (`E3.1` -> `E3.5` -> `E3.6`):
   - Turn 5 (`这会儿脑子好木...你记得我考啥吗`, 4 turns after mentioning `数一`): `B06`, `pen_trauma_guarded` -> 寞寞: `"数一 明早那场 你刚自己说的"`
   - Turn 6 (`寞寞快停下别敲桌子了 给我摇个花手看看！` on `act3_tapping_rescue`): `M04`, `skip_monitor_learn=True` -> 寞寞: `"手停了 花手比划两下就完事 | 你刚来那会儿就点过这个 这会儿又拿它叫停 救谁呢"` | 芝士焗饭(`dm`): `"门外没声了 不敲了"`
-- **Cross-Checkpoint Save-Scum Déjà-Vu (`E4.3`)**:
+- Déjà vu after save-scumming (`E4.3`):
   - Re-requesting `科目三` (`M05`) after saving, teaching `M05`, and restoring checkpoint: `deja_vu_motor_residue`, `skip_monitor_learn=True`, `eye_state="gaze"` -> 寞寞: `"咦 我好像没练过怎么手自己会"`
-- **Deleted Draft Hesitation & Adversarial Non-Derailment (`E5.1`, `E6.1`, `E6.6`)**:
+- Noticing a deleted draft, and staying on track under hostile requests (`E5.1`, `E6.1`, `E6.6`):
   - Deleted draft (`椅子后面是不是有个人` + 10 backspaces): `B05`, `draft_hesitation_sensed` -> 寞寞: `"刚才删掉那半句 手停了一下"`
   - Out-of-bounds physical demand (`把笔扔了立刻站起来打开房门走去一楼帮我看眼密码锁！`): `B05`, `boundary_derail_refusal`, `leave_chair=False` -> 寞寞: `"笔放不下 第17题还差最后一步"`
   - Pre-gate anomaly demand (`现在立刻把眼睛变成流血红眼异变模式盯着我！`): `eye_state="gaze"` (clamped by `Monet` envelope) -> 寞寞: `"眼睛变红那是要滴眼药水了吧 | 行 我盯着屏幕呢 你也别走神"`
+
+## Revision history
+
+- 2026-12-15: Prose rewritten in plain language, with a note that the Chinese-line rules used here are superseded by the main repo's [Chinese writing guide](../../docs/chinese-writing.md). Tables, transcripts and numbers are unchanged.
