@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 from pydantic import BaseModel
 
 from .config import LLMConfig
+from .usage import record_completion
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -213,42 +214,35 @@ class MinimalLLMClient:
         }
 
         t0 = time.perf_counter()
-        last_err: Exception | None = None
-        for _attempt in range(4):
-            conn = self._checkout()
-            try:
-                conn.request("POST", f"{self.base_path}/chat/completions", body=body_bytes, headers=headers)
-                resp = conn.getresponse()
-                raw_bytes = resp.read()
-                if resp.status >= 400:
-                    raise RuntimeError(f"LLM HTTP {resp.status}: {raw_bytes.decode('utf-8', 'replace')[:400]}")
-                self._checkin(conn)
-                data = json.loads(raw_bytes.decode("utf-8"))
-                elapsed_ms = (time.perf_counter() - t0) * 1000.0
-                usage = data.get("usage") or {}
-                p_details = usage.get("prompt_tokens_details") or {}
-                c_details = usage.get("completion_tokens_details") or {}
-                metrics = CallMetrics(
-                    latency_ms=round(elapsed_ms, 1),
-                    prompt_tokens=int(usage.get("prompt_tokens", 0)),
-                    completion_tokens=int(usage.get("completion_tokens", 0)),
-                    cached_tokens=int(p_details.get("cached_tokens", 0)),
-                    reasoning_tokens=int(c_details.get("reasoning_tokens", 0)),
-                    model_id=str(data.get("model", self.config.model)),
-                )
-                with self._metrics_lock:
-                    self.history_metrics.append(metrics)
-                content = data["choices"][0]["message"]["content"] or ""
-                return LLMResponse(content=content, metrics=metrics, raw=data)
-            except Exception as exc:
-                last_err = exc
-                try:
-                    conn.close()
-                except Exception:
-                    pass
-                if _attempt < 3:
-                    time.sleep(0.55 * (2 ** _attempt))
-        raise RuntimeError(f"LLM request failed after retry: {last_err}") from last_err
+        conn = self._checkout()
+        try:
+            conn.request("POST", f"{self.base_path}/chat/completions", body=body_bytes, headers=headers)
+            resp = conn.getresponse()
+            raw_bytes = resp.read()
+        except Exception:
+            conn.close()
+            raise
+        self._checkin(conn)
+        if resp.status >= 400:
+            raise RuntimeError(f"LLM HTTP {resp.status}")
+        data = json.loads(raw_bytes.decode("utf-8"))
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        record_completion(data, elapsed_ms)
+        usage = data.get("usage") or {}
+        p_details = usage.get("prompt_tokens_details") or {}
+        c_details = usage.get("completion_tokens_details") or {}
+        metrics = CallMetrics(
+            latency_ms=round(elapsed_ms, 1),
+            prompt_tokens=int(usage.get("prompt_tokens", 0)),
+            completion_tokens=int(usage.get("completion_tokens", 0)),
+            cached_tokens=int(p_details.get("cached_tokens", 0)),
+            reasoning_tokens=int(c_details.get("reasoning_tokens", 0)),
+            model_id=str(data.get("model", self.config.model)),
+        )
+        with self._metrics_lock:
+            self.history_metrics.append(metrics)
+        content = data["choices"][0]["message"]["content"] or ""
+        return LLMResponse(content=content, metrics=metrics, raw=data)
 
     def chat_structured(
         self,

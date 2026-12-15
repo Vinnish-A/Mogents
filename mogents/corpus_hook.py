@@ -84,7 +84,7 @@ HORROR_SHIELD_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
 
 MODERN_COMMENT_MEMES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ("dafeiyu_bot", re.compile(r"(家人们谁懂|太有画面感了|狠狠共情了|属于是.{0,6}拉满|已老实求放过|偷感很重|难蚌)"), "B站/贴吧评论区高频罐头烂梗"),
-    ("crazy_thursday", re.compile(r"(疯狂星期四|疯四|v我50|vivo50)", re.IGNORECASE), "肯德基『疯狂星期四 V我50』定型文梗"),
+    ("crazy_thursday", re.compile(r"(疯狂星期四|疯四|v我50|vivo50|\bcrazy\s+thursday\b|\bv\s+me\s+50\b)", re.IGNORECASE), "肯德基『疯狂星期四 V我50』定型文梗"),
 )
 
 

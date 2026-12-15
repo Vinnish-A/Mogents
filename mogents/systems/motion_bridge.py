@@ -1,4 +1,4 @@
-"""Dual-Protocol Embodied Motion Bridge (`Momo v5 vocab` <-> `Motions v2 Parallel Breakdown DSL`).
+"""Dual-Protocol Embodied Motion Bridge (`Momo vocab` <-> `Motions v2 Parallel Breakdown DSL`).
 
 Allows Mogents to drive Momo's legacy `vocab.json` fields while simultaneously compiling continuous
 `flow` step plans, `triggerSignal` preemptions, all 109 verified `requested_action` plans (`M01`–`M109`),
@@ -73,11 +73,11 @@ MOMO_STANCE_TO_CLIP: dict[str, str] = {
 
 
 class MotionBridge:
-    """Compiles abstract `EmbodiedIntent` into both legacy Momo v5 fields and Motions v2 continuous/parallel DSL."""
+    """Compiles abstract `EmbodiedIntent` into both legacy Momo fields and Motions v2 continuous/parallel DSL."""
 
     @staticmethod
     def to_momo_legacy(intent: EmbodiedIntent) -> dict[str, Any]:
-        """Exact payload shape consumed by `Momo/v5/server/schemas.py` (`Beat` / `Say`)."""
+        """Exact payload shape consumed by `mogents/live_schemas.py` (`Beat` / `Say`)."""
         return {
             "react": intent.react,
             "expression": {

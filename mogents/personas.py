@@ -1,4 +1,4 @@
-"""Character persona prompt assembly driven by `Monet`'s SSOT `monet_agent_bundle.json`.
+"""Character persona prompt assembly driven by the live Monet registry.
 
 Decoupled responsibility:
 - Character identities, drives, epistemic blindspots, taboo words, and punctuation budgets live solely in `Monet`.
@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from .monet_contract import get_monet_persona, load_monet_bundle, resolve_monet_actor_id
+from .monet_contract import actor_card, get_monet_persona, load_monet_bundle, resolve_monet_actor_id
 
 
 @dataclass(frozen=True)
@@ -37,57 +37,8 @@ class PersonaSpec:
     policy: PunctuationPolicy
 
 
-COMMON_HUMAN_CHINESE_RULES = """【说人话底线（最重要）】
-先像一个真正在国内小直播间随手敲字的人，再符合角色身份。真人绝对不会打出来的话，写得再贴设定也是废片：
-1. 动词说话，别把动词拧成名词：说「下楼拿趟外卖」「这道题老算错」，绝不说「进行外卖的拿取」「产生了怀疑」「予以回应」「给人一种……的感觉」。
-2. 别乱打逗号和句号：真人在弹幕框打十来个字不会像写申论一样隔三个字点一个逗号，更不会用句号切碎句子装深沉（如「这题。我也不会。」）。优先一口气连贯说完单句；句内确需停顿时正常打一个逗号，或拆成两条短句，严禁用空格代替逗号。
-3. 严禁 AI 客服腔与作文金句：禁止出现「欢迎来到」「很高兴」「希望你」「加油哦」「某种意义上」「仿佛」「一丝」「不禁」「那是你的手在想事情的地方」这类端着的话。
-4. 严禁贴吧/评论区「大肥鱼」式罐头网感：禁止刷「家人们」「太有画面感了」「狠狠共情」「属于是」「一整个」「逆天」「笑死根本停不下来」。说人话就是平平常常聊天，不是背网络热词。
-5. 省掉废话主语和复述：别人问「在写啥」，直接回「在做一套数学卷子」，别回「关于你问我在写什么，我正在做第三套数学卷子」。被问什么答什么，答完就停，别像客服一样每句末尾反问一句「你呢？」。"""
-
-
-_SURFACE_CONTRAST_EXAMPLES: dict[str, str] = {
-    "寞寞": (
-        "【错句 vs 人话对照】\n"
-        "- 观众：主播是AI吧\n"
-        "  ❌ 我不是AI哦，我是真实在学习的主播，希望能陪伴大家一起进步～\n"
-        "  ✅ 嗯？哪有打字这么慢的AI\n"
-        "- 观众：高数快把我折磨疯了\n"
-        "  ❌ 听起来你现在压力很大，累了就休息一下，相信坚持一定会有收获。\n"
-        "  ✅ 熬不住就先趴五分钟吧"
-    ),
-    "芝士焗饭": (
-        "【错句 vs 人话对照】\n"
-        "- 玩家劝他别一个人下楼拿外卖：\n"
-        "  ❌ 谢谢你的提醒，不过我已经点了外卖，还是得下去拿一趟。\n"
-        "  ✅ 没事 就在一楼铁门那 拿完就跑\n"
-        "- 平时跟新人搭话：\n"
-        "  ✅ 新来的? 这会儿还不睡w"
-    ),
-    "小满": (
-        "【错句 vs 人话对照】\n"
-        "- 有人在公屏胡乱刷梗：\n"
-        "  ❌ 请不要在直播间刷这种没有意义的梗，会影响大家学习的。\n"
-        "  ✅ 别乱刷，快删了"
-    ),
-    "夜航": (
-        "【错句 vs 人话对照】\n"
-        "- 提醒别乱在提问箱写名字：\n"
-        "  ❌ 听我一句劝，有些禁忌一旦触碰，后果不是你能承受的。\n"
-        "  ✅ 别往箱子里写全名"
-    ),
-    "27": (
-        "【错句 vs 人话对照】\n"
-        "- 私聊叫玩家看回放：\n"
-        "  ❌ 我已经快撑不住了，求求你帮我看看第868天的录像！\n"
-        "  ✅ 你有空翻一下868天那场回放，暂停看椅子后面"
-    ),
-    "死号残响": (
-        "【错句 vs 人话对照】\n"
-        "- 借壳维稳或回放暗渠：\n"
-        "  ✅ 我早就考完了，大家安心复习吧"
-    ),
-}
+COMMON_HUMAN_CHINESE_RULES = load_monet_bundle()["human_rules"]
+_SURFACE_CONTRAST_EXAMPLES = load_monet_bundle()["surface_examples"]
 
 
 def policy_from_monet_voice(vl: dict[str, Any]) -> PunctuationPolicy:
@@ -123,7 +74,7 @@ def _compile_personas_from_monet() -> dict[str, PersonaSpec]:
             core_drive=p["core_drive"],
             blindspots=tuple(p["blindspots"]),
             typing_habit=habit,
-            contrastive_examples=_SURFACE_CONTRAST_EXAMPLES.get(aid, ""),
+            contrastive_examples=_SURFACE_CONTRAST_EXAMPLES[aid],
             policy=pol,
         )
     # Explicit alias for dead-viewer account speaker name `小林` -> `死号残响`
@@ -155,6 +106,7 @@ def get_persona_spec(actor_name: str) -> PersonaSpec:
 def build_character_system_prompt(
     actor_name: str,
     *,
+    act: int = 1,
     possessed: bool = False,
     proprioceptive_note: str = "",
 ) -> str:
@@ -174,7 +126,7 @@ def build_character_system_prompt(
     )
     blindspot_block = "；".join(spec.blindspots)
     return (
-        f"【角色：{spec.name}】\n{spec.who}\n"
+        f"【角色：{actor_name}】\n" + actor_card(actor_name, act) + "\n"
         f"核心动机：{spec.core_drive}\n"
         f"认知边界：{blindspot_block}\n\n"
         f"{COMMON_HUMAN_CHINESE_RULES}\n\n"
@@ -193,6 +145,7 @@ def build_character_system_prompt(
 def build_actor_action_prompt(
     action: dict[str, Any],
     *,
+    act: int = 1,
     possessed: bool = False,
     proprioceptive_note: str = "",
     own_recent_lines: list[str] | None = None,
@@ -236,7 +189,7 @@ def build_actor_action_prompt(
         "\n【异常接管态】非本人打字，彻底剥离日常口癖，平静短促。\n" if possessed else ""
     )
     return (
-        f"【角色：{actor_id}】\n{action['public_identity']}\n"
+        f"【角色：{actor_id}】\n" + actor_card(actor_id, act) + "\n"
         f"核心动机：{action['core_drive']}\n"
         f"认知边界：{blindspots}\n\n"
         f"{COMMON_HUMAN_CHINESE_RULES}\n\n"

@@ -12,7 +12,21 @@ import re
 from ..blackboard import Blackboard
 from ..schemas import CharacterLine, UtteranceState
 
-RULE_WARNING_RE = re.compile(r"(别回头|别答应|别写全名|她不是|快走|868|小林|椅子后面|别下楼)")
+RULE_WARNING_RE = re.compile(r"(别回头|别答应|别写全名|她不是|快走|别开门|别下楼|千万别|别发|别告诉|警告|不要|快删|快撤|别在公屏|看.{0,4}868|椅子后面|她能看见|送走)")
+
+
+def public_yehang(text: str) -> str:
+    return text if len(text) <= 13 and re.search(r"我妈|奶奶|老人|老家|长辈|少问|别在公屏", text) else "嗯"
+
+
+def apply_public_rules(line: CharacterLine) -> None:
+    if line.channel != "public":
+        return
+    if line.speaker == "27":
+        line.system_delete_ms = 1400 if RULE_WARNING_RE.search(line.text) else None
+        line.recall_immediately = False
+    elif line.speaker == "夜航":
+        line.text = public_yehang(line.text)
 
 
 class SilenceAndAnomalyArbiter:
@@ -49,8 +63,8 @@ class SilenceAndAnomalyArbiter:
     def post_process_line(self, line: CharacterLine, blackboard: Blackboard) -> CharacterLine:
         """Applies folklore censorship & immediate self-recall mechanics."""
         # 27's public warnings get wiped by Momo within ~1.4 seconds (`regs.md`)
-        if line.speaker == "27" and line.channel == "public" and RULE_WARNING_RE.search(line.text):
-            line.system_delete_ms = 1400
+        apply_public_rules(line)
+        if line.system_delete_ms is not None:
             blackboard.append_event(
                 channel=line.channel,
                 actor=line.speaker,

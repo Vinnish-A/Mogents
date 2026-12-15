@@ -1,25 +1,11 @@
-"""Typed schemas with forgiving fallback validators (zero-retry latency philosophy from Momo v5)."""
+"""Typed schemas with forgiving fallback validators (zero-retry latency philosophy from Momo)."""
 from __future__ import annotations
 
 from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
-# Compatible with Momo v5/server/prompts/vocab.json
-MOMO_REACTS = (
-    "laugh", "giggle", "smile", "shy", "nod", "tilt", "shake",
-    "concerned", "surprised", "think", "wave", "cheer", "facepalm", "pout", "none",
-)
-MOMO_FACES = (
-    "neutral_focus", "soft_smile", "warm_smile", "amused", "curious",
-    "surprised_small", "thinking", "sleepy", "shy", "concerned", "pout", "proud",
-)
-MOMO_GESTURES = (
-    "nod_small", "nod_double", "tilt_curious", "shake_soft", "laugh_silent",
-    "cover_smile", "wave_small", "fist_pump_small", "thumbs_up", "clap_silent",
-    "shh_finger", "point_monitor", "facepalm_soft", "shrug_small", "pen_to_chin",
-    "sip_cup", "finger_heart", "stretch", "rub_eyes", "hair_tuck",
-)
-MOMO_UNCANNY = ("none", "stare", "smile_hold", "pen_stop", "echo")
+from .live_schemas import FACES, GESTURES, REACTS, UNCANNY
+
 EYE_STATES = ("daily", "gaze", "anomaly")
 
 SPEECH_ACTS = (
@@ -139,7 +125,7 @@ class UtteranceState(BaseModel):
 
 
 class EmbodiedIntent(BaseModel):
-    """Decoupled body, face, and eye-state intent (bridges Momo v5 vocab & Motions v2 DSL)."""
+    """Decoupled body, face, and eye-state intent (bridges Momo vocab & Motions v2 DSL)."""
 
     eye_state: str = Field("daily")
     react: str = Field("nod")
@@ -157,12 +143,12 @@ class EmbodiedIntent(BaseModel):
     @field_validator("react", mode="before")
     @classmethod
     def _v_react(cls, v: Any) -> str:
-        return _pick(v, MOMO_REACTS, "nod")
+        return _pick(v, REACTS, "nod")
 
     @field_validator("face", mode="before")
     @classmethod
     def _v_face(cls, v: Any) -> str:
-        return _pick(v, MOMO_FACES, "neutral_focus")
+        return _pick(v, FACES, "neutral_focus")
 
     @field_validator("face_weight", mode="before")
     @classmethod
@@ -178,12 +164,12 @@ class EmbodiedIntent(BaseModel):
         if v is None or str(v).strip() in ("", "null", "none"):
             return None
         s = str(v).strip()
-        return s if s in MOMO_GESTURES else None
+        return s if s in GESTURES else None
 
     @field_validator("uncanny", mode="before")
     @classmethod
     def _v_uncanny(cls, v: Any) -> str:
-        return _pick(v, MOMO_UNCANNY, "none")
+        return _pick(v, UNCANNY, "none")
 
     @field_validator("desync_pause_ms", mode="before")
     @classmethod

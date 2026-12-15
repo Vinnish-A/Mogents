@@ -17,7 +17,7 @@ from mogents.systems.action_requests import (
     REQUESTED_ACTIONS_BY_ID,
     match_player_action_request,
 )
-from mogents.systems.divination import FOUR_DIGIT_RE, DivinationCompiler
+from mogents.v6_stage_engine import V6SessionEngine
 from mogents.systems.motion_bridge import GESTURE_TO_CLIP, MOMO_STANCE_TO_CLIP, MotionBridge
 from tests.test_server_and_bridge import _FakeLLMClient
 
@@ -123,8 +123,8 @@ def test_motion_bridge_story_clip_momo_stance_and_pr20_qbox_guard() -> None:
     assert bb.objective.door_1f_first_try is False
 
     bb.objective.visited_underworld = True
-    div = DivinationCompiler(llm=_FakeLLMClient())  # type: ignore[arg-type]
-    ans = div.answer("一楼铁门密码到底是多少", "door_cipher", bb)
-    assert bb.objective.qbox_solution_not_asked is False
-    assert bb.objective.secrets.door_password not in ans.line.text
-    assert FOUR_DIGIT_RE.search(ans.line.text) is None
+    engine = V6SessionEngine(llm_client=_FakeLLMClient())
+    ans = engine.step(act=4, channel="qbox", player_text="一楼铁门密码到底是多少", visited_underworld=True)
+    assert engine.mem.qbox_solution_clean == "CLEAN"
+    assert ans.llm_calls == 0
+    assert bb.objective.secrets.door_1f_password not in ans.bubbles[0]

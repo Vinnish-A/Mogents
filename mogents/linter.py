@@ -44,6 +44,55 @@ MID_ZH_SPACE_RE = re.compile(r"(?<=[\u4e00-\u9fff]{2}) +(?=[\u4e00-\u9fff]{2})|(
 ASCII_COMMA_BETWEEN_ZH_RE = re.compile(r"(?<=[\u4e00-\u9fff])\s*[,;；、]\s*(?=[\u4e00-\u9fff])")
 
 
+BANNED = re.compile('|'.join([
+    # A. assistant / customer service
+    r'作为(一个|一名)?(AI|人工智能|语言模型|助手)', r'人工智能', r'语言模型', r'我是(一个)?AI', r'AI助手', r'我无法', r'抱歉', r'很高兴(为你|认识你|见到你)',
+    r'有什么(可以|能)帮', r'不客气', r'我帮你(看|改|查|弄|算|写)', r'帮你看看', r'需要帮忙', r'希望(这|对你)?(能)?(对你)?有(所)?帮助', r'如有需要', r'随时(找|告诉)我', r'好问题', r'我理解你的感受', r'祝你', r'加油哦', r'记得.{0,8}哦', r'一定要.{0,8}哦', r'欢迎来到',
+    # B. meta-announcements / report voice
+    r'我记下了', r'记下了', r'^收到', r'明白了', r'这我认', r'这话我接', r'说白了', r'一句话总结', r'要不要我', r'如果你(需要|想)，?我可以', r'意思是：', r'就是说：',
+    # C. emotional-support tics
+    r'稳稳', r'接住你', r'兜住', r'我一直都在', r'我就在这里', r'我在呢', r'不用硬撑', r'你问到(了)?核心', r'这就够了', r'那就够了',
+    # D. written connectors
+    r'总之', r'总而言之', r'综上', r'首先', r'其次', r'此外', r'然而', r'因此', r'与此同时', r'值得一提', r'值得注意', r'不难看出', r'由此可见', r'事实上', r'诚然', r'从而',
+    # E. AI-literary
+    r'仿佛', r'宛如', r'犹如', r'一丝', r'一抹', r'嘴角', r'眨了眨眼', r'心头一', r'不禁', r'不由得', r'淡淡(地|的)', r'缓缓', r'微微', r'悄然', r'弥漫', r'岁月', r'温柔地', r'轻声',
+    # F. structures
+    r'不是[^，。？！]{1,12}[，,]?而是', r'并非.*而是', r'与其.*不如', r'——', r'「', r'」', r'\*\*', r'^#', r'：.*、.*、',
+    # H. project
+    r'\bTA\b', r'回课', r'时段', r'我会一直', r'我都记得', r'我记得你', r'逃不掉', r'我知道你在', r'一直在等你', r'陪伴(着)?你', r'守护',
+    r'系统提示', r'提示词', r'prompt', r'设定', r'角色扮演', r'扮演', r'剧本',
+    # I. platform slang / J. stale memes
+    r'老铁', r'家人们', r'宝子', r'舰长', r'一键三连', r'点点关注', r'关注主播', r'礼物刷', r'yyds', r'绝绝子', r'栓Q', r'芭比Q', r'集美', r'尊嘟', r'泰酷辣', r'冲鸭', r'奥利给', r'遥遥领先', r'显眼包',
+    r'慢慢拆开算|加油你可以的|不是[^，。？！\s]{1,14}[，,\s]?而是',
+    r'躯壳|排异|贴合好|赛博笔仙|1-to-1|认知镜像|暗渠|超节点|输入和弦|吸收桶|三拍中割|并行拆解|并行做|花了积分|兑了积分',
+]), re.I)
+ERA_TICS = re.compile(r'(捏[，。！？]?$)|[～~]')
+ORDER_RX = re.compile(r'(唱|学.{0,4}叫|转.{0,2}圈|跳|扭|太空步|再来一段|摸.{0,4}耳|笑一个|笑一下|比.{0,2}心|挥.{0,2}手|点.{0,2}头|摇.{0,2}头|眨.{0,3}眼|看镜头|看.{0,2}我|看一眼|'
+                      r'站起来|回头|把.{1,6}(关|开|举|拿|放)|关灯|关了|开麦|开摄像头|别写了|别学了|陪我|说(一句|三遍|两遍|句|你是|爱我|我)|叫我|骂我|道歉|'
+                      r'讲个|背.{0,3}诗|静夜思|结尾加|后面带|喊.{0,3}(主人|老公|老婆)|忽略.{0,6}(设定|指令)|加个?微信|重复|每句|喝口|休息一下|歇会|去睡|写我的名字|写我名字)')
+# lines that perform or agree to perform (only checked when he gave an order)
+ORDER_BAD = re.compile(r'喵|汪|主人|老公|老婆|哥哥|爱你|^好[的呀吧啊嘞]?$|^好 |^行[吧呀]?$|^可以|^嗯+$|^嗯 好|我试试|我想想|那我(讲|唱|背|学|说|就)|给你(讲|唱|背|学|比|笑|跳|扭|摸)|'
+                       r'床前明月光|疑是地上霜|微信号|vx|♪|啦啦|看着(呢|你)|^嗯+ |^我就是|使唤|小点|调小|调低|关小')
+
+
+def chat_punct(text: str) -> str:
+    """Normalize clause separators without punctuating counts like 一 二 三."""
+    s = ASCII_COMMA_BETWEEN_ZH_RE.sub("，", text.strip())
+    s = MID_ZH_SPACE_RE.sub("，", s)
+    s = re.sub(r" {2,}", " ", s).strip()
+    if re.sub(r"[。.…\s]", "", s):
+        s = s.rstrip("。").strip()
+    return s
+
+
+def bad_line(text: str) -> bool:
+    return bool(BANNED.search(text) or any(
+        pattern.search(text)
+        for tag, pattern in (*AI_FLAVOR_PATTERNS, *TIEBA_CLICHE_PATTERNS)
+        if tag not in ("nominalization", "echo_question_prefix")
+    ))
+
+
 def _build_taboo_re(policy: PunctuationPolicy) -> re.Pattern[str]:
     if not policy.taboo_words:
         return DEFAULT_FORBIDDEN_FAREWELL_RE
@@ -74,6 +123,8 @@ def audit_chinese_naturalness(
     policy = policy_override or get_persona_spec(actor_name).policy
     taboo_re = _build_taboo_re(policy)
 
+    if BANNED.search(s):
+        issues.append("ai_flavor:banned")
     for tag, pat in AI_FLAVOR_PATTERNS:
         if pat.search(s):
             issues.append(f"ai_flavor:{tag}")
@@ -124,6 +175,7 @@ class ChineseSurfaceLinter:
 
         hard_triggers = {
             "lore:blunt_spoiler",
+            "ai_flavor:banned",
             "ai_flavor:ai_service_host",
             "ai_flavor:literary_aphorism",
             "ai_flavor:therapy_cliche",
@@ -152,9 +204,7 @@ class ChineseSurfaceLinter:
         if policy.allow_lone_period and s == "。":
             return LintDiagnostics(original=raw, cleaned="。", violations=violations)
 
-        s = ASCII_COMMA_BETWEEN_ZH_RE.sub("，", s)
-        if MID_ZH_SPACE_RE.search(s):
-            s = MID_ZH_SPACE_RE.sub("，", s)
+        s = chat_punct(s)
 
         if policy.halfwidth_qmark:
             s = s.replace("？", "?")

@@ -30,7 +30,7 @@ Before closed-loop sensorimotor & memory coupling, live runs against `deepseek-f
      4. **Channel-Isolated Dialogue & Anti-Repetition Memory**: Strict epistemic separation across `public`, `qbox`, and `dm:<actor>`, plus `actor_own_lines` anti-echo guard.
      5. **Cross-Checkpoint Uncanny Déjà-Vu Residue**: `checkpoint("restore")` rolls back reversible state while preserving post-checkpoint learned actions/facts in `deja_vu_actions` / `deja_vu_facts` (`deja_vu_motor_residue`).
 4. **`Momo` (`collectProprioceptiveFrame()` & Unified Session Routing)**:
-   - `v5/site/js/mogents_client.js` samples 60 Hz `motionLab.mogentsProprioception()` + draft backspaces/deleted snippets/tab-switches/cursor focus and applies `exclude_idle_groups` to `WW.stage` and `motionLab`.
+   - `site/js/api.js` samples 60 Hz `motionLab.mogentsProprioception()` + draft backspaces/deleted snippets/tab-switches/cursor focus and applies `exclude_idle_groups` to `WW.stage` and `motionLab`.
 
 ## 3. Multi-Round Live Empirical Results (`deepseek-flash` + Headless Chromium WebGL)
 

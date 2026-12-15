@@ -1,4 +1,4 @@
-"""Embeddable Session Manager & Dual-Protocol Adapter (`Mogents` <-> `Momo` v5 & `Motions` v2).
+"""Embeddable Session Manager & Dual-Protocol Adapter (`Mogents` <-> `Momo` & `Motions` v2).
 
 Responsibilities:
 1. `MogentsSessionManager`: Thread-safe multi-session state manager (`sid`-keyed `MogentsHarness` + shared
@@ -6,7 +6,7 @@ Responsibilities:
    TTL eviction, per-session rate budget, anti-save-scum checkpoint vault with cross-reload déjà-vu residue,
    and zero-player-text privacy logging).
 2. `MomoProtocolAdapter`: Translates `TurnOutcome` and `NicknameReviewResult` into unified payloads that are
-   100% drop-in compatible with `Momo/v5/server/schemas.py` (`Beat`, `NameVerdict`) while carrying full
+   Defined by `mogents/live_schemas.py` (`Beat`, `NameVerdict`) while carrying full
    `Mogents` orchestration & `Motions` v2 effector schedules.
 """
 from __future__ import annotations
@@ -30,14 +30,15 @@ from .live_meme_probe import LiveMemeSuggestProbe
 from .llm_client import MinimalLLMClient
 from .nickname import NicknameGatekeeper, NicknameReviewResult
 from .proprioception import ProprioceptiveFrame, ProprioceptiveLedger
-from .v6_stage_engine import V6SessionEngine
+from .questions import probe
+from .systems.anti_deconstruct import mocks_ritual
 from .schemas import TurnOutcome
 from .slices.reference_slices import build_reference_router
 from .templates import ConfluenceRouter
 
 log = logging.getLogger("mogents")
 
-# Code-level safety pre-pass (never sent to LLM; aligned with Momo/v5/server/app.py)
+# Code-level safety pre-pass (never sent to LLM; aligned with Momo/server/app.py)
 CRISIS_RE = re.compile(
     r"(不想活|想死|去死吧我|自杀|轻生|结束(自己的)?生命|割腕|跳楼|活着没意思|活不下去|撑不下去了)"
 )
@@ -103,7 +104,7 @@ def safety_prepass(text: str) -> Literal["crisis", "injection"] | None:
 
 
 class MomoProtocolAdapter:
-    """Bi-directional state & payload adapter between `Momo` v5 frontend/server and `Mogents`."""
+    """Bi-directional state & payload adapter between `Momo` frontend/server and `Mogents`."""
 
     @staticmethod
     def sync_blackboard_from_context(
@@ -162,7 +163,7 @@ class MomoProtocolAdapter:
         *,
         target_at: str = "",
     ) -> dict[str, Any]:
-        """Builds a unified response containing both Momo v5 `Beat` fields and `mogents` full orchestration data."""
+        """Builds a unified response containing both Momo `Beat` fields and `mogents` full orchestration data."""
         momo_replies: list[str] = []
         viewers: list[dict[str, Any]] = []
         at_line: dict[str, Any] | None = None
@@ -236,7 +237,7 @@ class MomoProtocolAdapter:
 
     @staticmethod
     def to_momo_name_verdict(res: NicknameReviewResult) -> dict[str, Any]:
-        """Builds a unified response matching Momo v5 `NameVerdict` + Mogents 3-tier bleeding-eye fields."""
+        """Builds a unified response matching Momo `NameVerdict` + Mogents 3-tier bleeding-eye fields."""
         mapped_cat = NICKNAME_CATEGORY_TO_MOMO.get(res.category, "joke" if not res.accepted else "none")
         return {
             "verdict": "ok" if res.accepted else "reject",
@@ -260,7 +261,6 @@ class MogentsSessionEntry:
     sid: str
     harness: MogentsHarness
     proprio_ledger: ProprioceptiveLedger = field(default_factory=ProprioceptiveLedger)
-    v6_engine: V6SessionEngine | None = None
     born: float = field(default_factory=time.time)
     seen: float = field(default_factory=time.time)
     calls: int = 0
@@ -375,7 +375,6 @@ class MogentsSessionManager:
                 sid=clean_sid,
                 harness=self._build_harness(seed=seed, proprio_ledger=ledger),
                 proprio_ledger=ledger,
-                v6_engine=V6SessionEngine(llm_client=self.llm, proprio_ledger=ledger),
             )
             self._sessions[clean_sid] = entry
             return entry
@@ -427,6 +426,11 @@ class MogentsSessionManager:
             return {"ok": True, "intent": "injection"}
 
         entry = self.get_or_create_session(sid)
+        if channel == "qbox" or channel.startswith("dm:") or probe(player_text)[0] or mocks_ritual(player_text):
+            return self.run_v6_step(
+                sid=sid, act=stage if stage is not None else entry.harness.blackboard.objective.act,
+                channel=channel, player_text=player_text, proprioception=proprioception,
+            )
         with entry.lock:
             if not entry.allow_call(per_min=self.per_min, per_session=self.per_session):
                 log.info("turn budget_exceeded")
@@ -453,18 +457,13 @@ class MogentsSessionManager:
             if clean_at and eff_channel == "public" and f"@{clean_at}" not in text_for_step and clean_at not in text_for_step:
                 text_for_step = f"@{clean_at} {text_for_step}".strip()
 
-            try:
-                outcome = entry.harness.step(
-                    text_for_step,
-                    channel=eff_channel,
-                    mode=mode,
-                    refresh_ghost_pen=refresh_ghost_pen,
-                    proprioception=proprioception,
-                )
-            except Exception as exc:
-                log.info("turn error=%s", type(exc).__name__)
-                return {"ok": False, "why": "error"}
-
+            outcome = entry.harness.step(
+                text_for_step,
+                channel=eff_channel,
+                mode=mode,
+                refresh_ghost_pen=refresh_ghost_pen,
+                proprioception=proprioception,
+            )
             eff_ids = [e.get("effector_id", "") for e in outcome.scheduled_effectors]
             log.info(
                 "turn t=%d ch=%s node=%s bucket=%s meme=%s eff=%s ms=%.1f",
@@ -491,9 +490,6 @@ class MogentsSessionManager:
         player_name: str | None = None,
         day0_seen: bool | None = None,
         visited_underworld: bool | None = None,
-        door_pin: str | None = None,
-        true_room_code: str | None = None,
-        qbox_history: list[dict[str, str]] | None = None,
         forwarded_qbox: dict[str, str] | None = None,
         proprioception: ProprioceptiveFrame | dict[str, Any] | None = None,
         paid: bool = False,
@@ -501,13 +497,10 @@ class MogentsSessionManager:
         """Executes a unified Arch_D narrative harness turn with 60Hz proprioception & epistemic lookup; zero raw text logged."""
         entry = self.get_or_create_session(sid)
         with entry.lock:
-            if entry.v6_engine is None:
-                entry.v6_engine = V6SessionEngine(llm_client=self.llm, proprio_ledger=entry.proprio_ledger)
             if not entry.allow_call(per_min=max(60, self.per_min), per_session=self.per_session):
                 return {"ok": False, "why": "budget"}
             eff_visited = visited_underworld if visited_underworld is not None else entry.harness.blackboard.objective.visited_underworld
-            eff_pin = door_pin or entry.harness.blackboard.objective.secrets.door_password
-            wb = entry.v6_engine.step(
+            wb = entry.harness.stage.step(
                 act=max(0, min(5, int(act))),
                 channel=channel,
                 player_text=player_text,
@@ -516,14 +509,13 @@ class MogentsSessionManager:
                 player_name=player_name,
                 day0_seen=day0_seen,
                 visited_underworld=eff_visited,
-                door_pin=eff_pin,
-                true_room_code=true_room_code,
-                qbox_history=qbox_history,
                 forwarded_qbox=forwarded_qbox,
                 proprioception=proprioception,
                 paid=paid,
                 commit=True,
             )
+            if wb.state_mutations.get("qbox_solution_clean") == "TAINTED_ASKED":
+                entry.harness.blackboard.mark_room_queried()
             log.info(
                 "v6_step act=%d ch=%s card=%s dec=%s motion=%s ms=%.1f cache=%d/%d",
                 act,
@@ -542,6 +534,7 @@ class MogentsSessionManager:
                 "stage_card_key": wb.stage_card_key,
                 "action_compliance": wb.action_compliance,
                 "decision": wb.decision,
+                "qbox_closed": wb.decision == "qbox_closed",
                 "speaker": wb.speaker,
                 "channel": wb.output_channel,
                 "reply": list(wb.bubbles),
@@ -576,11 +569,7 @@ class MogentsSessionManager:
         with entry.lock:
             if not entry.allow_call(per_min=self.per_min, per_session=self.per_session):
                 return {"verdict": "ok", "accepted": True, "category": "none", "why": "budget"}
-            try:
-                res = entry.harness.review_nickname((nickname or "")[:24])
-            except Exception as exc:
-                log.info("nickname error=%s", type(exc).__name__)
-                return {"verdict": "ok", "accepted": True, "category": "none"}
+            res = entry.harness.review_nickname((nickname or "")[:24])
             log.info(
                 "nickname accepted=%s cat=%s tier=%d via=%s ms=%.1f",
                 res.accepted,
@@ -618,8 +607,7 @@ class MogentsSessionManager:
             if action == "save":
                 snap = bb.save_checkpoint()
                 snap["proprio_ledger"] = entry.proprio_ledger.to_checkpoint_dict()
-                if entry.v6_engine is not None:
-                    snap["v6_snap"] = entry.v6_engine.snapshot()
+                snap["v6_snap"] = entry.harness.stage.snapshot()
                 entry.checkpoints[clean_slot] = snap
                 return {
                     "ok": True,
@@ -634,10 +622,10 @@ class MogentsSessionManager:
                 if snap is None:
                     return {"ok": False, "why": "checkpoint_not_found", "slot": clean_slot}
                 bb.restore_checkpoint(snap)
+                obj = bb.objective
                 if "proprio_ledger" in snap:
                     entry.proprio_ledger.restore_from_checkpoint_dict(snap["proprio_ledger"])
-                if "v6_snap" in snap and entry.v6_engine is not None:
-                    entry.v6_engine.restore(snap["v6_snap"], preserve_audit_taints=True, restore_proprio_ledger=False)
+                entry.harness.stage.restore(snap["v6_snap"], preserve_audit_taints=True, restore_proprio_ledger=False)
                 return {
                     "ok": True,
                     "action": "restore",
@@ -645,7 +633,7 @@ class MogentsSessionManager:
                     "turn_id": bb.turn_id,
                     "reload_count": entry.proprio_ledger.reload_count,
                     "deja_vu_actions": sorted(entry.proprio_ledger.deja_vu_actions),
-                    "audit_asked_cipher_ever": obj.audit_asked_cipher_ever,
+                    "audit_asked_room_ever": obj.audit_asked_room_ever,
                     "state_fingerprint": bb.state_fingerprint(),
                 }
 
@@ -657,9 +645,6 @@ class MogentsSessionManager:
                     "pen_returned_first",
                     "pen_box_tipped",
                     "has_old_pen",
-                    "qbox_unlocked_initial",
-                    "qbox_requires_minigame",
-                    "minigame_completed",
                     "watched_vod_868",
                     "paused_vod_868",
                     "kobayashi_ghost_online",
@@ -691,8 +676,8 @@ class MogentsSessionManager:
                     obj.agreed_signal_word = str(val_sw).strip()[:24] if val_sw else None
                     if obj.agreed_signal_word:
                         entry.proprio_ledger.record_player_fact(f"约定的暗号是{obj.agreed_signal_word}")
-                if flags.get("mark_cipher_queried"):
-                    bb.mark_cipher_queried("host_reported_cipher_probe")
+                if flags.get("mark_room_queried"):
+                    bb.mark_room_queried("host_reported_cipher_probe")
 
             sacrifice = bb.select_sacrifice_candidate()
             return {
@@ -701,7 +686,7 @@ class MogentsSessionManager:
                 "turn_id": bb.turn_id,
                 "phase": obj.phase,
                 "opening_horror_unlocked": obj.opening_horror_unlocked,
-                "audit_asked_cipher_ever": obj.audit_asked_cipher_ever,
+                "audit_asked_room_ever": obj.audit_asked_room_ever,
                 "sacrifice_candidate": sacrifice,
                 "state_fingerprint": bb.state_fingerprint(),
             }
@@ -719,7 +704,7 @@ class MogentsSessionManager:
                 "unlocked": result != "locked",
                 "is_omega": result == "omega_bright_space",
                 "completed_ending_c_before": bb.objective.completed_ending_c_before,
-                "audit_asked_cipher_ever": bb.objective.audit_asked_cipher_ever,
+                "audit_asked_room_ever": bb.objective.audit_asked_room_ever,
             }
 
     def public_session_summary(self, sid: str) -> dict[str, Any]:
@@ -836,13 +821,12 @@ class MogentsSessionManager:
                 detected_player_fact=detected_player_fact,
             )
         log.info(
-            "execute_node node=%s choice=%s mot=%s adapt=%s lines=%d chase=%s ms=%.1f",
+            "execute_node node=%s choice=%s mot=%s adapt=%s lines=%d ms=%.1f",
             out.node_id,
             out.choice_id,
             out.motion_code,
             out.adaptation_tag,
             len(out.lines),
-            out.trigger_immediate_chase,
             out.latency_ms,
         )
         return {
@@ -861,7 +845,6 @@ class MogentsSessionManager:
             "momo_legacy_action": out.momo_legacy_action,
             "scheduled_effectors": out.scheduled_effectors,
             "ghost_pen_next": out.ghost_pen_next,
-            "trigger_immediate_chase": out.trigger_immediate_chase,
             "linter_rewrites": out.linter_rewrites,
             "ms": int(round(out.latency_ms)),
         }

@@ -33,16 +33,16 @@ class MogentsInvariantTests(unittest.TestCase):
     def test_anti_save_scum_omega_ending_audit_persists_across_reload(self) -> None:
         bb = Blackboard(seed=2026)
         bb.objective.completed_ending_c_before = True
-        code = bb.objective.secrets.door_password
+        code = bb.objective.secrets.door_1f_password
 
         self.assertEqual(bb.verify_underworld_door(code), "omega_bright_space")
 
         snap = bb.save_checkpoint()
-        bb.mark_cipher_queried("qbox:一楼铁门密码怎么排")
-        self.assertTrue(bb.objective.audit_asked_cipher_ever)
+        bb.mark_room_queried("qbox:真门房号是什么")
+        self.assertTrue(bb.objective.audit_asked_room_ever)
 
         bb.restore_checkpoint(snap)
-        self.assertTrue(bb.objective.audit_asked_cipher_ever)
+        self.assertTrue(bb.objective.audit_asked_room_ever)
         self.assertEqual(bb.verify_underworld_door(code), "underworld_corridor")
         self.assertEqual(bb.verify_underworld_door("0000"), "locked")
 

@@ -37,7 +37,9 @@ from .systems.action_requests import (
     resolve_action_or_belly_laugh_fallback,
 )
 from .systems.anti_deconstruct import AntiDeconstructDirector
-from .systems.divination import DivinationCompiler
+from .monet_contract import actor_card
+from .questions import probe
+from .v6_stage_engine import V6SessionEngine
 from .systems.ghost_pen import GhostPenEngine
 from .systems.motion_bridge import MotionBridge
 from .systems.silence_arbiter import SilenceAndAnomalyArbiter
@@ -104,7 +106,7 @@ class MogentsHarness:
         self.nickname_session = NicknameSessionState()
         self.anti_deconstruct = AntiDeconstructDirector(llm)
         self.linter = ChineseSurfaceLinter()
-        self.diviner = DivinationCompiler(llm, self.linter)
+        self.stage = V6SessionEngine(llm_client=llm, proprio_ledger=self.proprio_ledger)
         self.ghost_pen = GhostPenEngine(llm)
         self.arbiter = SilenceAndAnomalyArbiter()
         self.motion_decomposer = SmallModelMotionDecomposer(llm)
@@ -175,35 +177,18 @@ class MogentsHarness:
                 latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
             )
 
-        if channel == "qbox":
-            utterance, _ = self.judge.evaluate(player_text, bb, channel="qbox")
-            self._apply_global_inferred_updates(utterance, state_deltas)
-            div = self.diviner.answer(player_text, utterance.probe_domain, bb)
-            self.arbiter.post_process_line(div.line, bb)
-            if div.leaked_digits_blocked:
-                linter_rewrites.append("qbox:blocked_premature_digit_or_meta_leak")
-            if div.trigger_immediate_chase:
-                state_deltas.append("trigger:drop_to_underworld_full_chase")
-            self.proprio_ledger.record_turn_dialogue(
-                player_text=player_text,
-                input_channel="qbox",
-                lines=[div.line],
-            )
+        if channel == "qbox" or channel.startswith("dm:") or probe(player_text)[0]:
+            result = self.stage.step(act=bb.objective.act, channel=channel, player_text=player_text)
+            if result.state_mutations.get("qbox_solution_clean") == "TAINTED_ASKED":
+                bb.mark_room_queried()
+            speech_channel = "dm" if channel.startswith("dm:") else channel
+            lines = [CharacterLine(speaker=result.speaker, text=line, channel=speech_channel) for line in result.bubbles]
+            for line in lines:
+                self.arbiter.post_process_line(line, bb)
             return TurnOutcome(
-                turn_id=bb.turn_id,
-                matched_node_id="system:qbox_divination",
-                matched_bucket=div.branch,
-                confluence_action="deferred_latch" if utterance.probe_domain != "none" else "soft_absorb",
-                utterance=utterance,
-                lines=[div.line],
-                momo_legacy_action=MotionBridge.to_momo_legacy(div.embodied),
-                motions_v2_plan=MotionBridge.to_motions_v2(
-                    div.embodied,
-                    exclude_idle_groups=sorted(self.proprio_ledger.suppressed_idle_groups),
-                ),
-                linter_rewrites=linter_rewrites,
-                state_deltas=state_deltas,
-                latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
+                turn_id=bb.turn_id, matched_node_id=result.stage_card_key, matched_bucket=result.decision,
+                confluence_action="soft_absorb", utterance=UtteranceState(), lines=lines,
+                latency_ms=result.latency_ms,
             )
 
         if channel == "public" and not bb.objective.tablemate_active:
@@ -665,11 +650,6 @@ class MogentsHarness:
             self.proprio_ledger.record_player_fact(u.player_fact)
             deltas.append(f"fact:{u.player_fact}")
 
-        if u.probe_domain == "door_cipher":
-            bb.mark_cipher_queried("public_or_indirect_cipher_probe")
-            self.proprio_ledger.record_episodic_anchor("玩家曾打探一楼防盗铁门密码")
-            deltas.append("audit:asked_cipher_ever=True")
-
         if "hypothesis" in u.speech_acts or u.probe_domain not in ("none", "ai_meta"):
             bb.inferred.system_research = min(100, bb.inferred.system_research + 10)
             deltas.append("inferred:system_research+10")
@@ -691,6 +671,7 @@ class MogentsHarness:
     ) -> CharacterProposal:
         sys_prompt = build_character_system_prompt(
             actor_name,
+            act=self.blackboard.objective.act,
             possessed=bool(view.get("possessed")),
             proprioceptive_note=proprio_note,
         )
@@ -763,7 +744,7 @@ class MogentsHarness:
             payload["proprioception_and_memory"] = proprio_note
         proposal, _ = self.llm.chat_structured(
             FastTurnProposal,
-            system_prompt=FAST_MERGED_SYSTEM_PROMPT,
+            system_prompt=FAST_MERGED_SYSTEM_PROMPT + "\n" + actor_card("寞寞", bb.objective.act),
             user_prompt=json.dumps(payload, ensure_ascii=False),
             temperature=0.6,
             max_tokens=200,

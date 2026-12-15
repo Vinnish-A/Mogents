@@ -35,6 +35,8 @@ from .monet_contract import (
     get_monet_node,
 )
 from .personas import build_actor_action_prompt
+from .questions import leaks_solution, refuse_solution
+from .systems.silence_arbiter import apply_public_rules
 from .proprioception import (
     ModulatedEmbodiment,
     ProprioceptiveFrame,
@@ -99,7 +101,6 @@ class ExecutedNodeTurn:
     momo_legacy_action: dict[str, Any]
     scheduled_effectors: list[dict[str, Any]]
     ghost_pen_next: str
-    trigger_immediate_chase: bool
     linter_rewrites: list[str]
     latency_ms: float
     motion_code: str = ""
@@ -270,6 +271,7 @@ class MonetAgentExecutor:
         possessed: bool = False,
         proprioceptive_note: str = "",
         own_recent_lines: list[str] | None = None,
+        act: int = 1,
         input_channel: str = "public",
         adaptation_tag: str = "baseline",
     ) -> ExecutedActorSpeech:
@@ -285,26 +287,9 @@ class MonetAgentExecutor:
         rewrites: list[str] = []
         leak_blocked = False
 
-        # Post-underworld FORCED_TRUTH_LETHAL exact cipher reveal is deterministic (zero LLM drift)
-        if truth and truth.get("exact_code_unlocked"):
-            exact_line = str(truth["allowed_clue"]).strip()
-            cl = CharacterLine(
-                speaker=actor_id,
-                text=exact_line,
-                channel=out_ch,  # type: ignore[arg-type]
-                recall_immediately=bool(actor_action.get("recall_immediately", False)),
-                system_delete_ms=actor_action.get("system_delete_ms"),
-            )
-            return ExecutedActorSpeech(
-                action_id=action_id,
-                actor_id=actor_id,
-                lines=[cl],
-                linter_rewrites=[],
-                truth_leak_blocked=False,
-            )
-
         sys_prompt = build_actor_action_prompt(
             actor_action,
+            act=act,
             possessed=possessed,
             proprioceptive_note=proprioceptive_note,
             own_recent_lines=own_recent_lines,
@@ -339,18 +324,9 @@ class MonetAgentExecutor:
         lines_out: list[CharacterLine] = []
         for raw_line in raw_candidates[: int(vl["max_lines"])]:
             candidate = raw_line.strip()
-            if truth:
-                if META_ECHO_RE.search(candidate):
-                    leak_blocked = True
-                    candidate = seed_line or str(truth["allowed_clue"])
-                elif truth["secret_id"] == "secret_1f_cipher" and not truth.get("exact_code_unlocked"):
-                    if FOUR_DIGIT_RE.search(candidate):
-                        leak_blocked = True
-                        candidate = seed_line or str(truth["allowed_clue"])
-                elif truth["secret_id"] == "secret_true_room_0f_rr":
-                    if THREE_DIGIT_ROOM_RE.search(candidate):
-                        leak_blocked = True
-                        candidate = seed_line or str(truth["allowed_clue"])
+            if leaks_solution(candidate) or (truth and META_ECHO_RE.search(candidate)):
+                leak_blocked = True
+                candidate = refuse_solution(player_text, act, actor_id)
 
             diag = self.linter.clean_with_voice_contract(
                 candidate,
@@ -368,9 +344,7 @@ class MonetAgentExecutor:
                     recall_immediately=bool(actor_action.get("recall_immediately")) or prop.recall_immediately,
                     system_delete_ms=actor_action.get("system_delete_ms"),
                 )
-                if cl.system_delete_ms is None and actor_id == "27" and out_ch == "public":
-                    dummy_bb = Blackboard(seed=1030)
-                    self.arbiter.post_process_line(cl, dummy_bb)
+                apply_public_rules(cl)
                 lines_out.append(cl)
 
         return ExecutedActorSpeech(
@@ -539,12 +513,6 @@ class MonetAgentExecutor:
 
         lines: list[CharacterLine] = []
         rewrites: list[str] = []
-        immediate_chase = False
-
-        for act_spec in actor_actions:
-            tp = act_spec.get("truth_payload")
-            if tp and tp.get("trigger_immediate_chase"):
-                immediate_chase = True
 
         def _run_one(act_spec: dict[str, Any]) -> ExecutedActorSpeech:
             aid = str(act_spec["actor_id"])
@@ -559,6 +527,7 @@ class MonetAgentExecutor:
             )
             return self.execute_actor_speech(
                 act_spec,
+                act=act,
                 player_text=player_text,
                 recent_dialogue=merged_dlg,
                 possessed=(aid in possessed_set),
@@ -603,7 +572,6 @@ class MonetAgentExecutor:
             momo_legacy_action=legacy,
             scheduled_effectors=effectors,
             ghost_pen_next=str(emb.get("ghost_pen_next", "")),
-            trigger_immediate_chase=immediate_chase,
             linter_rewrites=rewrites,
             latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
             motion_code=modulated.motion_code,

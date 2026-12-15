@@ -1,11 +1,11 @@
-"""Mogents: Decoupled Agent Node Action Executor, Proprioception & Multi-Layer Memory Kernel for Monet, Momo v5 & Motions v2."""
+"""Mogents: Decoupled Agent Node Action Executor, Proprioception & Multi-Layer Memory Kernel for Monet, Momo & Motions v2."""
 from .agent_executor import (
     ChoiceClassificationResult,
     ExecutedActorSpeech,
     ExecutedNodeTurn,
     MonetAgentExecutor,
 )
-from .blackboard import Blackboard, InferredLedger, ObjectiveLedger, WorldSecrets
+from .blackboard import Blackboard, InferredLedger, ObjectiveLedger
 from .bridge import MogentsSessionEntry, MogentsSessionManager, MomoProtocolAdapter, safety_prepass
 from .config import LLMConfig, load_llm_config
 from .corpus_hook import CorpusPrechecker, LexicalCandidate
@@ -49,7 +49,6 @@ __all__ = [
     "Blackboard",
     "ObjectiveLedger",
     "InferredLedger",
-    "WorldSecrets",
     "LLMConfig",
     "load_llm_config",
     "CorpusPrechecker",

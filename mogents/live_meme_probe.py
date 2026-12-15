@@ -34,7 +34,7 @@ CELEBRITY_SIGNAL_RE = re.compile(
     r"(个人简介|事件全过程|名场面|经典视频|搞笑合集|身价|怎么走的|工作室|塌房|网红|主播|老师|带货)"
 )
 
-# Common everyday Chinese given names that happen to collide with famous athletes/singers (`docs/v5-nickname.md` whitelist)
+# Common everyday Chinese given names that happen to collide with famous athletes/singers (`docs/nickname.md` whitelist)
 COMMON_REALNAME_WHITELIST = {"李娜", "张杰", "杨洋", "李强", "王伟", "张伟", "李静", "刘洋", "陈晨"}
 
 MUNDANE_SKIP_RE = re.compile(

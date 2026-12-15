@@ -17,7 +17,7 @@ from mogents import (
 from mogents.llm_client import CallMetrics, LLMResponse
 from mogents.monet_contract import get_monet_choice_plan, get_monet_node, get_monet_persona
 from mogents.personas import PERSONAS, get_persona_spec
-from mogents.server import create_app
+from .conftest import create_app
 
 
 class _ExecutorStubLLM:
@@ -125,26 +125,6 @@ def test_agent_executor_classify_choice_and_execute_node_plan() -> None:
     assert turn_out.motions_v2_plan["version"] == 2
     assert turn_out.motions_v2_plan["monet_visage_id"] == "warm_welcome"
 
-    # 4. Post-underworld FORCED_TRUTH_LETHAL live plan from Monet emits exact code & immediate chase
-    base_plan = dict(get_monet_choice_plan("act2.secret.retreat_from_1f_ask_cipher_lethal_truth"))
-    live_momo_action = dict(base_plan["actor_actions"][0])
-    live_momo_action["truth_payload"] = {
-        "secret_id": "secret_1f_cipher",
-        "stance": "FORCED_TRUTH_LETHAL",
-        "topic": "一楼防盗铁门四位密码",
-        "allowed_clue": "你去过那里了 是 7531",
-        "sensory_cues": [],
-        "strict_ban": "",
-        "response_pattern": "",
-        "exact_code_unlocked": "7531",
-        "trigger_immediate_chase": True,
-    }
-    base_plan["actor_actions"] = [live_momo_action]
-    lethal_out = executor.execute_node_plan(base_plan, player_text="密码到底是多少")
-    assert lethal_out.trigger_immediate_chase is True
-    assert lethal_out.lines[0].text == "你去过那里了 是 7531"
-
-
 def test_server_classify_and_execute_node_endpoints_and_zero_text_privacy() -> None:
     mgr = MogentsSessionManager(llm=_ExecutorStubLLM(), enable_live_probe=False)  # type: ignore[arg-type]
     app = create_app(mgr)
@@ -160,9 +140,9 @@ def test_server_classify_and_execute_node_endpoints_and_zero_text_privacy() -> N
     logging.getLogger("mogents").addHandler(h)
     try:
         health = client.get("/api/mogents/health").json()
-        assert health["role"] == "agent_node_executor"
-        assert health["monet_nodes"] == 40
-        assert health["monet_choice_plans"] == 126
+        assert health["role"] == "monet_ssot+mogents_agent_executor"
+        assert health["monet_supernodes"] == 40
+        assert health["monet_choices"] == 126
 
         secret_input = "PRIVACY_MARKER_9912_楼下铁门密码多少"
         r_cls = client.post(

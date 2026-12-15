@@ -20,7 +20,7 @@ def verify_no_banned_jargon_in_stage_cards() -> None:
         ("composer", COMPOSER_STAGE_CARDS),
     ):
         for k, spec in card_map.items():
-            assert not _CARD_JARGON_RE.search(spec.card_body), f"{group_name} card {k} contains banned jargon"
+            assert not _CARD_JARGON_RE.search(spec["card_body"]), f"{group_name} card {k} contains banned jargon"
     for actor, prompt in CAST_STAGE_CARDS.items():
         body = prompt.split("【当前角色卡", 1)[-1]
         assert not _CARD_JARGON_RE.search(body), f"Cast card {actor} contains banned jargon"

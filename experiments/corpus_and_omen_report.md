@@ -59,7 +59,7 @@
 
 | 测试类型 | 玩家解构或挑衅输入 | 触发策略桶 | 受控 3D 房间与网页执行器调度 | 寞寞台词 / 输入框灰字反噬 | 眼神态 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 护体弹幕心理点破 | 前方高能 弹幕护体 弹幕护体 | `psychological_pierce` | `qbox_pencil_inscribe(+1s, momo_body)` | **寞寞: 弹幕挡不住我 / 灰字:「这样说就不怕了吗」** | `gaze` |
+| 护体弹幕心理点破 | 前方高能 弹幕护体 弹幕护体 | `psychological_pierce` | `pencil_inscribe(+1s, momo_body)` | **寞寞: 弹幕挡不住我 / 灰字:「这样说就不怕了吗」** | `gaze` |
 | 金钱定型文字面成谶 | 今天是肯德基疯狂星期四 V我50倾听我的复仇计划 | `literal_omen` | `ui_coin_josspaper(+9s, browser_ui)`, `cocoa_steam_stop(+9s, room_3d)` | **寞寞: 五十** | `gaze` |
 | 温度口头禅字面成谶 | 这道定积分算得我彻底红温了 脑子要烧起来了 | `ambient_absorb` | — | **寞寞: 换元那步先别急 慢慢拆** | `gaze` |
 | 发疯文学副屏残影成谶 | 其实我觉得还好啊（变成猿猴）（抢夺外卖）（飞入丛林）（在吊灯上荡来荡去） | `literal_omen` | `audio_delayed_knock(+9s, browser_ui)`, `curtain_cloth_press(+9s, room_3d)` | **寞寞: 外卖到了** | `gaze` |

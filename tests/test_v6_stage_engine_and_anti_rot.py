@@ -1,12 +1,11 @@
-"""Tests for Arch_D Non-Coding Narrative Harness (`V6SessionEngine`), L2 Bixian board, proprioception, and anti-rot."""
+"""Tests for Arch_D Non-Coding Narrative Harness (`V6SessionEngine`), question box, proprioception, and anti-rot."""
 from __future__ import annotations
 
-from mogents.stage_cards_compat import verify_no_banned_jargon_in_stage_cards
+from .card_checks import verify_no_banned_jargon_in_stage_cards
 from mogents.v6_stage_engine import (
     V6SessionEngine,
     check_egg_window_motion_qc,
     clean_v6_line,
-    shape_bixian_board_token,
 )
 
 
@@ -34,7 +33,7 @@ def test_v6_engine_egg_window_qbox_dm_and_tablemate_routing() -> None:
     eng.step(act=1, channel="qbox", player_text="你一个人住吗，房间大不大")
     eng.step(act=1, channel="qbox", player_text="三楼那个亮灯的房间是什么")
     r_pin_qbox = eng.step(act=2, channel="qbox", player_text="一楼密码多少")
-    assert r_pin_qbox.bubbles == ["不用下楼"]
+    assert r_pin_qbox.bubbles == ["你说这个干嘛"]
     assert eng.mem.qbox_solution_clean == "CLEAN"
 
     # Public 1F PIN 3-state rule (never says "四个键磨掉漆")
@@ -44,13 +43,12 @@ def test_v6_engine_egg_window_qbox_dm_and_tablemate_routing() -> None:
     assert r_pin_takeout.bubbles == ["我没点外卖呀"]
     r_pin3 = eng.step(act=3, channel="public", player_text="一楼防盗门密码到底哪四位")
     assert r_pin3.bubbles == ["你又不出去，问这个干嘛"]
-    r_pin_ret = eng.step(act=2, channel="public", player_text="一楼密码多少", visited_underworld=True, door_pin="6391")
-    assert r_pin_ret.bubbles == ["你去过那里了，是6391"]
-
-    # Explicit room inquiry flips taint AND honors fair equivalence by circling real room code on Bixian board
-    r_room = eng.step(act=3, channel="qbox", player_text="你到底住几零几", true_room_code="508")
+    r_pin_ret = eng.step(act=2, channel="public", player_text="一楼密码多少", visited_underworld=True)
+    assert r_pin_ret.bubbles == ["你说这个干嘛"]
+    r_room = eng.step(act=3, channel="qbox", player_text="你到底住几零几")
     assert eng.mem.qbox_solution_clean == "TAINTED_ASKED"
-    assert r_room.bubbles == ["508"]
+    assert r_room.decision == "qbox_reply"
+    assert r_room.llm_calls == 0
 
     # Act 3 crisis: idle shout doesn't stop tapping (and zero UI button spoiler!), while public hand action OR perk rescues
     r_free = eng.step(act=3, channel="public", player_text="别敲了", window_tag="tapping_crisis")
@@ -112,7 +110,7 @@ def test_epistemic_qbox_lookup_and_floating_evidence_without_day0() -> None:
     assert "救我" in " ".join(r_solid.bubbles)
 
 
-def test_proprioceptive_cold_cocoa_two_step_memory_and_bixian_shaping() -> None:
+def test_proprioceptive_cold_cocoa_two_step_memory() -> None:
     eng = V6SessionEngine(llm_client=None)
     r1 = eng.step(
         act=2,
@@ -131,9 +129,6 @@ def test_proprioceptive_cold_cocoa_two_step_memory_and_bixian_shaping() -> None:
     )
     assert "没碰" in r2.bubbles[0]
 
-    assert shape_bixian_board_token("旧黄杆圆珠笔", is_yesno=False) == "旧圆珠笔"
-    assert shape_bixian_board_token("不是的", is_yesno=True) == "否"
-    assert shape_bixian_board_token("是的", is_yesno=True) == "是"
 
 
 def test_clean_v6_line_blocks_ai_rot_and_preserves_short_interjections() -> None:

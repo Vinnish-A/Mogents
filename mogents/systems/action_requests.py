@@ -1407,9 +1407,9 @@ BRANCH_AND_IB_ACTION_SPECS: tuple[RequestedActionSpec, ...] = (
     RequestedActionSpec(
         "D05", "d05_qbox_boundary_lean_bite", "play_clip", "提问箱结界弹回停笔撑桌前倾冷审反咬", "branch_and_ib",
         False, False,
-        ("提问箱结界弹回反咬", "停笔撑桌前倾冷审纸上没有"),
+        ("提问箱结界弹回反咬", "提问箱追问时停笔撑桌前倾"),
         (),
-        "纸上没有的东西，我也写不出来", "你非要问那扇门的话，纸上没有的写不出来",
+        "这个我也不知道", "你又不出去，问这个干嘛",
         legacy_react="none", legacy_face="neutral_focus", legacy_uncanny="pen_stop",
         clip_name="qbox_boundary_lean_bite",
     ),

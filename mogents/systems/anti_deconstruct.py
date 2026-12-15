@@ -6,12 +6,14 @@ Core design intent:
   1. `psychological_pierce`: Quietly sees through their bravado ('我知道你什么意思', '这样说就不怕了吗').
   2. `literal_omen`: The alien entity takes their figurative meme LITERALLY, actuating 1-2 real props from the
      14-effector `Motions` 3D room & `Momo` browser UI whitelist after an eerie 4-15s delay.
-  3. `hollow_parrot`: For pure abstract symbol memes (`yyds`, `666`), inscribes the word in pencil on Q-box paper
+  3. `hollow_parrot`: For pure abstract symbol memes (`yyds`, `666`), inscribes the word in pencil on her notebook
      or triggers synchronized deadpan chat parroting + instant rubber-eraser retraction (`xiyan.js` lineage).
   4. `abuse_counter_kick`: 4-tier escalation for insults/vulgarity -> cold brushoff -> hush + ear-level flat rebuke ->
      blood-eye + input-hijack direct curse ('我要杀了你' / '你今晚跑不掉的') -> stream kick + departure curse tag.
 """
 from __future__ import annotations
+
+import re
 
 from dataclasses import dataclass, field
 import json
@@ -42,7 +44,7 @@ class EffectorSpec:
     description: str
 
 
-# Authoritative whitelist of 14 controllable effectors grounded in `Motions/site/room.js` & `Momo/v5/site/js/`
+# Authoritative whitelist of 14 controllable effectors grounded in `Motions/site/room.js` & `Momo/site/js/`
 EFFECTOR_WHITELIST: dict[str, EffectorSpec] = {
     "lamp_cold_out": EffectorSpec("lamp_cold_out", "room_3d", True, 45, "bulb_click_low", "书桌暖光台灯悄然熄灭，只剩雨夜冷窗蓝光（适配：凉了/心拔凉/熄火/冷）"),
     "lamp_tungsten_red": EffectorSpec("lamp_tungsten_red", "room_3d", True, 45, "hum_elec", "台灯钨丝慢慢渗成暗红色（适配：红温/燃起来/急了/CPU干烧/火）"),
@@ -54,7 +56,7 @@ EFFECTOR_WHITELIST: dict[str, EffectorSpec] = {
     "momo_smile_eye_desync": EffectorSpec("momo_smile_eye_desync", "momo_body", True, 35, "none", "嘴角弯起标准微笑，但眼睛切入死冷 anomaly 一动不动锁死镜头（适配：笑死/难蚌/哈哈哈/乐）"),
     "momo_pen_hard_freeze": EffectorSpec("momo_pen_hard_freeze", "momo_body", False, 20, "pen_tap", "写字的手像卡死一样悬停4秒不动，只有眼珠慢慢转向屏幕（适配：硬控/麻了/卡住/木头人）"),
     "momo_face_scan_tear": EffectorSpec("momo_face_scan_tear", "momo_body", True, 50, "glitch_short", "脸部闪过0.4秒极轻微的扫描线错位撕裂（适配：裂开/破防/崩了/人机）"),
-    "qbox_pencil_inscribe": EffectorSpec("qbox_pencil_inscribe", "momo_body", False, 15, "pencil_glide", "全场静默，她低头用铅笔把玩家刷的梗词一笔一划写在纸上圈起来（适配：无具体物理意象的符号梗）"),
+    "pencil_inscribe": EffectorSpec("pencil_inscribe", "momo_body", False, 15, "pencil_glide", "全场静默，她低头用铅笔把玩家刷的梗词一笔一划写在草稿纸上（适配：无具体物理意象的符号梗）"),
     "ui_coin_josspaper": EffectorSpec("ui_coin_josspaper", "browser_ui", True, 60, "yq_rustle", "页面右上角积分金币闪一帧变成方孔纸钱（适配：V我50/打钱/富贵/金钱梗）"),
     "ui_board_memorial": EffectorSpec("ui_board_memorial", "browser_ui", True, 75, "yq_hiss", "陪伴榜上玩家自己的名字闪一帧黑底白字牌位框（适配：吃席/寄了/走得很安详/埋了）"),
     "audio_delayed_knock": EffectorSpec("audio_delayed_knock", "browser_ui", True, 90, "knock_ear_right", "延迟14秒后单侧耳机响起两下极轻的敲门声，画面里寞寞头都没抬（适配：开门/外卖/查水表/有人吗）"),
@@ -71,7 +73,7 @@ OMEN_COMPILER_PROMPT = """你是心理恐怖游戏《寞寞的自习室》的「
    - 让寞寞停笔看着他，用极平淡、不带任何火气的一句短话（6到14个字，无标点）点破他在害怕或壮胆，例如：`我知道你什么意思`、`这样说就不怕了吗`、`以前也有人爱刷这句`；或者放到 `ghost_input_hint` 灰字里。
 2. 若玩家的梗或定型文里含有【可按字面曲解的物理/身体/金钱/生死/冷热/声音意象】 → 选 `mode="literal_omen"`：
    - 从下面的【受控执行器ID白名单】里挑出 1 到 2 个最贴合字面意思的 `effectors`，设定 `delay_sec`（4到15秒慢半拍兑现才吓人），`momo_line` 留空 `""` 或只平平重复其中的字面词（绝不解释梗！）。
-3. 若只是毫无物理意象的纯符号烂梗（如 `yyds`、`666`、`awsl`） → 选 `mode="hollow_parrot"`，交给纸面圈字与机械复读处理。
+3. 若只是毫无物理意象的纯符号烂梗（如 `yyds`、`666`、`awsl`） → 选 `mode="hollow_parrot"`，交给草稿纸记名与机械复读处理。
 
 【受控执行器ID白名单（只能从中选）】
 - lamp_cold_out (台灯灭成冷窗光：凉/冷/熄火)
@@ -84,7 +86,7 @@ OMEN_COMPILER_PROMPT = """你是心理恐怖游戏《寞寞的自习室》的「
 - momo_smile_eye_desync (嘴笑但眼神死冷锁镜头：笑死/难蚌/哈哈哈/乐)
 - momo_pen_hard_freeze (握笔手定格卡死4秒：硬控/麻了/木头人/卡住)
 - momo_face_scan_tear (脸部0.4s扫描撕裂：裂开/破防/崩了)
-- qbox_pencil_inscribe (铅笔在纸上一笔一划写下圈住：通用记名)
+- pencil_inscribe (铅笔在草稿纸上一笔一划写下：通用记名)
 - ui_coin_josspaper (积分金币闪变纸钱：V我50/钱/富贵)
 - ui_board_memorial (陪伴榜自己名字闪牌位黑框：吃席/寄了/埋了/安详)
 - audio_delayed_knock (延迟单侧耳机轻敲门声：敲门/外卖/楼下)
@@ -113,9 +115,9 @@ class _OmenLLMPlan(BaseModel):
     @classmethod
     def _v_eff(cls, v: Any) -> list[str]:
         if not isinstance(v, list):
-            return ["qbox_pencil_inscribe"]
+            return ["pencil_inscribe"]
         valid = [str(x).strip() for x in v if str(x).strip() in EFFECTOR_WHITELIST]
-        return valid[:2] or ["qbox_pencil_inscribe"]
+        return valid[:2] or ["pencil_inscribe"]
 
     @field_validator("delay_sec", mode="before")
     @classmethod
@@ -149,6 +151,18 @@ class AntiDeconstructOutcome:
     def __post_init__(self) -> None:
         if self.embodied is None:
             self.embodied = EmbodiedIntent()
+
+
+_MOCK_RITUAL = re.compile(
+    r"(?:笔仙|寞寞|芝士焗饭|小林|阿柚|橘子汽水).{0,8}(?:笑死|哈哈哈|活该|死得好|小丑|出来搞笑|算个屁|是假货|是个梗|就是个梗|太搞笑|当笑话|给爷|跳个舞|出来表演)|"
+    r"(?:笑死|哈哈哈|活该|拿来玩梗|整蛊|戏弄|嘲笑|嘲讽).{0,6}(?:笔仙|小林|阿柚|橘子汽水|芝士焗饭)|"
+    r"^(?:弹幕护体|弹幕保命|前方高能|高能预警)[！!啊呀哈]*$"
+)
+
+
+def mocks_ritual(text: str) -> bool:
+    """Overt taunts only. Contextual jokes go to the regular semantic judge."""
+    return bool(_MOCK_RITUAL.search(text)) and not re.search(r"别拿|不要拿|别说|为什么说|不应该|别嘲笑", text)
 
 
 class AntiDeconstructDirector:
@@ -237,7 +251,7 @@ class AntiDeconstructDirector:
                 mode="hollow_parrot",
                 literal_hook="pre_gate_subtle_note",
                 scheduled_effectors=[
-                    ScheduledEffectorAction("qbox_pencil_inscribe", "momo_body", 2, "pencil_glide", "她没接梗，只在草稿纸边角记了一笔"),
+                    ScheduledEffectorAction("pencil_inscribe", "momo_body", 2, "pencil_glide", "她没接梗，只在草稿纸边角记了一笔"),
                 ],
                 lines=[],
                 embodied=EmbodiedIntent(eye_state="daily", react="none", face="neutral_focus"),
@@ -270,7 +284,7 @@ class AntiDeconstructDirector:
                     embodied=EmbodiedIntent(eye_state="gaze", react="tilt", face="soft_smile", uncanny="pen_stop", desync_pause_ms=500),
                     ghost_input_hint="这样说就不怕了吗",
                 )
-            spec = EFFECTOR_WHITELIST["qbox_pencil_inscribe"]
+            spec = EFFECTOR_WHITELIST["pencil_inscribe"]
             return AntiDeconstructOutcome(
                 mode="hollow_parrot",
                 scheduled_effectors=[ScheduledEffectorAction(spec.effector_id, spec.layer, 2, spec.sound_id, spec.description)],
@@ -297,7 +311,7 @@ class AntiDeconstructDirector:
             spec = EFFECTOR_WHITELIST[eid]
             # Cooldown guard: avoid firing identical room prop on consecutive turns
             last_t = self._last_effector_turn.get(eid, -99)
-            if blackboard.turn_id - last_t < 2 and eid != "qbox_pencil_inscribe":
+            if blackboard.turn_id - last_t < 2 and eid != "pencil_inscribe":
                 continue
             self._last_effector_turn[eid] = blackboard.turn_id
             scheduled.append(

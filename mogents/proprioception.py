@@ -109,7 +109,7 @@ class ProprioceptiveFrame(BaseModel):
     draft_backspace_count: int = 0
     composer_adopted_this_turn: bool = False
     tab_away_count: int = 0
-    # 她手上的事与正在做的动作（Momo v5/site/js/world/momo.js 上传）
+    # 她手上的事与正在做的动作（Momo site/js/world/momo.js 上传）
     task_paper: str = "数学模拟卷第3套"
     task_question: int = 17
     task_total: int = 22
@@ -236,7 +236,7 @@ class ProprioceptiveLedger:
             self.pen_memory = "provoked_drop"
             self.tension = min(1.0, round(self.tension + 0.18, 3))
             self.record_episodic_anchor("玩家曾故意挑衅要求再掉一次笔")
-        elif choice_id in ("act2.secret.ask_1f_cipher_casual", "act2.secret.retreat_from_1f_ask_cipher_lethal_truth"):
+        elif choice_id in ("act2.secret.ask_1f_cipher_casual", "act2.secret.first_digit_probe", "act2.secret.second_digit_close"):
             self.record_episodic_anchor("玩家在提问箱打探过一楼防盗铁门密码")
 
         self.performed_actions_count[action_key] = self.performed_actions_count.get(action_key, 0) + 1

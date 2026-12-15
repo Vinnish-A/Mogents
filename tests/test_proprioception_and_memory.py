@@ -18,7 +18,7 @@ from mogents import (
 )
 from mogents.llm_client import CallMetrics, LLMResponse
 from mogents.monet_contract import get_monet_choice_plan
-from mogents.server import create_app
+from .conftest import create_app
 
 
 class _CapturingStubLLM:

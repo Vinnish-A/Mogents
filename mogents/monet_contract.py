@@ -1,22 +1,20 @@
 """Fail-Fast Contract Loader for `Monet` (`monet.agent_protocol.v1`).
 
 Eliminates duplicated story/persona/motion orchestration in `Mogents`:
-- Loads `mogents/data/monet_agent_bundle.json` (compiled by `Vinnish-A/Monet`).
+- Compiles the installed Monet registry once per process.
 - Enforces strict fail-fast lookup on every `actor_id`, `node_id`, `choice_id`, `secret_id`,
   `motion_code`, and `visage_id` with zero silent fallback defaults.
 """
 from __future__ import annotations
 
 from functools import lru_cache
-import json
-from pathlib import Path
 from typing import Any
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
-BUNDLE_PATH = DATA_DIR / "monet_agent_bundle.json"
+from monet import export_agent_executor_bundle
+from monet.catalog.momo import build_momo_registry
 
 # Explicit mapping for individual dead-account speaker aliases onto Monet's registered `死号残响` persona
-LEGACY_ACTOR_ALIAS: dict[str, str] = {
+DEAD_ACCOUNT_PERSONAS: dict[str, str] = {
     "小林": "死号残响",
     "阿柚": "死号残响",
     "橘子汽水": "死号残响",
@@ -29,21 +27,11 @@ class UnregisteredMonetContractError(KeyError):
 
 @lru_cache(maxsize=1)
 def load_monet_bundle() -> dict[str, Any]:
-    if not BUNDLE_PATH.is_file():
-        raise FileNotFoundError(
-            f"Missing compiled Monet agent bundle at {BUNDLE_PATH}. Run `python3 tools/build.py` in Monet first."
-        )
-    bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
-    if bundle.get("schema_version") != "monet.agent_protocol.v1":
-        raise ValueError(f"Unsupported Monet bundle schema_version: {bundle.get('schema_version')!r}")
-    for req_key in ("personas", "nodes", "choice_execution_templates", "secrets", "state_vars", "motions", "visages"):
-        if req_key not in bundle:
-            raise ValueError(f"Malformed Monet agent bundle: missing '{req_key}'")
-    return bundle
+    return export_agent_executor_bundle(build_momo_registry(freeze=True))
 
 
 def resolve_monet_actor_id(actor_id: str) -> str:
-    return LEGACY_ACTOR_ALIAS.get(actor_id, actor_id)
+    return DEAD_ACCOUNT_PERSONAS.get(actor_id, actor_id)
 
 
 def get_monet_persona(actor_id: str) -> dict[str, Any]:
@@ -100,3 +88,7 @@ def get_monet_visage(visage_id: str) -> dict[str, Any]:
     if visage_id not in visages:
         raise UnregisteredMonetContractError(f"Visage '{visage_id}' is not registered in Monet visages.")
     return visages[visage_id]
+
+
+def actor_card(actor_id: str, act: int) -> str:
+    return load_monet_bundle()["actor_cards"][resolve_monet_actor_id(actor_id)][str(act)]

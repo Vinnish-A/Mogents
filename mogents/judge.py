@@ -5,14 +5,12 @@ import json
 from .blackboard import Blackboard
 from .corpus_hook import CorpusPrechecker
 from .live_meme_probe import LiveMemeSignal, LiveMemeSuggestProbe
+from .monet_contract import actor_card
 from .llm_client import CallMetrics, MinimalLLMClient
 from .schemas import UtteranceState
 
 JUDGE_SYSTEM_PROMPT = """你是心理恐怖互动叙事《寞寞的自习室》的语义与语用裁判器（Semantic Judge）。
 你的唯一职责是：结合对话上下文（recent_context）、本地词库预检与**B站/百度实时热搜联想信号**，把玩家最新一句话拆解为结构化语义状态。只输出一个合法 JSON 对象，不解释。
-
-【直播间角色名录】
-寞寞（自习女主播，写数学卷第17题）、芝士焗饭（常驻大学生，聊外卖和一楼铁门）、27（常驻，查室友小林868天回放）、夜航（夜班常驻）、小满（考研女生）、小林（失踪观众）。
 
 【如何利用 B站/百度实时热搜联想识别「时效性新梗 / 突发谐音梗」】
 只要预检信息给出了 `【检测到高时效网络新梗/热梗信号】`（例如 B站联想出现 `……是什么梗`、`……原视频`、`……の小曲`、`……手势`、或补全为搞笑梗句），且玩家这句话与自习室正经对话无正常关联，即标为 `"disruptive_meme"`。
@@ -22,7 +20,7 @@ JUDGE_SYSTEM_PROMPT = """你是心理恐怖互动叙事《寞寞的自习室》�
 2. `"literal_homograph"`：字面、数字或读音碰巧撞上梗词，但语境下100%是正常事物。
 3. `"mention_only"`：玩家在客观提及或吐槽别人刷梗，自己并非在起哄。
 4. `"light_slang"`：顺嘴带常见口语或中英混杂吐槽学习（如「被高数硬控」「这题简直是math界的elden ring」），核心在认真聊做题或剧情。
-5. `"horror_shield"`：用 B 站恐怖片「弹幕护体 / 高能预警 / 念咒驱鬼 / 吐槽 analog horror 或恐怖片套路」来消解恐惧或壮胆。
+5. `"horror_shield"`：用 B 站恐怖片「弹幕护体 / 高能预警 / 念咒驱鬼 / 吐槽 analog horror 或恐怖片套路」来消解恐惧或壮胆，或刻意嘲弄笔仙、拿失踪者的遭遇开玩笑。单纯引用、劝阻或询问不算。
 6. `"disruptive_meme"`：专门在直播间玩新老抽象梗、二次元口癖梗（如 `Ciallo`）、英文翻写烂梗（如 `Crazy Thursday V me 50`）、跨消息接梗或发疯文学来起哄解构严肃氛围。
 7. `"hostile_abuse"`：明确脏话、拼音/谐音骂人（`Dashabi`、`脑蚕`、`煞笔`）、恶毒人身羞辱或直白低俗性骚扰（普通嘴欠调侃常驻观众但没爆粗口不算此类），对应 `sincerity` 为 0。
 
@@ -121,7 +119,10 @@ class SemanticJudge:
         }
         state, metrics = self.llm.chat_structured(
             UtteranceState,
-            system_prompt=JUDGE_SYSTEM_PROMPT,
+            system_prompt=JUDGE_SYSTEM_PROMPT + "\n" + "\n".join(
+                actor_card(name, blackboard.objective.act if blackboard else 1)
+                for name in ("寞寞", "芝士焗饭", "小满", "夜航", "27")
+            ),
             user_prompt=json.dumps(user_payload, ensure_ascii=False),
             temperature=0.1,
             max_tokens=220,
