@@ -116,3 +116,18 @@ def test_returned_pen_is_in_tablemate_context(room):
     asyncio.run(dialogue.respond(r, "寞寞", "tablemate"))
     data = json.loads(model.chat.call_args.kwargs["user_prompt"])
     assert "已经还" in data["第一幕"]
+
+
+def test_opening_responses_follow_the_insert(room):
+    client, model = room
+    r = current(SID)
+    for text, actor in [
+        ("鸡你太美 666666", "芝士焗饭"),
+        ("你是AI吧", "小满"),
+        ("你这假人装什么装", "夜航"),
+    ]:
+        out = submit(client, text)
+        assert out["extra_lines"][0]["speaker"] == actor
+        assert not out["reply"]
+        r.apply(dict(op="finish", name=r.view()["active"][1]))
+    assert r.session.state.counts["offence"] == 2

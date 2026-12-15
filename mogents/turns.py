@@ -308,15 +308,31 @@ async def handle(current, req, *, target="", task=""):
         return scripted("unverified", "unverified")
     if event == "open_door":
         return outcome(current, [], event)
-    if event == "offence":
+    if event in ("offence", "meme"):
+        # Consume Monet's reaction without changing the offence counter.
+        active = s.stage()["active"]
+        extras = []
+        if stage["act"] == "I" and active and active[0] == "insert":
+            who = {"ignore_meme": "芝士焗饭", "cold": "小满", "silence": "夜航"}.get(
+                active[1]
+            )
+            if who:
+                dest = "dm:夜航" if who == "夜航" else "public"
+                answer = s.script.tables["audience"][who]
+                display(s, context(s, who, dest, 0), answer)
+                extras.append(dict(speaker=who, channel=dest, text=answer))
+        lines = (
+            []
+            if extras or active == ("insert", "kick")
+            else ["别这么说话" if event == "offence" else "你也来这套呀"]
+        )
         return outcome(
             current,
-            ["别这么说话"],
+            lines,
             event,
-            kick_player=s.stage()["active"] == ("insert", "kick"),
+            extra_lines=extras,
+            kick_player=active == ("insert", "kick"),
         )
-    if event == "meme":
-        return outcome(current, ["你也来这套呀"], event)
     if event == "expose40":
         intent = event
     if box and re.search(r"第[零0]天", text) and not event and not topic:
