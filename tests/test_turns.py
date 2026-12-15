@@ -79,7 +79,7 @@ def test_private_and_restore(room):
 
 def test_quote_and_action(room):
     client, model = room
-    for text in ("小林的口头禅是什么？", "你刚才看见她在喝水吗？", "我先走了"):
+    for text in ("小林的口头禅是什么？", "我先走了"):
         assert submit(client, text)["reply"]
     model.chat.assert_not_called()
     assert not submit(client, "摇花手")["motions_v2_plan"]

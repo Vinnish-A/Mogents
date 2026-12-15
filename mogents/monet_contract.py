@@ -49,6 +49,7 @@ class Room:
         self.sid = sid
         self.session = Session(script(), seed=secrets.randbits(63))
         self.memory = {}
+        self.last_react = "none"
         self.replies = {}
         self.recent = deque()
         self.cues = {}
@@ -81,6 +82,32 @@ class Room:
 
     def view(self):
         stage = self.session.stage()
+        if stage["node"] in ("stay1", "stay2", "stay3", "automatic"):
+            count = ("stay1", "stay2", "stay3", "automatic").index(stage["node"])
+            stage["tablemate_evasion_count"] = count
+            beat = self.session.script.beats[f"stay{min(count + 1, 3)}"]
+            stage["gray"] = next(
+                x.text for x in beat.examples if x.channel == "composer"
+            )
+            if count:
+                stage["motion"] = dict(name="tablemate_evasion_3tier", tier=count)
+        node = stage["node"]
+        tables = self.session.script.tables
+        if node in tables["erase"]:
+            stage["draft"] = tables["erase"][node]
+        if node == "anonymous":
+            answer = next(
+                x.text
+                for x in self.session.script.beats[node].examples
+                if x.intent == "forgive"
+            )
+            stage["post"] = [tables["posts"]["forgive"], answer]
+        if node == "shadow":
+            stage["clip"] = tables["vod"]["868:end"]
+        if node == "screenshot":
+            stage["clip"] = tables["moments"][node]
+        if node == "laugh":
+            stage["motion"] = {"name": "nailoong_belly_laugh"}
         stage.pop("events")
         stage["ticket"] = self.ticket
         stage["remaining"] = (
@@ -180,6 +207,7 @@ class Room:
             meta["probe"],
             meta["landed"],
         )
+        self.last_react = "none"
         self.cues.clear()
         self.replies.clear()
         self.reset_clock()

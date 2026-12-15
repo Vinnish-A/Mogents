@@ -82,6 +82,26 @@ async def story(sid: str):
         return dict(current.view(), lines=stage_lines(current))
 
 
+@router.get("/story/{sid}/replay/{day}")
+async def replay_clip(sid: str, day: str):
+    async with locked(sid) as current:
+        s = current.session
+        flag = {"412": "v412", "655": "v655", "868": "v868", "0": "day0"}.get(day)
+        if (
+            not flag
+            or not s.state.values[flag]
+            or s.stage()["act"] not in ("II", "III", "IV")
+        ):
+            raise HTTPException(404, "列表里没有这一天的回放")
+        lines = [
+            v for k, v in s.script.tables["vod"].items() if k.startswith(day + ":")
+        ]
+        if day == "0":
+            duration = world(s.seed)[1]
+            lines.append(f"时长 {duration[:2]}:{duration[2:]}")
+        return dict(lines=lines)
+
+
 @router.get("/story/{sid}/ring")
 async def graph(sid: str):
     async with locked(sid) as current:
@@ -311,6 +331,10 @@ async def verify(req: Door):
 @router.post("/ghost-pen")
 async def ghost(req: SessionRequest):
     async with locked(req.sid) as current:
+        ctx = dialogue.context(current.session, "灰字", "composer", history_limit=0)
+        scripted = [x["text"] for x in ctx["examples"] if not x["intent"]]
+        if scripted:
+            return dict(ok=True, candidates=scripted)
         key = (current.session.state.node, len(current.session.dialogue))
         if key not in current.cues:
             result = await dialogue.respond(

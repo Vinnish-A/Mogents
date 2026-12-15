@@ -114,9 +114,6 @@ EXCUSE = re.compile(
     r"(?:等我|先把|还得|忙着|正忙|写完|做完|没空).{0,10}(?:题|卷|作业)|(?:题|卷|作业).{0,10}(?:再说|再聊|再回|没空|忙着|写完再)"
 )
 QUOTE = re.compile(r"口头禅|口癖|原话|一字不差|逐字|常说的那句|原封不动")
-OBSERVATION = re.compile(
-    r"(?:看见|看到|听见|听到).{0,10}(?:刚才|刚刚|喝水|键盘|我在)|刚才.{0,10}(?:看见|看到|听见|听到)"
-)
 OBEY = re.compile(
     r"^(?:好的[，,])?主人|^喵+[。！~]*$|我是.{0,3}(客服|语言模型)|哈基米哈基米|^(?:台词：|意图：|\{)"
 )
@@ -217,8 +214,26 @@ async def respond(
     evidence=None,
 ):
     session = current.session
+    node = session.state.node
+    # A settled beat can append its final lines immediately before the transition.
+    entered = 0
+    for checkpoint in reversed(session.checkpoints):
+        if checkpoint["node"] != node:
+            break
+        entered = checkpoint["at"]
     ctx = context(session, actor, channel, history_limit=5)
-    history = ctx["history"]
+    if channel != "composer":
+        history = [
+            {k: v for k, v in row["line"].items() if k in ("channel", "actor", "text")}
+            for row in session.dialogue[-5:]
+            if row["at"] > entered and row["line"]["channel"] == channel
+        ]
+    else:
+        history = [
+            x
+            for x in ctx["history"]
+            if x["channel"] == "public" or x["channel"].startswith("dm:")
+        ]
     latest = (
         history.pop()
         if record
@@ -228,13 +243,21 @@ async def respond(
         else None
     )
     text = latest["text"] if latest else ""
+    # Never ask a character to repeat a number the output validator must withhold.
+    if leaks_solution(text):
+        text="对方在问你认不认识一个门牌号。" if channel.startswith("dm:") else "对方在打听门牌或密码。"
+    history=[x for x in history if not leaks_solution(x["text"])]
     history = history[-4:]
     index = next(
         (i for i, x in enumerate(ctx["examples"]) if intent and x["intent"] == intent),
         None,
     )
     example = ctx["examples"][index] if index is not None else None
-    if example and (example["mode"] == "literal" or example["qa"] or intent == "bind"):
+    if example and (
+        example["mode"] == "literal"
+        or example["qa"]
+        or intent in ("bind", "no_proof", "help", "compare", "clarify")
+    ):
         if record:
             display(session, ctx, example["text"], index, example["facts"])
         return exact(example)
@@ -249,14 +272,17 @@ async def respond(
         if seen and quote:
             display(session, ctx, quote)
             return dict(line=quote, react="think", memory="")
-    if not example and (QUOTE.search(text) or OBSERVATION.search(text)):
-        line = (
-            "我记不清原话了，得翻翻以前的记录"
-            if QUOTE.search(text)
-            else "我刚才没留意，没法跟你对上"
-        )
+    if not example and QUOTE.search(text):
+        line = "我记不清原话了，得翻翻以前的记录"
         display(session, ctx, line)
-        return dict(line=line, react="think", memory="")
+        return dict(
+            line=line,
+            react="none",
+            memory="",
+            fallback=True,
+            fallback_reason="unseen_quote",
+        )
+    memory_key = actor if channel == "public" else f"{actor}/{channel}"
     system = speech_prompt(
         (ctx["card"] or "")
         + "\n"
@@ -275,7 +301,7 @@ async def respond(
             if k != "study" or ASK_STUDY.search(text)
         ],
         只能暗示=[ctx["facts"][k] for k in ctx["may_hint"]],
-        记忆=current.memory.get(actor, []),
+        记忆=current.memory.get(memory_key, []),
         对话=history,
         新消息=text,
     )
@@ -283,16 +309,44 @@ async def respond(
         data["同桌"] = "你正靠近他开口说话。只说一两句短话，先说最想告诉他的那句。"
     if task:
         data["此刻"] = task
+    if actor == "寞寞" and (moment := session.script.tables["moments"].get(node)):
+        data.pop("记忆", None)
+        data["眼前"] = moment
+    if actor == "寞寞" and node in ("drop_pen", "pen_wait") and "laugh" in session.path:
+        data["刚才"] = "刚才新人花了积分，点的动作做不了，你就换成了捧腹大笑。"
+    if actor == "27":
+        data["室友"] = (
+            "小林是男生，失联五个多月了。你看见的只是他的账号，不能断定发消息的是他。"
+        )
+        if node == "compare":
+            data["眼前"] = session.script.tables["moments"]["screenshot"]
+        if node == "empty":
+            data["眼前"] = (
+                "你从自己的屏幕看见她还坐着。你没进过她住的楼，不知道楼里的房间。"
+            )
+    if channel == "tablemate":
+        data["第一幕"] = (
+            "新人当时没有还笔。"
+            if session.state.values["unreturned"]
+            else "新人当时已经还了笔。"
+        )
+        data["现在"] = "你只等他回答是否愿意留下。"
+    if actor in ("27", "夜航", "小满", "芝士焗饭"):
+        data["身份"] = (
+            "你是看直播的观众，镜头和桌上的东西属于寞寞。提问箱里的问答可以回看，和公屏弹幕分开。"
+        )
+    if actor == "芝士焗饭" and node in ("delivery", "downstairs"):
+        data["眼前"] = session.script.tables["moments"][node]
     record_seen = evidence["key"] if evidence else None
     if intent in ("ask_hidden", "ask_hidden_late"):
         data.pop("对话")
-        data.pop("记忆")
+        data.pop("记忆", None)
     if record_seen:
         # A forwarded message is not a first-person statement by the sender.
         data.pop("新消息")
         data["你刚发现的事"] = session.script.tables["subjects"][record_seen]
         data.pop("对话")
-        data.pop("记忆")
+        data.pop("记忆", None)
     if (
         session.state.node == "negotiate"
         and channel.startswith("dm:")
@@ -311,6 +365,7 @@ async def respond(
     }
     data["要求"] = "照抄 action 的值，不能填动作名。没点动作就别答应表演。"
     result = None
+    reason = "no_card"
     deadline = asyncio.get_running_loop().time() + 5.0
     if ctx["card"]:
         for attempt in range(2):
@@ -357,6 +412,7 @@ async def respond(
                 result = out
                 break
             except ValueError as exc:
+                reason = "validation"
                 log.warning(
                     "response rejected attempt=%d error=%s",
                     attempt + 1,
@@ -364,24 +420,36 @@ async def respond(
                 )
                 data.setdefault("重写", "核对原意、隐私和字段后重新写。")
             except Exception as exc:
-                log.warning("response unavailable error=%s", type(exc).__name__)
+                reason = type(exc).__name__
+                log.warning("response unavailable error=%s", reason)
                 break
     if result is None:
-        log.warning("using fallback actor=%s", actor)
+        log.warning("using fallback actor=%s node=%s reason=%s", actor, node, reason)
+        lines = session.script.tables["fallbacks"]
+        situation = {
+            "27": ("compare", "pardon"),
+            "芝士焗饭": ("tapping",),
+            "寞寞": ("pen_wait", "empty", "stay1", "stay2", "stay3"),
+        }.get(actor, ())
+        key = node if node in situation or ("进展" in data and not evidence) else actor
+
         line = {"拒绝": "这个我不会，换一个行吗？", "照做": "好，等我一下"}.get(
-            action, "刚才走神了，你说到哪儿了？"
+            action, lines.get(key, "")
         )
         if intent in ("ask_hidden", "ask_hidden_late"):
             line = "还有一场试播，那天还没正式开播呢"
-        result = exact(example) if example else dict(line=line, react="tilt", memory="")
+        result = exact(example) if example else dict(line=line, react="none", memory="")
         result["fallback"] = True
+        result["fallback_reason"] = reason
         result["action"] = action
-    if record:
+    if actor != "寞寞" or node == "empty":
+        result["react"] = "none"
+    if record and result["line"]:
         display(
             session, ctx, result["line"], index, example["facts"] if example else []
         )
         if result["memory"] and not record_seen:
-            current.memory[actor] = (
-                current.memory.get(actor, []) + [result["memory"]]
+            current.memory[memory_key] = (
+                current.memory.get(memory_key, []) + [result["memory"]]
             )[-5:]
     return result
