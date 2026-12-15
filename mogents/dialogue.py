@@ -328,10 +328,18 @@ async def respond(
         )
         if node == "compare":
             data["眼前"] = session.script.tables["moments"]["screenshot"]
-        if node == "empty":
-            data["眼前"] = (
-                "你从自己的屏幕看见她还坐着。你没进过她住的楼，不知道楼里的房间。"
-            )
+    if actor == "提问箱":
+        data["来源"] = (
+            "你只能确认已知的事。生日和具体日期没写明就不透露，不猜日期，也不借其他人的名义作证。"
+        )
+    if (
+        actor in session.script.tables["views"]
+        and session.stage()["act"] == "IV"
+        and (node == "empty" or "椅子" in text)
+    ):
+        data["你的画面"] = session.script.tables["views"][actor]
+    if actor == "小满" and node == "rooster":
+        data["眼前"] = session.script.tables["moments"]["rooster"]
     if channel == "tablemate":
         data["第一幕"] = (
             "新人当时没有还笔。"
@@ -341,7 +349,7 @@ async def respond(
         data["现在"] = "你只等他回答是否愿意留下。"
     if actor in ("27", "夜航", "小满", "芝士焗饭"):
         data["身份"] = (
-            "你是看直播的观众，镜头和桌上的东西属于寞寞。提问箱里的问答可以回看，和公屏弹幕分开。"
+            "你是看直播的观众，镜头和桌上的东西属于寞寞。提问箱里的问答一直能回看。如果对方转给你问答，记得回答者是寞寞。"
         )
     if actor == "芝士焗饭" and node in ("delivery", "downstairs"):
         data["眼前"] = session.script.tables["moments"][node]
