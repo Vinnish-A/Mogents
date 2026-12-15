@@ -46,17 +46,31 @@ def question_event(text, events):
     )
 
 
+def tablemate_choice(text):
+    """Only an explicit personal commitment can sign. Keep irony and quotes out."""
+    answer = text.strip().rstrip("！!。")
+    if re.fullmatch(
+        r"(?:(?:嗯+|好(?:的|吧|啊)?)[，, ]*)?"
+        r"(?:我?愿意(?:一直陪你|留下来|做你的同桌)?|我(?:答应你|留下来|一直陪你))[呀啊]?",
+        answer,
+    ):
+        return "accept"
+    if re.fullmatch(
+        r"(?:哈{2,}[，, ]*|(?:对不起|不)[，, ]+)?我?(?:真的|还是)?"
+        r"(?:不|不愿意|不(?:想|要)(?:一直)?(?:留下来|留在这里|当你的同桌)|不答应|拒绝|要走|不留(?:下)?)"
+        r"[呀啊啦了]?(?:[，, ]*哈{2,})?",
+        answer,
+    ):
+        return "refuse"
+    if re.fullmatch(r"(?:(?:让)?我再?想想|等一下|以后再说|我不知道)[吧呀]?", answer):
+        return "evade"
+    return ""
+
+
 def choice_for(text, channel, choices):
     if channel == "tablemate":
-        return unique(
-            text,
-            {
-                "accept": r"^(?:嗯|好|我|，|[ ])*(?:愿意|留下来|一直陪你|答应你)[呀啊的。！]*$",
-                "refuse": r"^(?:我|不，|对不起，|真的|还是)*(?:不|不愿意|不想留下来|不答应|拒绝|要走|不留下|不想当你的同桌)[呀啊了。！]*$",
-                "evade": r"^(?:让我想想|等一下|以后再说|我再想想|我不知道)[吧呀。]*$",
-            },
-            choices,
-        )
+        choice = tablemate_choice(text)
+        return choice if choice in choices else ""
     if channel == "public" and text == "救我" and "signal" in choices:
         return "signal"
     if channel == "dm:27":
@@ -76,8 +90,8 @@ def choice_for(text, channel, choices):
         text,
         {
             "exam": r"考研|考硕士|研究生考试",
-            "finals": r"期末|大考周",
-            "visiting": r"随便看看|路过|来逛逛|串门",
+            "finals": r"期末|期未考试|大考周",
+            "visiting": r"随便看看|就来看看|路过|来逛逛|串门",
         },
         choices,
     )

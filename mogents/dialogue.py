@@ -149,8 +149,72 @@ def invalid_line(out, session, name, text, action):
     return ""
 
 
+def context_issue(line, evidence, intent, node):
+    if node == "thrown" and re.search(
+        "扔(?:出去|掉|完)?了|笔.{0,4}(?:滚|落)|接住|归谁|就是谁的", line
+    ):
+        return "笔还在你手里，只回应他的请求。"
+    if evidence in ("calendar", "old_pen", "inside") and re.search(
+        "他(?:说|回|为什么|的笔)", line
+    ):
+        return "提问箱里回话的是寞寞，用她指代。"
+    if evidence in ("412:exam", "655:exam") and re.search(
+        r"(?:这|那)条(?:留言|消息).{0,6}年前|年前(?:的)?(?:这|那)条", line
+    ):
+        return "你备考两年了，但不能据此断定这条留言是哪一年发的。"
+    if evidence and re.search(
+        "每句话都|一[天晚]上.{0,5}[一二三四五六七八九十]+回|天天|我也收到过",
+        line,
+    ):
+        return "你只知道这条消息里写的事，不要添次数、时间和个人经历。"
+
+    if re.search(
+        r"(?<=[一-龥]) +(?=[一-龥])|(?:^|[。！？])(?:[^。！？]{1,4}。){3,}|(?:…+|[.]{3,})$",
+        line,
+    ):
+        return "把话说完整，在需要停顿的地方用逗号。"
+    if evidence and re.search(
+        r"^(?:嗯[，。])?(?:我)?(?:看完|收到|核对过|看过)了[，。]|[「」]", line
+    ):
+        return "直接说哪件事让你迟疑或改变了想法，不必汇报经过，也别照抄原话。"
+    if evidence and re.search(
+        r"寞寞[^。！？]{0,20}(?:，|。)他(?!们)|你当时(?:在场|在旁边)", line
+    ):
+        return "寞寞是女主播，你们只在网上联系。"
+    if evidence == "old_pen" and re.search("一直说是自己的|原来是小林|小林留下", line):
+        return "她只说笔不是她的，没有提过笔原来归谁。"
+    if evidence == "old_pen" and re.search(
+        r"笔不是(?:我|他)的|我早就写不出水|我[^。！？]{0,8}(?:用|拿|握|借|捡)(?:了|着|过)[^。！？]{0,6}(?:笔|这支|那支|这么久)",
+        line,
+    ):
+        return "你没碰过那支笔，寞寞说那支笔也不是她的。"
+    if intent in ("ask_hidden", "ask_hidden_late") and re.search(
+        "阿柚|小林|橘子汽水|芝士|小满|夜航|我讲|我说|我当时|比这次", line
+    ):
+        return "只告诉他有一场试播，不补充谁来过或离开过。"
+    if (
+        evidence
+        and ":" in evidence
+        and re.search(
+            "(?:我|这段|回放)(?:还)?没(?:看过|点开|翻过)|我去看|我先看|哪一?段[？?]|几分几秒",
+            line,
+        )
+    ):
+        return "你刚看完转来的那一段，就说你看到了什么。"
+    return ""
+
+
 async def respond(
-    current, actor, channel, *, intent="", task="", action="", name="", record=True
+    current,
+    actor,
+    channel,
+    *,
+    intent="",
+    task="",
+    action="",
+    name="",
+    record=True,
+    evidence=None,
 ):
     session = current.session
     ctx = context(session, actor, channel, history_limit=5)
@@ -217,6 +281,22 @@ async def respond(
     )
     if task:
         data["此刻"] = task
+    record_seen = evidence["key"] if evidence else None
+    if intent in ("ask_hidden", "ask_hidden_late"):
+        data.pop("对话")
+        data.pop("记忆")
+    if record_seen:
+        # A forwarded message is not a first-person statement by the sender.
+        data.pop("新消息")
+        data["你刚发现的事"] = session.script.tables["subjects"][record_seen]
+        data.pop("对话")
+        data.pop("记忆")
+    if (
+        session.state.node == "negotiate"
+        and channel.startswith("dm:")
+        and actor not in current.signals
+    ):
+        data["进展"] = "你们还没约定退网暗号。只谈眼下的事，别编造以前发生的事。"
     if example:
         data["要表达的意思"] = example["text"]
     if action:
@@ -239,7 +319,13 @@ async def respond(
                     deadline - asyncio.get_running_loop().time(),
                     speech=True,
                 )
-                issue = invalid_line(out, session, name, text, action)
+                issue = invalid_line(out, session, name, text, action) or context_issue(
+                    out["line"], record_seen, intent, session.state.node
+                )
+                if "进展" in data and re.search(
+                    r"暗号.{0,4}(?:定过|约好|说好|定好)|退网.{0,6}说好了", out["line"]
+                ):
+                    issue = data["进展"]
                 if (
                     not issue
                     and intent in ("ask_hidden", "ask_hidden_late")
@@ -283,7 +369,7 @@ async def respond(
         display(
             session, ctx, result["line"], index, example["facts"] if example else []
         )
-        if result["memory"]:
+        if result["memory"] and not record_seen:
             current.memory[actor] = (
                 current.memory.get(actor, []) + [result["memory"]]
             )[-5:]
