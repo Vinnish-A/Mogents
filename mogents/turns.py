@@ -44,7 +44,23 @@ def report(current, event_type, message_id, line=None, **proof):
     return bool(event)
 
 
+def stretch_request(req):
+    return (
+        req.paid
+        and req.channel in ("public", "perk")
+        and (
+            req.text.strip() == "stretch"
+            or re.search(r"伸(?:一?个|一下)?懒腰", req.text) is not None
+        )
+    )
+
+
 def action_plan(req, act):
+    if stretch_request(req):
+        return dict(
+            version=2,
+            requested_action=dict(id="stretch", clip_name="stretch", title="伸个懒腰"),
+        )
     if req.paid and req.channel == "perk" and req.text == "sip":
         return dict(
             version=2,
@@ -186,7 +202,8 @@ async def handle(current, req, *, target="", task=""):
         req.paid
         and stage["node"] == "tapping"
         and s.state.values["spent"]
-        and text not in ("sip", "stretch")
+        and text != "sip"
+        and not stretch_request(req)
     ):
         return outcome(
             current,
@@ -194,12 +211,16 @@ async def handle(current, req, *, target="", task=""):
             "insufficient",
             notice="积分不够。自定义动作要 200 分，还可以点喝热可可或伸个懒腰。",
         )
-    topic, positions = probe(text, current.probe if box else "")
+    ordered = req.paid and req.channel in ("public", "perk")
+    topic, positions = (
+        ("", set()) if ordered else probe(text, current.probe if box else "")
+    )
     events = [e["type"] for e in stage["events"] if e["source"] in ("player", channel)]
     intent = event = ""
     proof = {}
     private = channel.startswith("dm:")
     proposal = word = ""
+    pending_appeal = ""
     if box:
         current.probe = topic
         if topic == "room":
@@ -229,15 +250,25 @@ async def handle(current, req, *, target="", task=""):
             and "panic" in events
         ):
             event = ""
-        if re.search("别开门|不要开门|千万别开", text):
+        # The words can be clear before the prerequisite clip has been shown.
+        if (
+            not (event or proposal or req.forwarded_qbox)
+            and stage["node"] == "negotiate"
+        ):
+            appeal = {"夜航": "next_夜航", "小满": "together_小满"}.get(actor)
+            if appeal and not s.state.counts.get(appeal):
+                pending_appeal = rec.private_event(text, actor, [appeal])
+        if not event and re.search("别开门|不要开门|千万别开", text):
             intent = "warn"
         if re.search("你在哪|去哪了|在哪儿", text):
             intent = "where"
-    elif re.fullmatch(
+    elif not ordered and re.fullmatch(
         r"(?:那|我|先|要|就)*(?:走了|下了|拜拜|再见|晚安)[呀啦啊哦了！!。~～]*", text
     ):
         intent = "farewell"
-    elif channel == "public" and not re.search(r"没|不是|[?？]|吗", text):
+    elif (
+        channel == "public" and not ordered and not re.search(r"没|不是|[?？]|吗", text)
+    ):
         event = rec.unique(
             text,
             {
@@ -258,7 +289,7 @@ async def handle(current, req, *, target="", task=""):
     ):
         event = await critical.public(text, events)
     callouts = []
-    if stage["act"] == "IV":
+    if stage["act"] == "IV" and not ordered:
         if channel == "public":
             for who, pattern in (
                 ("27", r"(?<!\d)27(?!\d)"),
@@ -345,6 +376,8 @@ async def handle(current, req, *, target="", task=""):
         if clue and not intent:
             display(s, context(s, actor, channel, 0), clue)
             return outcome(current, [clue], event)
+    if pending_appeal:
+        return scripted("pending", pending_appeal)
     if proposal:
         bind = "bind_" + actor
         if actor in s.state.bound:
@@ -364,11 +397,11 @@ async def handle(current, req, *, target="", task=""):
         intent = "bind"
     plan = action_plan(req, stage["act"])
     choices = s.stage()["choices"]
-    if req.paid and stage["node"] == "request":
-        match = match_player_action_request(text, False)
-        if match and match.spec.category == "fallback":
+    if ordered and stage["node"] == "request":
+        code = (plan or {}).get("requested_action", {}).get("code")
+        if code in ("M62", "M63", "M64"):
             current.apply(dict(op="choice", name="laugh"))
-            kind = "inappropriate" if match.spec.code == "M64" else "impossible"
+            kind = "inappropriate" if code == "M64" else "impossible"
             x = next(x for x in s.script.beats["laugh"].examples if x.intent == kind)
             display(s, context(s, x.actor, x.channel, 0), x.text)
             return outcome(
@@ -424,6 +457,23 @@ async def handle(current, req, *, target="", task=""):
         )
     ):
         choice = "paid_action"
+    if ordered and not choice:
+        if not plan:
+            return outcome(
+                current,
+                [],
+                "unavailable",
+                action="拒绝",
+                notice="暂时没有这个动作，换一个试试。",
+            )
+        return outcome(
+            current,
+            [],
+            "paid_action",
+            action="照做",
+            fallback=False,
+            motions_v2_plan=plan,
+        )
     if (
         channel == "public"
         and not (req.paid or target)
@@ -453,6 +503,10 @@ async def handle(current, req, *, target="", task=""):
         if choice.startswith("early_"):
             for other in called[1:]:
                 report(current, "also_" + other, req.message_id)
+        if choice == "paid_action" and plan:
+            return outcome(
+                current, [], choice, action="照做", fallback=False, motions_v2_plan=plan
+            )
         if choice == "evade":
             # The newly entered beat owns the next question, as it does on timeout.
             return outcome(current, [], choice, react="think")

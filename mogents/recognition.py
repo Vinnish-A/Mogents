@@ -74,6 +74,19 @@ def choice_for(text, channel, choices):
     if channel == "public" and text == "救我" and "signal" in choices:
         return "signal"
     if channel == "dm:27":
+        # Look for the player's own observation, not a question about 27's screen.
+        if (
+            "honest" in choices
+            and re.search(r"我这边|我看到的|我这儿|我的画面", text)
+            and re.search(
+                r"没(?:有)?(?:喝|碰|动)(?:过)?(?:水|杯子)|杯子.{0,10}(?:满的|热气|没动)|窗帘.{0,8}(?:没动|一动不动)|(?:看到的|画面).{0,8}不一样",
+                text,
+            )
+            and not re.search(
+                r"假如|如果|是不是|没看清|没注意|看不清|你说我|听说|[“「]", text
+            )
+        ):
+            return "honest"
         return unique(
             text,
             {
@@ -145,15 +158,15 @@ def evidence(session, req, events):
         if value in req.text and (key in req.text or key.split(":")[0] in req.text):
             return verified_event(session, events, "vod", key, value)
     if re.search("回放|视频|去看|去翻", req.text) and not re.search(
-        r"\d+秒|\d+:\d+|不看|别看|没看", req.text
+        r"\d+秒|\d+:\d+|不看|别看|没看|没提|没说|没人说|不是|没有|不曾", req.text
     ):
         ref = unique(
             req.text,
             {
                 "868:end": r"868.{0,6}(最后|结尾|片尾|椅背)",
                 "868:chat": r"868.{0,6}(弹幕|口癖|口头禅)",
-                "412:exam": r"412.{0,6}考研",
-                "655:exam": r"655.{0,6}考研",
+                "412:exam": r"412[^。！？\n]{0,36}考研",
+                "655:exam": r"655[^。！？\n]{0,36}考研",
                 "412:end": r"412.{0,6}(最后|结尾|片尾)",
                 "655:end": r"655.{0,6}(最后|结尾|片尾)",
                 "0:pen": r"试播.{0,6}笔筒",
@@ -183,7 +196,18 @@ def verified_event(session, events, table, key, value):
 def private_event(text, actor, events):
     if re.search("(40|四十)秒.{0,10}(下楼|来回|外卖|回来)", text):
         return next((k for k in ("expose40", "lie_芝士焗饭") if k in events), "")
-    if re.search("别|不要|不能|没开|不许|千万不|[?？]", text):
+    if (
+        actor == "芝士焗饭"
+        and "remember_芝士焗饭" in events
+        and re.search(r"(?:^|[，。！, ]|是)我(?:已经|之前|刚才|刚刚)?救过你", text)
+        and not re.search("不是我|如果|假如|[？?]", text)
+    ):
+        return "remember_芝士焗饭"
+    if actor == "小满":
+        text = re.sub(r"^(?:别怕|别担心|别紧张)[，,。 ]*", "", text)
+    if re.search(
+        "别|不要|不能|没开|不许|千万不|[?？]|没救过|不会陪|不陪|下一个不是", text
+    ):
         return ""
     return unique(
         text,

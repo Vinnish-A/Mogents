@@ -43,7 +43,7 @@ async def stay(text):
     ):
         return "evade"
     if re.search(
-        r"(?:^|[，,。！!\s])(?:我)?(?:不[愿原]意(?:留|做|当|$|[。！!，,\s])|(?:不会|不能|不想|不打算|不)留下|(?:要|得)走了|要下线了|拒绝$)",
+        r"(?:^|[，,。！!\s])(?:我)?(?:不[愿原]意(?:留|做|当|$|[。！!，,\s])|(?:不会|不能|不想|不打算|不)留下|(?:要|得)走了|(?:要|得)回去(?:了|$|[。，, ])|要下线了|拒绝$)",
         text,
     ) and not re.search("不[愿原]意走|但我|改主意", text):
         return "refuse"
@@ -76,7 +76,7 @@ AGREE = re.compile(
     r"(?:我(?:一|在公屏|公屏)?(?:发|打|说|喊|刷)(?:出)?|暗号(?:是|用))"
     r'[“「"]?('
     + WORD
-    + r')[”」"]?(?:两个字)?[，, ]+(?:你们?|看到|看见)?(?:看到|看见)?(?:就|再|都|立刻|马上|赶紧|关灯)*'
+    + r')[”」"]?(?:两个字)?[，, ]+(?:你们?)?(?:一?(?:看到|看见))?(?:就|再|都|立刻|马上|赶紧|关灯)*'
     + EXIT
 )
 
@@ -103,12 +103,13 @@ async def pact(text):
     ):
         return "discuss", ""
     match = AGREE.search(text)
+    qualifiers = text.removesuffix("？").removesuffix("?").removesuffix("行不行")
     if (
         match
         and usable_word(match[1])
         and not re.search(
             r"有没有|要不要|假如|听说|万一|还是|或者|不[是想]|说过|之前|算了|不行|不对",
-            text,
+            qualifiers,
         )
     ):
         return "pact", match[1]
