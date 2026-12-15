@@ -103,13 +103,26 @@ def stage_lines(current, *, record=False):
             lines.append(dict(speaker=x.actor, channel=x.channel, text=x.text))
             if record:
                 display(session, ctx, x.text, ctx["examples"].index(item), x.facts)
+    if session.state.node == "memory":
+        for text in rules.memory(session):
+            if not any(x["text"] == text for x in lines):
+                lines.append(dict(speaker="寞寞", channel="tablemate", text=text))
+                if record:
+                    display(session, context(session, "寞寞", "tablemate", 0), text)
     return lines
 
 
 async def play(current, req, *, target="", task=""):
     key = (req.channel, req.message_id)
     if key not in current.replies:
+        before = set(current.called)
         response = await handle(current, req, target=target, task=task)
+        if message := rules.hesitation(current.session, set(current.called) - before):
+            ctx = context(current.session, "芝士焗饭", "dm:芝士焗饭", 0)
+            display(current.session, ctx, message)
+            response.setdefault("extra_lines", []).append(
+                dict(speaker="芝士焗饭", channel="dm:芝士焗饭", text=message)
+            )
         s = current.session
         if req.channel == "qbox" and response["reply"] and not response.get("safety"):
             if response["decision"] not in ("probe_digit", "probe_again"):
@@ -141,12 +154,26 @@ async def handle(current, req, *, target="", task=""):
         channel = "tablemate"
     if channel in ("replay:412", "replay:655", "replay:868"):
         day = channel.split(":")[1]
+        source = s.script.tables["replay_names"][day]
+        if not any(e["type"] == "dm_" + day for e in stage["events"]):
+            return outcome(current, [], "unavailable", notice="这条私信发不出去")
+        topics = {
+            "412": r"钥匙|防盗门|铁门|怎么进楼|楼下怎么进",
+            "655": r"密码|门禁|前两位|开门的数字",
+        }
+        if day in topics and not re.search(topics[day], req.text):
+            return outcome(
+                current,
+                [s.script.tables["replay_greeting"][day]],
+                "replay",
+                speaker=source,
+            )
         if report(current, "dm_" + day, req.message_id):
             return outcome(
                 current,
                 [rules.replay_message(s, int(day))],
                 "replay",
-                speaker=s.script.tables["replay_names"][day],
+                speaker=source,
             )
         return outcome(current, [], "unavailable", notice="这条私信发不出去")
     if channel == "public" and not req.paid and not target and stage["act"] != "V":
@@ -329,7 +356,9 @@ async def handle(current, req, *, target="", task=""):
     mutations = {"qbox_solution_clean": "TAINTED_ASKED"} if current.tainted else {}
 
     def scripted(key, decision):
-        answer = s.script.tables["negotiation"][key]
+        answer = s.script.tables["night_replies" if actor == "夜航" else "negotiation"][
+            key
+        ]
         display(s, context(s, actor, channel, 0), answer)
         return outcome(current, [answer], decision, mutations=mutations, speaker=actor)
 

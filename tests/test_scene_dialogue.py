@@ -131,3 +131,22 @@ def test_opening_responses_follow_the_insert(room):
         assert not out["reply"]
         r.apply(dict(op="finish", name=r.view()["active"][1]))
     assert r.session.state.counts["offence"] == 2
+
+
+def test_personal_cards_and_private_roles(room):
+    from mogents.dialogue import speaker_issue
+
+    client, model = room
+    assert submit(client, "在吗", "dm:夜航")["reply"] == ["嗯"]
+    model.chat.assert_not_called()
+    model.chat.return_value = speech("从开播那天就在")
+    submit(client, "你什么时候来的？", "dm:芝士焗饭")
+    args = model.chat.call_args.kwargs
+    assert "第1030天" in args["system_prompt"] and "第868天" in args["system_prompt"]
+    assert "女主播" in args["system_prompt"]
+    assert "玩家" in json.loads(args["user_prompt"])["收信人"]
+    assert not speaker_issue("27", "dm:27", "小林是你室友？", "是。你认识他？")
+    assert speaker_issue("夜航", "dm:夜航", "看见了吗", "嗯。")
+    assert speaker_issue("芝士焗饭", "dm:芝士焗饭", "你先别出门", "你先别出门")
+    assert speaker_issue("芝士焗饭", "dm:芝士焗饭", "那天呢", "第868天我还没来")
+    assert speaker_issue("寞寞", "public", "小林什么时候走的，哪天？", "不记得了")

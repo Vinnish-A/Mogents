@@ -205,6 +205,50 @@ def context_issue(line, evidence, intent, node):
     return ""
 
 
+def speaker_issue(actor, channel, text, line):
+    if actor == "芝士焗饭" and re.search(
+        r"(?:第?868天|那时|那会).{0,6}(?:还没来|还没进|还不在)|正好868天", line
+    ):
+        return "你从第一天就来了，今晚是第1030天。"
+    if (
+        actor in ("寞寞", "提问箱")
+        and "小林" in text
+        and re.search("哪天|几天|第几", text)
+        and re.search("不记得|记不清|忘了", line)
+    ):
+        return "你记得小林是第868天走的。"
+    if actor == "27" and re.search(
+        r"寞寞[，。 ]*他(?!们)|他(?:刚才)?(?:喝水|停笔|敲桌|写字)", line
+    ):
+        return "寞寞是女主播。"
+    if (
+        actor in ("寞寞", "提问箱")
+        and re.search("小林|芝士", text)
+        and not re.search("小满|阿柚|橘子", text)
+        and re.search("她(?:说|打的|发的|走|的号)|不是她", line)
+    ):
+        return "小林和芝士都是男生。"
+    if actor == "夜航" and re.search(r"[，。？！、；：,.?!;:\s]", line):
+        return "夜航只应一声，必要时才提醒半句，不打标点。"
+    if (
+        actor == "芝士焗饭"
+        and channel.startswith("dm:")
+        and re.search("他(?:说|叫|劝|让我|让我别)", line)
+        and not re.search("他|小林|夜航|27|楼管|骑手", text)
+    ):
+        return "正在给你发消息的就是玩家。直接叫他你。"
+    if channel.startswith("dm:") and len(text.strip()) >= 5 and text.strip() in line:
+        return "你把对方的话又发了一遍。直接说自己的回答。"
+    if (
+        actor == "芝士焗饭"
+        and channel.startswith("dm:")
+        and re.search("别出门|别开门|待在屋|别出去", text)
+        and re.search("你(?:也|先)?(?:别出门|别开门|待在屋|别出去)|你那边.*敲", line)
+    ):
+        return "是你家门外有人。回答你自己会怎么做。"
+    return ""
+
+
 async def respond(
     current,
     actor,
@@ -269,6 +313,11 @@ async def respond(
         if record:
             display(session, ctx, example["text"], index, example["facts"])
         return exact(example)
+    if actor == "夜航" and evidence:
+        line = session.script.tables["night_replies"]["seen"]
+        if record:
+            display(session, ctx, line)
+        return dict(line=line, react="none", memory="")
     if actor == "27" and QUOTE.search(text) and "小林" in text:
         # Only a verified clip shown to this actor survives across turns and restores.
         quote = session.script.tables.get("vod", {}).get("868:chat")
@@ -280,6 +329,19 @@ async def respond(
         if seen and quote:
             display(session, ctx, quote)
             return dict(line=quote, react="think", memory="")
+    if (
+        actor == "夜航"
+        and not example
+        and not evidence
+        and re.fullmatch(
+            r"(?:你)?(?:在吗|还在吗|你好|嗯+|辛苦了|在值班吗|又上夜班啊)[呀啊呢？?。！!]*",
+            text,
+        )
+    ):
+        line = session.script.tables["night_replies"]["seen"]
+        if record:
+            display(session, ctx, line)
+        return dict(line=line, react="none", memory="")
     if not example and QUOTE.search(text):
         line = "我记不清原话了，得翻翻以前的记录"
         display(session, ctx, line)
@@ -291,8 +353,12 @@ async def respond(
             fallback_reason="unseen_quote",
         )
     memory_key = actor if channel == "public" else f"{actor}/{channel}"
+    cast = session.script.tables["cast"]
     system = speech_prompt(
         (ctx["card"] or "")
+        + "\n"
+        + cast["称呼"]
+        + cast.get(actor, "")
         + "\n"
         + "只输出 JSON 对象。line 写你打出来的话，react 选一个反应 "
         + ",".join(REACTS)
@@ -322,6 +388,28 @@ async def respond(
         data["眼前"] = moment
     if actor == "寞寞" and node in ("drop_pen", "pen_wait") and "laugh" in session.path:
         data["刚才"] = "刚才新人花了积分，点的动作做不了，你就换成了捧腹大笑。"
+    if channel.startswith("dm:"):
+        data["收信人"] = "正在和你私聊的玩家。你回话时用“你”称呼玩家。"
+        if (
+            actor == "芝士焗饭"
+            and node
+            in (
+                "drink",
+                "interrupt",
+                "thrown",
+                "focus",
+                "window",
+                "empty",
+                "back",
+                "replays",
+                "question",
+                "negotiate",
+            )
+            and session.state.values.get("saved")
+        ):
+            data["门外"] = (
+                "刚才被敲门的是你，敲门声已经停了。玩家劝你待在屋里，他那边没有人敲门。"
+            )
     if actor == "27":
         data["室友"] = (
             "小林是男生，失联五个多月了。你看见的只是他的账号，不能断定发消息的是他。"
@@ -351,6 +439,12 @@ async def respond(
         data["身份"] = (
             "你是看直播的观众，镜头和桌上的东西属于寞寞。提问箱里的问答一直能回看。如果对方转给你问答，记得回答者是寞寞。"
         )
+    if actor == "芝士焗饭":
+        data["身份"] = (
+            "你从第一天就在这里看直播。开播的人一直是寞寞。你收到的提问箱回复也是她写的。"
+        )
+    if actor == "芝士焗饭" and node == "tapping":
+        data["门外"] = "有人在敲你家的门，玩家在帮你。"
     if actor == "芝士焗饭" and node in ("delivery", "downstairs"):
         data["眼前"] = session.script.tables["moments"][node]
     record_seen = evidence["key"] if evidence else None
@@ -361,12 +455,16 @@ async def respond(
         # A forwarded message is not a first-person statement by the sender.
         data.pop("新消息")
         data["你刚发现的事"] = session.script.tables["subjects"][record_seen]
+        if actor == "27":
+            data["此刻"] = "对方刚把这条转给你。只谈这条消息，不解释前因后果。"
+
         data.pop("对话")
         data.pop("记忆", None)
     if (
         session.state.node == "negotiate"
         and channel.startswith("dm:")
         and actor not in current.signals
+        and not record_seen
     ):
         data["进展"] = (
             "你还没有答应退网。只能表达犹豫、追问或要证据，不能答应、确认暗号或承诺下线。"
@@ -397,6 +495,8 @@ async def respond(
                 issue = invalid_line(out, session, name, text, action) or context_issue(
                     out["line"], record_seen, intent, session.state.node
                 )
+                if not issue:
+                    issue = speaker_issue(actor, channel, text, out["line"])
                 if "进展" in data and re.search(
                     r"暗号.{0,6}(?:定过|约好|说好|定好|记|知道)|退网.{0,6}说好了|就这么定|说定了|我(?:答应|同意)|我.{0,4}(?:就|会|马上|立刻)(?:退|断网|下线|关网页)|^(?:行|好|可以|没问题)[，。！! ]",
                     out["line"],
@@ -455,6 +555,10 @@ async def respond(
         line = {"拒绝": "这个我不会，换一个行吗？", "照做": "好，等我一下"}.get(
             action, lines.get(key, "")
         )
+        if actor == "27" and record_seen in ("868:end", "868:chat"):
+            line = lines["clip_27" if record_seen == "868:end" else "habit_27"]
+        if actor == "夜航":
+            line = session.script.tables["night_replies"]["seen"]
         if intent in ("ask_hidden", "ask_hidden_late"):
             line = "还有一场试播，那天还没正式开播呢"
         result = exact(example) if example else dict(line=line, react="none", memory="")

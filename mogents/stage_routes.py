@@ -82,6 +82,14 @@ async def story(sid: str):
         return dict(current.view(), lines=stage_lines(current))
 
 
+@router.get("/story/{sid}/intimacy")
+async def board(sid: str):
+    async with locked(sid) as current:
+        if current.session.stage()["act"] == "V":
+            raise HTTPException(409, "现在看不到直播间的榜单")
+        return dict(names=rules.intimacy_board(current.session.seed))
+
+
 @router.get("/story/{sid}/replay/{day}")
 async def replay_clip(sid: str, day: str):
     async with locked(sid) as current:
@@ -96,9 +104,7 @@ async def replay_clip(sid: str, day: str):
         lines = [
             v for k, v in s.script.tables["vod"].items() if k.startswith(day + ":")
         ]
-        if day == "0":
-            duration = world(s.seed)[1]
-            lines.append(f"时长 {duration[:2]}:{duration[2:]}")
+        lines.append("时长 " + rules.replay_catalog(s)[day])
         return dict(lines=lines)
 
 
@@ -285,7 +291,11 @@ def state(current):
         exited_actors=current.exited,
         qbox_solution_not_asked=not current.tainted,
         taints=dict(qboxSolutionNotAsked=not current.tainted),
-        **(rules.outcome(current.session) if current.session.stage()["ending"] else {}),
+        **(
+            rules.outcome(current.session, current.called)
+            if current.session.stage()["ending"]
+            else {}
+        ),
     )
 
 

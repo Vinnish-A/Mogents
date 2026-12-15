@@ -273,7 +273,10 @@ def test_replay_is_once_and_not_in_public_context(room):
         s.apply(cmd)
     assert submit(client, "阿柚的回放在哪里？", "qbox")["decision"] == "ask_655"
     count = len(s.dialogue)
-    assert submit(client, "在吗", "replay:655")["reply"] == [world(s.seed)[0][:2]]
+    hello = submit(client, "阿柚，你能看到这条吗？", "replay:655")
+    assert hello["speaker"] == "阿柚" and hello["reply"] == ["看得见"]
+    clue = submit(client, "你知道一楼门禁密码吗？", "replay:655")
+    assert world(s.seed)[0][:2] in clue["reply"][0]
     assert submit(client, "还在吗", "replay:655")["decision"] == "unavailable"
     assert len(s.dialogue) == count
 

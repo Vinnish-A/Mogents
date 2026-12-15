@@ -93,6 +93,12 @@ class Room:
                 stage["motion"] = dict(name="tablemate_evasion_3tier", tier=count)
         node = stage["node"]
         tables = self.session.script.tables
+        if node in tables["scene_notes"]:
+            stage["scene_note"] = tables["scene_notes"][node]
+        if stage["act"] in ("II", "III", "IV"):
+            stage["replay_durations"] = rules.replay_catalog(self.session)
+        if node in ("called", "ready"):
+            stage["hesitation"] = rules.hesitation(self.session, self.called)
         if node in tables["erase"]:
             stage["draft"] = tables["erase"][node]
         if node == "anonymous":
