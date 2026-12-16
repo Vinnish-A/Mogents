@@ -8,6 +8,7 @@ from . import critical, deferred
 from . import dialogue as d
 from . import recognition as rec
 from .monet_contract import context, display, rules, speaker, timing
+from .systems.orders import live_order
 from .systems.action_requests import match_player_action_request
 from .systems.small_model_decomposer import decompose_compositional_clauses
 
@@ -43,23 +44,22 @@ def report(current, event_type, message_id, line=None, **proof):
 
 
 def action_plan(req, act, selected):
-    if req.paid and (
-        selected == "stretch" or req.channel == "perk" and req.text == "stretch"
-    ):
-        return dict(
-            version=2,
-            requested_action=dict(id="stretch", clip_name="stretch", title="伸个懒腰"),
-        )
-    if req.paid and req.channel == "perk" and req.text == "sip":
-        return dict(
-            version=2,
-            requested_action=match_player_action_request(
-                "喝口热可可", act in ("III", "IV", "V")
-            ).to_plan_directive(),
-        )
-    if not req.paid or req.channel != "public":
+    if not req.paid or req.channel not in ("perk", "public"):
         return None
-    anomaly = act in ("III", "IV", "V")
+    order = live_order(req)
+    if order or selected == "stretch":
+        clip = order[0] if order else "stretch"
+        if act == "I" and clip.startswith("twisted_"):
+            return None
+        action = dict(id=clip, title=req.text)
+        if clip == "sip":
+            action["code"] = "M59"
+        if order and order[1] == "speak" and req.channel == "public":
+            action["speak"] = True
+        if clip != "self_stretch" and not clip.startswith("M"):
+            action["clip_name"] = clip
+        return dict(version=2, requested_action=action)
+    anomaly = act == "IV"
     combo = decompose_compositional_clauses(req.text)
     if combo:
         return dict(
@@ -301,13 +301,22 @@ async def handle(current, req, *, target="", task="", post_events):
         elif active and text in words:
             literal = text
     result = {}
-    menu = {
-        "sip": dict(choice="drink", target="杯子"),
-        "stretch": dict(choice="gesture", stretch=True),
-    }
-    if tapping and req.channel == "perk" and text in menu:
-        result = menu[text]
-    elif tapping or ordered and req.channel == "public" and stage["node"] == "request":
+    if tapping:
+        if req.channel == "public":
+            result = await critical.decide(current, actor, channel, text, events, paid=True)
+        order = live_order(req)
+        if not order and result.get("choice") in (None, "unknown", "none"):
+            match = match_player_action_request(text, False)
+            if match and match.spec.code == "M04":
+                result = dict(choice="gesture")
+            elif decompose_compositional_clauses(text):
+                result = dict(choice="stand")
+        if order and (
+            req.channel == "perk" or result.get("choice") in (None, "unknown", "none")
+        ):
+            clip, kind, obj = order
+            result = dict(choice=kind, target=obj, stretch=clip == "stretch")
+    elif ordered and req.channel == "public" and stage["node"] == "request" and not live_order(req):
         result = await critical.decide(current, actor, channel, text, events, paid=True)
     elif not ordered and req.forwarded_qbox is None and not literal:
         result = await critical.decide(current, actor, channel, text, events)
@@ -574,7 +583,7 @@ async def handle(current, req, *, target="", task="", post_events):
     choices = s.stage()["choices"]
     if ordered and stage["node"] == "request":
         code = (plan or {}).get("requested_action", {}).get("code")
-        if code in ("M62", "M63", "M64") or (not plan and req.channel == "public"):
+        if code in ("M62", "M63", "M64", "M65") or (not plan and req.channel == "public"):
             current.apply(dict(op="choice", name="laugh"))
             kind = "inappropriate" if code == "M64" else "impossible"
             x = next(x for x in s.script.beats["laugh"].examples if x.intent == kind)
