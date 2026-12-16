@@ -245,6 +245,8 @@ class Room:
                 answered=self.answered,
                 early_questions=self.early_questions,
                 signals=self.signals,
+        active = self.session.state.active
+        ticket = self.ticket
                 comforted27=self.comforted27,
                 results=self.results,
                 called=self.called,
@@ -273,6 +275,15 @@ class Room:
         self.signals = meta["signals"]
         self.called = meta["called"]
         self.memory, self.probe, self.landed = (
+        # A timed transition can carry a playing insert into the next beat.
+        # Its original receipt must still finish that same performance.
+        if (
+            command["op"] in ("timeout", "choice")
+            and active
+            and active[0] == "insert"
+            and active == self.session.state.active
+        ):
+            self.ticket = ticket
             meta["memory"],
             meta["probe"],
             meta["landed"],
