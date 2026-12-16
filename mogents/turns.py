@@ -89,7 +89,8 @@ def stage_lines(current, *, record=False):
         ctx = context(session, x.actor, x.channel, history_limit=0)
         item = x.model_dump(exclude={"when"})
         if item in ctx["examples"]:
-            lines.append(dict(speaker=x.actor, channel=x.channel, text=x.text))
+            name = current.screen_name(x.actor, session.state.node, len(session.records) + (1 if record else len(lines) + 1))
+            lines.append(dict(speaker=name, channel=x.channel, text=x.text))
             if record:
                 display(session, ctx, x.text, ctx["examples"].index(item), x.facts)
     if session.state.node == "memory":

@@ -11,6 +11,7 @@ from collections import deque
 from functools import cache
 from hashlib import sha256
 from pathlib import Path
+from random import Random
 
 from monet import Session, Store, check, context, jump, load, ring, validate_line
 from scripts.momo import rules, timing
@@ -47,6 +48,10 @@ def script():
 def jump_graph():
     story = script()
     paths = check(story)["witnesses"]
+    # A death after the call shows the frozen list and unfulfilled pacts.
+    paths["dead"] = paths["ready"] + [
+        dict(op="timeout", elapsed=story.beats["ready"].timeout.seconds)
+    ]
     # The checker folds the score adjustments into one automatic transition.
     path = paths["clear"][:-1] + [
         dict(op="choice", name="early_夜航"),
@@ -119,6 +124,30 @@ class Room:
         fresh.reset_clock()
         self.__dict__.update(vars(fresh))
 
+    def screen_name(self, actor, node, at):
+        if actor == "死号借用":
+            return self.session.script.tables["borrowed"][node]
+        if actor == "群众":
+            return f"游客_{Random(f'{self.session.seed}/{at}').randrange(1000, 10000)}"
+        return actor
+
+    def visible_dialogue(self):
+        session = self.session
+        node = session.script.entry
+        checkpoints = iter(session.checkpoints)
+        point = next(checkpoints, None)
+        for item in session.dialogue:
+            line = item["line"]
+            channel = line["channel"]
+            if channel not in ("public", "tablemate", "qbox") and not channel.startswith("dm:"):
+                continue
+            while point and point["at"] < item["at"]:
+                node = point["node"]
+                point = next(checkpoints, None)
+            if channel == "public" and line.get("actor"):
+                line = dict(line, actor=self.screen_name(line["actor"], node, item["at"]))
+            yield line
+
     def scene(self):
         session = self.session
         w = session.state
@@ -141,9 +170,7 @@ class Room:
             checkpoint=node if node in BUILDING else None,
             mic="request" in w.visited, caught="catch_pen" in w.visited,
             pen="player" if pocket else "desk", spent=bool(flags["spent"]),
-            dialogue=[item["line"] for item in session.dialogue
-                      if item["line"]["channel"] in ("public","tablemate","qbox")
-                      or item["line"]["channel"].startswith("dm:")][-150:],
+            dialogue=list(self.visible_dialogue())[-150:],
         )
 
     def reset_clock(self):
@@ -302,6 +329,8 @@ class Room:
         stage["bound"] = sorted(w.bound)
         if stage["act"] in ("IV", "V"):
             stage["saved"] = bool(w.values.get("saved"))
+        if node == "dead":
+            stage["death"] = rules.outcome(self.session, self.called)
         stage["revision"] = len(self.session.records)
         return stage
 
