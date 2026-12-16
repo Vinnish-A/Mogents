@@ -84,6 +84,20 @@ async def classify(data, *, room=None, speaker=""):
     return await dialogue.ask(system, data, timeout=2.4)
 
 
+def present(room):
+    """Residents still in the room who could pick up a line on the public feed."""
+    s = room.session
+    stage = s.stage()
+    return [
+        a
+        for a in rules.RESIDENTS
+        if s.state.values.get("state" + a) not in ("dead", "closed")
+        and a not in room.exited
+        and not (a == "芝士焗饭" and stage["node"] in ("borrowed", "taken"))
+        and not (a == "27" and s.state.values.get("split") and stage["act"] in ("II", "III", "IV"))
+    ]
+
+
 async def decide(room, actor, channel, text, events, *, paid=False):
     s = room.session
     stage = s.stage()
@@ -194,6 +208,9 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         选项=options,
         玩家的话=text,
     )
+    if not paid and channel == "public" and actor == "寞寞" and stage["act"] in ("I", "II", "III"):
+        cast = s.script.tables["cast"]
+        data["谁接"] = {"寞寞": "主播本人", **{a: cast[a] for a in present(room)}}
     # Only the public feed: in a DM or the box a lone "？" reacts to the last line and wants an answer.
     if not paid and channel == "public" and NOISE.fullmatch(text.strip()):
         dialogue.pass_on(room, actor, channel, text)

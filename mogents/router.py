@@ -5,8 +5,6 @@ import time
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from scripts.momo import timing
-
 from . import dialogue, regs, stage_routes, storage
 from .monet_contract import rooms, script
 from .turns import Step, play
@@ -75,7 +73,6 @@ class Turn(BaseModel):
     msgs: list[Message] = []
     name: str = ""
     to: str | None = ""
-    alive: list[str] = []
     cands: list[dict] = []
     prev: list[str] = []
     gift: str = ""
@@ -84,27 +81,6 @@ class Turn(BaseModel):
 
 
 async def side_turn(current, req):
-    s = current.session
-    if req.kind == "npc":
-        actors = [
-            a
-            for a in req.alive
-            if a in s.script.actors
-            and s.script.actors[a].private
-            and not timing.closed(s, a)
-            and a not in current.exited
-        ]
-        if not actors:
-            return dict(ok=True, lines=[])
-        actor = actors[len(s.dialogue) % len(actors)]
-        result = await dialogue.speak(
-            current, actor, "public", task="在公屏接一句刚才的话。", name=req.name
-        )
-        return dict(
-            ok=True,
-            lines=[dict(name=actor, text=result["line"])] if result["line"] else [],
-            silent=result.get("silent", False),
-        )
     actor = "群众" if req.kind == "crowd" else "寞寞"
     task = (
         "作为路人，顺着公屏聊一句。"
@@ -140,7 +116,7 @@ async def turn(req: Turn):
             dialogue.log.warning("memecheck failed error=%s", type(exc).__name__)
             return dict(ok=False, meme=False, conf=0)
     async with stage_routes.locked(req.sid) as current:
-        if req.kind in ("crowd", "npc", "callback"):
+        if req.kind in ("crowd", "callback"):
             return await side_turn(current, req)
         target = req.to if req.to in script().actors and req.to != "寞寞" else ""
         if current.session.state.node in ("stay1", "stay2", "stay3"):
@@ -177,7 +153,9 @@ async def turn(req: Turn):
                     req.sid, text, text[:-4], "", True, req.name
                 )
         beat = dict(
-            reply=result["reply"], react=result.get("react", "none"), viewers=[]
+            reply=result["reply"],
+            react=result.get("react", "none"),
+            viewers=result.get("viewers", []),
         )
         if req.kind == "gift" and req.gift in dialogue.GIFTS:
             beat["gift"] = dict(type=req.gift, params={})

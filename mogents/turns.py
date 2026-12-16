@@ -785,6 +785,18 @@ async def handle(current, req, *, target="", task="", post_events):
         task = "新人把这条消息转给了你。你们隔着屏幕私聊。告诉他这件事让你怎么想，不补写以前的经历，不追问他在场时的细节。"
     elif choice == "throw_pen":
         task = "笔还在你手里。告诉他稍等一下，等你腾出手。"
+    # On the public feed the merged call also said who picks the line up: the host, one resident, or nobody.
+    draft = current.draft or {}
+    picked = draft.get("who", actor) if channel == "public" and draft.get("actor") == actor else actor
+    if picked != actor and not (task or intent or action or proof):
+        if picked not in critical.present(current):
+            return outcome(current, [], choice or event or "chat", speaker=actor, silent=True,
+                           extra_lines=extra, call_out=callouts, mutations=mutations)
+        side = await d.speak(current, picked, "public", task="在公屏接玩家刚才这句话。", message=text,
+                             name=req.player_name)
+        return outcome(current, [], choice or event or "chat", speaker=picked, silent=not side["line"],
+                       viewers=[dict(name=picked, text=side["line"])] if side["line"] else [],
+                       extra_lines=extra, call_out=callouts, mutations=mutations)
     result = await d.speak(
         current,
         actor,

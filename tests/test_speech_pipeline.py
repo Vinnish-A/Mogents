@@ -107,3 +107,31 @@ def test_typing_habits_are_tidied_not_rejected():
     assert dialogue.tidy("真的吗？我等了……", "芝士焗饭") == "真的吗?我等了..."
     assert dialogue.tidy("脚都软了...。不敢开……，", "芝士焗饭") == "脚都软了...不敢开..."
     assert dialogue.tidy("我看了 这支笔", "27") == "我看了，这支笔"
+
+
+def test_public_line_can_go_to_a_resident_or_nobody(room, monkeypatch):
+    monkeypatch.setattr(critical, "classify", live_classifier)
+    model = room[1]
+    game = Room("who")
+    prepare(game, "archive")
+    picks = iter(["芝士焗饭", ""])
+    merged, spoken = [], []
+
+    def reply(**kwargs):
+        data = json.loads(kwargs["user_prompt"])
+        if "判断规则" not in data:
+            spoken.append((kwargs["system_prompt"], data))
+            return speech("我这边也在下w")
+        merged.append(data)
+        return LLMResponse(
+            json.dumps(dict(choice="none", who=next(picks), line="寞寞不该说这句", react="none", memory="")),
+            CallMetrics(1),
+        )
+
+    model.chat.side_effect = reply
+    out = send(game, "今天好冷啊，你们那边下雨吗")
+    assert "芝士焗饭" in merged[0]["谁接"] and "寞寞" in merged[0]["谁接"]
+    assert out["reply"] == [] and out["viewers"] == [dict(name="芝士焗饭", text="我这边也在下w")]
+    assert "你是芝士焗饭" in spoken[0][0]
+    out = send(game, "刚来，大家好")
+    assert out["reply"] == [] and out["silent"] and len(spoken) == 1

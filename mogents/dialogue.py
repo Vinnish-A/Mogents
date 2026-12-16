@@ -444,10 +444,14 @@ async def understand(current, actor, channel, text, rules_prompt, material, hint
     data["玩家的话"] = p["text"]
     out = await ask(p["system"] + "\n\n" + UNDERSTAND, data, 10, speech=True, effort=effort)
     line = out.get("line")
+    who = out.get("who", actor) if "谁接" in data else actor
+    if who != actor:
+        line = ""
     current.draft = dict(
         actor=actor,
         channel=channel,
         text=text,
+        who=who,
         out=dict(
             line=tidy(line, actor) if isinstance(line, str) else None,
             react=out.get("react", "none"),
@@ -455,7 +459,7 @@ async def understand(current, actor, channel, text, rules_prompt, material, hint
             extra="",
         ),
     )
-    return {k: v for k, v in out.items() if k not in ("line", "react", "memory", "extra")}
+    return {k: v for k, v in out.items() if k not in ("line", "react", "memory", "extra", "who")}
 
 
 def pass_on(current, actor, channel, text):
