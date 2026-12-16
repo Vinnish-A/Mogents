@@ -147,6 +147,7 @@ async def choose(sid: str, choice: str, body: dict | None = None):
         ):
             raise HTTPException(409, "拖动还没满三秒")
         if choice.startswith(("bind_", "early_")) or choice in (
+            "stall",
             "throw_pen",
             "paid_action",
             "drink",
@@ -223,6 +224,9 @@ async def timer(sid: str, op: str, body: dict | None = None):
             return current.view()
         if body and body.get("ticket") and body["ticket"] != current.ticket:
             raise HTTPException(409, "过期的操作")
+        if op in ("replay_open", "game_start"):
+            report(current, op, secrets.token_hex(10))
+            return current.view()
         if op == "retry":
             session = current.session
             if current.landed is None or session.state.node != "dead":

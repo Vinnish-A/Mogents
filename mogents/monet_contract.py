@@ -93,6 +93,7 @@ class Room:
         self.proposed_words = {}
         self.signals = {}
         self.called = []
+        self.stall_at = self.progress_key = None
         self.left_at = None
         self.probe = ""
         self.tainted = self.store.meta.with_name("asked-room").exists()
@@ -214,11 +215,24 @@ class Room:
             )
         resolve(self)
 
+    def fourth_clock(self):
+        s = self.session
+        if s.script.beats[s.state.node].act != "IV":
+            return
+        key = timing.progress(s), dict(self.signals)
+        if self.stall_at is None:
+            grace = timing.GRACE if s.state.node == "empty" else 0
+            self.stall_at = self.elapsed() + grace + timing.STALL
+        elif self.progress_key is not None and key != self.progress_key:
+            self.stall_at = max(self.stall_at, self.elapsed() + timing.STALL)
+        self.progress_key = key
+
     def advance(self):
         s = self.session
         old = (s.state.node, s.state.active)
-        if timing.deadline(s) is not None:
-            timing.tick(s, self.elapsed())
+        self.fourth_clock()
+        if timing.deadline(s, self.stall_at) is not None:
+            timing.tick(s, self.elapsed(), self.stall_at)
         if old != (s.state.node, s.state.active):
             self.reset_clock()
             self.reconcile()
@@ -325,7 +339,11 @@ class Room:
             if stage["timeout"]
             else None
         )
-        deadline = timing.deadline(self.session)
+        self.fourth_clock()
+        if stage["act"] == "IV":
+            stage["stall_in"] = max(0, self.stall_at - self.elapsed())
+            stage["choices"] = [k for k in stage["choices"] if k != "stall"]
+        deadline = timing.deadline(self.session, self.stall_at)
         if deadline is not None:
             elapsed = self.elapsed()
             remaining = max(0, deadline - elapsed)
@@ -333,10 +351,6 @@ class Room:
                 remaining = min(remaining, stage["remaining"])
             stage["timeout"] = max(1, int(remaining + 0.999))
             stage["remaining"] = remaining
-            if node == "negotiate":
-                stage["lock_in"] = max(
-                    0, self.session.script.beats["negotiate"].timeout.seconds - elapsed
-                )
         if self.followups:
             stage["followups"] = self.followups.copy()
         if stage["node"] == "rooster":
@@ -457,6 +471,7 @@ class Room:
                 probe=self.probe,
                 digest=sha256(store.slot(slot).read_bytes()).hexdigest(),
                 landed=self.landed,
+                stall_at=self.stall_at,
                 elapsed=time.monotonic() - self.since,
                 away_elapsed=time.monotonic() - self.left_at
                 if self.left_at is not None
@@ -480,6 +495,8 @@ class Room:
         if sha256(store.slot(slot).read_bytes()).hexdigest() != meta["digest"]:
             raise ValueError("memory mismatch")
         self.session = session
+        self.stall_at = meta.get("stall_at")
+        self.progress_key = None
         self.comforted27 = meta["comforted27"]
         self.results = meta["results"]
         self.game_receipts.clear()

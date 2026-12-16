@@ -66,6 +66,7 @@ def test_proposal_can_be_cancelled(room):
 
 def test_absolute_clock_and_no_early_lock(room, monkeypatch):
     r = before("negotiate")
+    monkeypatch.setattr(r, "elapsed", lambda: 2700)
     assert "done" not in r.view()["choices"]
     with pytest.raises(ValueError):
         r.apply(dict(op="choice", name="done"))
@@ -81,6 +82,7 @@ def test_absolute_clock_and_no_early_lock(room, monkeypatch):
 
 def test_27_walkout_once_others_can_still_talk(room, monkeypatch):
     r = Room("unanswered")
+    monkeypatch.setattr(r, "elapsed", lambda: 1900 if r.session.stage()["act"] == "IV" else 0)
     for c in r.session.script.summaries["IV"].proofs["another_light"].commands:
         if r.session.state.node == "negotiate":
             break
@@ -92,7 +94,48 @@ def test_27_walkout_once_others_can_still_talk(room, monkeypatch):
     assert r.session.state.counts["walkout"] == 1
     assert send(r, "我发救我，你就断网", "dm:夜航")["decision"] == "no_proof"
     assert send(r, "还在吗", "dm:27")["decision"] == "offline"
-    assert r.view()["remaining"] == 720
+    assert r.view()["remaining"] == 100
+
+
+def test_fourth_stall_survives_chat_and_restore(room, monkeypatch):
+    r = before("empty")
+    now = 1300
+    monkeypatch.setattr(r, "elapsed", lambda: now)
+    assert r.view()["stall_in"] == 300
+    now += 180
+    r.apply(dict(op="timeout", elapsed=180))
+    r.apply(dict(op="action_settled", name="back"))
+    now += 30
+    r.session.report(None, dict(channel="public", text="晚上好"))
+    r.session.report(None, dict(channel="dm:小满", text="晚上好"))
+    assert r.view()["stall_in"] == 90
+    r.save(1)
+    now += 89
+    r.restore(1)
+    assert r.view()["remaining"] == 1
+    now += 1
+    r.advance()
+    assert r.session.state.node == "clear"
+    assert r.session.records[-1]["command"]["name"] == "stall"
+    assert r.session.state.summaries["IV"]["fields"]["小满"] == "idle"
+
+
+def test_only_story_progress_restarts_stall(room, monkeypatch):
+    from mogents.turns import report
+
+    r = before("negotiate")
+    now = 1500
+    monkeypatch.setattr(r, "elapsed", lambda: now)
+    assert r.view()["remaining"] == 180
+    for i, event in enumerate(("replay_open", "game_start", "dark_done", "replay_open")):
+        now += 120
+        r.advance()
+        assert r.view()["remaining"] == 60
+        assert report(r, event, f"proof-{i}")
+        assert r.view()["remaining"] == 180
+    now += 120
+    r.advance()
+    assert r.session.state.node == "negotiate"
 
 
 def test_archive_uses_original_deadline_after_pause(room, monkeypatch):
