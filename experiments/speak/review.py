@@ -17,7 +17,8 @@ def ch(c):
 
 def payload(r, line):
     hist = [f"{ch(h['ch'])} {h['who']}：{h['text']}" for h in r["history"]]
-    for x in r["reply"]:
+    # A reply sent as several messages is recorded once with newlines between them.
+    for x in r["reply"] + ["\n".join(r["reply"])]:
         for j in range(len(hist) - 1, -1, -1):
             if hist[j].endswith("：" + x):
                 hist.pop(j)
@@ -64,7 +65,7 @@ def judge_rows(rows, jobs=int(os.environ.get("JUDGE_JOBS", "6"))):
         return None
 
     todo = [r for r in rows if r["reply"]]
-    jobs_ = [(payload(r, "".join(r["reply"])), n) for r in todo for n in range(2)]
+    jobs_ = [(payload(r, "\n".join(r["reply"])), n) for r in todo for n in range(2)]
     with ThreadPoolExecutor(jobs) as pool:
         votes = list(pool.map(one, jobs_))
     for r, a, b in zip(todo, votes[::2], votes[1::2]):

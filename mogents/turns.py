@@ -111,7 +111,7 @@ def stage_lines(current, *, record=False):
 def spoken(current, result, decision, actor, **extra):
     return outcome(
         current,
-        [result["line"]] if result["line"] else [],
+        d.lines(result["line"]),
         decision,
         speaker=actor,
         silent=not result["line"],
@@ -132,7 +132,7 @@ async def reaction_lines(current, decision, text):
     for (actor, channel), parts in points.items():
         point = " ".join(parts)
         if actor == "芝士焗饭" and s.state.values["saved"]:
-            point = "玩家点播打断了敲桌，你门口的敲门声也同时停了。明确告诉他你没有开门，暂时安全，回应他之前的提醒。"
+            point = "你家门外的砸门声突然停了。告诉他你没有开门，暂时安全，接上他之前对你说的话。"
         out = await d.speak(
             current, actor, channel, decision=decision, message=text, task=point
         )
@@ -271,6 +271,7 @@ async def handle(current, req, *, target="", task="", post_events):
             decision=decision,
             evidence=req.forwarded_qbox or None,
             name=req.player_name,
+            split=True,
         )
         return spoken(current, result, decision, who or actor, **extra)
 
@@ -809,6 +810,7 @@ async def handle(current, req, *, target="", task="", post_events):
         understood=understood,
         action=action,
         name=req.player_name,
+        split=True,
     )
     if intent in ("help", "quote", "night_greeting"):
         intent = ""
@@ -822,7 +824,7 @@ async def handle(current, req, *, target="", task="", post_events):
         current.last_react = result["react"]
     return outcome(
         current,
-        [result["line"]] if result["line"] else [],
+        d.lines(result["line"]),
         choice or event or intent or "chat",
         speaker=actor,
         failure=result.get("failure"),

@@ -357,10 +357,7 @@ def prepare(
             task = "没有见过可引用的原件，不要编造原话。"
     cast = session.script.tables["cast"]
     system = speech_prompt(
-        "你是"
-        + actor
-        + "。"
-        + (ctx["card"] or "")
+        (ctx["card"] or "你是" + actor + "。")
         + "\n"
         + cast["称呼"]
         + cast.get(actor, "")
@@ -471,6 +468,25 @@ def pass_on(current, actor, channel, text):
 
 
 SPACE = re.compile(r"(?<=[\u4e00-\u9fa5]) +(?=[\u4e00-\u9fa5])")
+STOPS = ("。", "！", "？", "!", "?", "…", "~", "～", ".")
+
+
+def breaks(line, keep):
+    """A line may hold two or three chat messages separated by newlines. Keep them
+    apart where the page shows each as its own message (public feed, DMs);
+    elsewhere join them back into one sentence."""
+    parts = [x.strip() for x in line.split("\n") if x.strip()]
+    if keep:
+        return "\n".join(parts)
+    out = ""
+    for x in parts:
+        out += ("" if not out or out.endswith(STOPS) else "，") + x
+    return out
+
+
+def lines(line):
+    """The messages one spoken line is shown as."""
+    return [x for x in line.split("\n") if x] if line else []
 
 
 def tidy(line, actor):
@@ -506,9 +522,12 @@ async def speak(
     decision="",
     message=None,
     understood=None,
+    split=False,
 ):
+    """split: the caller shows each line of the answer as its own message."""
     session = current.session
     node = session.state.node
+    keep = split and (channel == "public" or channel.startswith("dm:"))
     p = prepare(
         current, actor, channel, intent=intent, task=task, action=action,
         evidence=evidence, decision=decision, message=message, understood=understood,
@@ -552,10 +571,10 @@ async def speak(
                 and not any(extra.strip() in old for old in prior)
             ):
                 reply = out["line"].strip()
-                separator = "" if reply.endswith(("。", "！", "？", "!", "?")) else "。"
+                separator = "\n" if keep else "" if reply.endswith(STOPS) else "。"
                 out["line"] = reply + separator + extra.strip()
             if isinstance(out.get("line"), str):
-                out["line"] = tidy(out["line"], actor)
+                out["line"] = breaks(tidy(out["line"], actor), keep)
             issue = invalid_line(out, session, name, text, action, reference=reference)
             if not issue:
                 line = out["line"].strip()
