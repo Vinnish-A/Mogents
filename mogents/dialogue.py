@@ -374,7 +374,9 @@ async def respond(
         data["同桌"] = "你正靠近他开口说话。只说一两句短话，先说最想告诉他的那句。"
     if task:
         data["此刻"] = task
-    if actor == "寞寞" and (moment := session.script.tables["moments"].get(node)):
+    if node == "rooster":
+        data["眼前"] = "直播间还在安静自习，没有发生新的事。"
+    elif actor == "寞寞" and (moment := session.script.tables["moments"].get(node)):
         data.pop("记忆", None)
         data["眼前"] = moment
     if actor == "寞寞" and node in ("drop_pen", "pen_wait") and "laugh" in session.path:
@@ -415,8 +417,6 @@ async def respond(
         and (node == "empty" or "椅子" in text)
     ):
         data["你的画面"] = session.script.tables["views"][actor]
-    if actor == "小满" and node == "rooster":
-        data["眼前"] = session.script.tables["moments"]["rooster"]
     if channel == "tablemate":
         data["第一幕"] = (
             "新人当时没有还笔。"

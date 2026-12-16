@@ -5,6 +5,8 @@ import time
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from scripts.momo import timing
+
 from . import dialogue, regs, stage_routes, storage
 from .monet_contract import rooms, script
 from .turns import Step, play
@@ -89,6 +91,7 @@ async def side_turn(current, req):
             for a in req.alive
             if a in s.script.actors
             and s.script.actors[a].private
+            and not timing.closed(s, a)
             and a not in current.exited
         ]
         if not actors:
