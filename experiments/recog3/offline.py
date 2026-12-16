@@ -117,6 +117,8 @@ async def classify(data):
             word=WORDS[text],
             confidence="high",
         )
+    if label == "accept":
+        label = "accept_high"
     if label not in options:
         label = "evade" if "evade" in options else "none"
     return dict(

@@ -26,7 +26,7 @@ def literal(text, words):
 
 
 async def classify(data):
-    system = PROMPTS["stay" if "accept" in data["选项"] else "system"]
+    system = PROMPTS["stay" if "accept_high" in data["选项"] else "system"]
     if "open_door" in data["选项"]:
         system += PROMPTS["door"]
     if "pact" in data["选项"]:
@@ -158,10 +158,12 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         )
         return {"choice": "clarify" if stay else "signal" if signal else ""}
     choice = result["choice"]
-    if stay and (
-        choice == "none" or choice == "accept" and result.get("confidence") != "high"
-    ):
-        return {"choice": "clarify"}
+    if stay:
+        if choice == "accept_high":
+            return {"choice": "accept"}
+        if choice in ("unsure", "none"):
+            return {"choice": "clarify"}
+        return {"choice": choice}
     if paid and node == "tapping":
         target = result.get("target", "")
         if not isinstance(target, str) or len(target) > 20:

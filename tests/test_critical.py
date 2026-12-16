@@ -288,14 +288,14 @@ def test_stay_answers_share_one_question(room, channel):
     assert r.session.dialogue[-1]["line"]["channel"] == "tablemate"
 
 
-@pytest.mark.parametrize("choice", ["none", "accept"])
+@pytest.mark.parametrize("choice", ["none", "unsure"])
 def test_unclear_consent_does_not_reverse_or_spend_a_round(room, monkeypatch, choice):
     r = Room("uncertain")
     prepare(r, "stay1")
     ask = AsyncMock(
         side_effect=[
             dict(choice=choice, confidence="low"),
-            dict(choice="accept", confidence="high"),
+            dict(choice="accept_high"),
         ]
     )
     monkeypatch.setattr(critical, "classify", ask)
