@@ -26,7 +26,7 @@ def literal(text, words):
 
 
 async def classify(data):
-    system = PROMPTS["system"]
+    system = PROMPTS["stay" if "accept" in data["选项"] else "system"]
     if "open_door" in data["选项"]:
         system += PROMPTS["door"]
     if "pact" in data["选项"]:
@@ -156,12 +156,12 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         dialogue.log.warning(
             "classification unavailable node=%s error=%s", node, type(exc).__name__
         )
-        return {"choice": "refuse" if stay else "signal" if signal else ""}
+        return {"choice": "clarify" if stay else "signal" if signal else ""}
     choice = result["choice"]
     if stay and (
         choice == "none" or choice == "accept" and result.get("confidence") != "high"
     ):
-        return {"choice": "refuse"}
+        return {"choice": "clarify"}
     if paid and node == "tapping":
         target = result.get("target", "")
         if not isinstance(target, str) or len(target) > 20:

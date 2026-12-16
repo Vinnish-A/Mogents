@@ -140,6 +140,8 @@ async def turn(req: Turn):
         if req.kind in ("crowd", "npc", "callback"):
             return await side_turn(current, req)
         target = req.to if req.to in script().actors and req.to != "寞寞" else ""
+        if current.session.state.node in ("stay1", "stay2", "stay3"):
+            target = ""
         step = Step(
             sid=req.sid,
             text=text,

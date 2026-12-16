@@ -104,6 +104,12 @@ def stage_lines(current, *, record=False):
 async def play(current, req, *, target="", task=""):
     key = (req.channel, req.message_id)
     if key not in current.replies:
+        if (
+            current.session.state.node in ("stay1", "stay2", "stay3")
+            and req.forwarded_qbox is None
+        ):
+            req = req.model_copy(update={"channel": "tablemate", "paid": False})
+            target = task = ""
         current.followups.clear()
         before = set(current.called)
         post_events = []
@@ -144,8 +150,6 @@ async def handle(current, req, *, target="", task="", post_events):
     s = current.session
     stage = s.stage()
     channel = "public" if req.channel == "perk" else req.channel
-    if channel == "public" and stage["node"] in ("stay1", "stay2", "stay3"):
-        channel = "tablemate"
     if (
         stage["node"] in ("pen", "lit", "called", "ready")
         and current.view()["remaining"] == 0
@@ -247,6 +251,15 @@ async def handle(current, req, *, target="", task="", post_events):
     elif not ordered and req.forwarded_qbox is None and not literal:
         result = await critical.decide(current, actor, channel, text, events)
     selected = result.get("choice", "")
+    if channel == "tablemate" and selected == "clarify":
+        report(current, "", req.message_id, line)
+        question = next(
+            x.text
+            for x in s.script.beats[stage["node"]].examples
+            if x.channel == "tablemate"
+        )
+        display(s, context(s, actor, channel, 0), question)
+        return outcome(current, [question], "clarify", speaker=actor)
     if tapping:
         kind = selected or "unknown"
         choice = {"drink": "drink", "throw_pen": "throw_pen"}.get(kind, "paid_action")

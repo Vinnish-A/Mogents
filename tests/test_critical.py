@@ -52,7 +52,8 @@ def test_model_cannot_force_commitment(monkeypatch, answer):
     r = Room("bad")
     prepare(r, "stay1")
     monkeypatch.setattr(critical, "classify", AsyncMock(return_value=answer))
-    assert send(r, "留下来有什么好处")["decision"] == "tablemate_kick"
+    assert send(r, "留下来有什么好处")["decision"] == "clarify"
+    assert r.session.state.node == "stay1"
     assert not r.session.state.values["signed"]
 
 
@@ -60,7 +61,7 @@ def test_unavailable_model(monkeypatch, room):
     from experiments.recog3.bench import setup
 
     monkeypatch.setattr(critical, "classify", AsyncMock(side_effect=TimeoutError()))
-    assert send(setup("stay"), "我想留下又舍不得走")["decision"] == "tablemate_kick"
+    assert send(setup("stay"), "我想留下又舍不得走")["decision"] == "clarify"
     assert send(setup("signal"), "拉一把")["decision"] == "signal"
     assert send(Room("chat"), "今天脖子有点酸")["decision"] == "chat"
     assert send(setup("pact"), "我发雨你断网", "dm:27")["decision"] == "chat"
@@ -273,3 +274,32 @@ def test_uncertain_door_command_is_not_fatal(room, monkeypatch, directive, confi
     send(r, "你问我要不要开门？", "dm:芝士焗饭")
     assert r.session.state.node == "tapping"
     assert "open_door" not in r.session.state.counts
+
+
+@pytest.mark.parametrize(
+    "channel", ["public", "tablemate", "qbox", "dm:27", "dm:芝士焗饭", "replay:655"]
+)
+def test_stay_answers_share_one_question(room, channel):
+    r = Room("inputs")
+    prepare(r, "stay1")
+    out = send(r, "我愿意", channel)
+    assert out["decision"] == "accept"
+    assert r.session.state.node == "diary" and r.session.state.values["signed"]
+    assert r.session.dialogue[-1]["line"]["channel"] == "tablemate"
+
+
+@pytest.mark.parametrize("choice", ["none", "accept"])
+def test_unclear_consent_does_not_reverse_or_spend_a_round(room, monkeypatch, choice):
+    r = Room("uncertain")
+    prepare(r, "stay1")
+    ask = AsyncMock(
+        side_effect=[
+            dict(choice=choice, confidence="low"),
+            dict(choice="accept", confidence="high"),
+        ]
+    )
+    monkeypatch.setattr(critical, "classify", ask)
+    assert send(r, "我愿意", "dm:小满")["decision"] == "clarify"
+    assert r.session.state.node == "stay1"
+    assert send(r, "我愿意", "public")["decision"] == "accept"
+    assert r.session.state.node == "diary"
