@@ -11,6 +11,7 @@ from . import dialogue
 from .monet_contract import (
     Session,
     forget,
+    jump_graph,
     ring,
     room,
     rooms,
@@ -76,10 +77,25 @@ def health():
     )
 
 
+class Jump(BaseModel):
+    node: str
+
+
+if os.environ.get("MOMO_DEBUG") == "1":
+    @router.post("/story/{sid}/jump")
+    async def jump_to(sid: str, body: Jump):
+        report = await asyncio.to_thread(jump_graph)
+        if body.node not in report["witnesses"]:
+            raise HTTPException(404, "没有这个断点")
+        async with locked(sid) as current:
+            current.jump(body.node, report)
+            return dict(current.view(), scene=current.scene(), lines=stage_lines(current))
+
+
 @router.get("/story/{sid}")
 async def story(sid: str):
     async with locked(sid) as current:
-        return dict(current.view(), lines=stage_lines(current))
+        return dict(current.view(), scene=current.scene(), lines=stage_lines(current))
 
 
 @router.get("/story/{sid}/intimacy")

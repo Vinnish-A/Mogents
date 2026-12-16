@@ -12,7 +12,7 @@ from functools import cache
 from hashlib import sha256
 from pathlib import Path
 
-from monet import Session, Store, context, load, ring, validate_line
+from monet import Session, Store, check, context, jump, load, ring, validate_line
 from scripts.momo import rules, timing
 from scripts.momo.rules import world
 
@@ -43,6 +43,25 @@ def script():
     return load(SCRIPT)
 
 
+@cache
+def jump_graph():
+    story = script()
+    paths = check(story)["witnesses"]
+    # The checker folds the score adjustments into one automatic transition.
+    path = paths["clear"][:-1] + [
+        dict(op="choice", name="early_夜航"),
+        dict(op="report", event=dict(type="premature", source="session",
+             message_id="early", origin="session", confidence=1)),
+    ]
+    return dict(witnesses={**paths, **dict.fromkeys(
+        ["loss0", "loss1", "loss2", "loss3", "after_loss"], path
+    )})
+
+
+BUILDING = {"gate", "hall", "mislead", "stairs", "room314", "trap",
+            "ritual", "slip1", "slip2", "unplug", "light"}
+
+
 class Room:
     def __init__(self, sid):
         self.lock = asyncio.Lock()
@@ -68,6 +87,64 @@ class Room:
         self.probe = ""
         self.tainted = self.store.meta.with_name("asked-room").exists()
         self.reset_clock()
+
+    def jump(self, node, report):
+        from .turns import stage_lines
+
+        fresh = Room(self.sid)
+        def record(session, command):
+            fresh.session = session
+            if command["op"] in ("action_settled", "choice", "timeout"):
+                stage_lines(fresh, record=True)
+
+        session = jump(script(), report, node, seed=self.session.seed, before=record)
+        fresh.session = session
+        w = session.state
+        fresh.signals = dict.fromkeys(w.bound, "救我")
+        if "called" in w.visited or "ready" in w.visited:
+            fresh.called = sorted(w.bound)
+        if "landing" in w.visited:
+            fresh.landed = time.time()
+        # Use the entrance clock, not a pause inside the new performance.
+        seconds = 0
+        for beat, at in (("rooster", 180), ("request", 360), ("visitor", 480),
+                         ("archive", 660), ("pardon", 900), ("tapping", 1080),
+                         ("empty", 1260), ("negotiate", 1500), ("clear", 2100)):
+            if beat in w.visited:
+                seconds = at
+        if "shortcut" in w.visited or "light" in w.visited:
+            seconds = 1200
+        fresh.store.write(fresh.store.meta, {"started": time.time_ns() - seconds * 10**9})
+        fresh.lock = self.lock
+        fresh.reset_clock()
+        self.__dict__.update(vars(fresh))
+
+    def scene(self):
+        session = self.session
+        w = session.state
+        flags = w.values
+        node = w.node
+        act = session.stage()["act"]
+        people = {a: flags["state" + a] for a in rules.RESIDENTS}
+        if node == "taken":
+            people["芝士焗饭"] = "dead"
+        if flags["split"] and people["27"] == "open":
+            people["27"] = "blocked"
+        pocket = node in {"pen_wait", "catch_pen", "blackout", "window",
+                          "pen", "lit", "called", "ready", "good"}
+        camera = ("building" if node in BUILDING else
+                  "tablemate" if act == "V" and node != "clear" else
+                  "empty" if node in ("empty", "back") else "desk")
+        return dict(
+            elapsed=int(self.elapsed()), seed=session.seed & 0xffffffff,
+            residents=people, saved=bool(flags["saved"]), camera=camera,
+            checkpoint=node if node in BUILDING else None,
+            mic="request" in w.visited, caught="catch_pen" in w.visited,
+            pen="player" if pocket else "desk", spent=bool(flags["spent"]),
+            dialogue=[item["line"] for item in session.dialogue
+                      if item["line"]["channel"] in ("public","tablemate","qbox")
+                      or item["line"]["channel"].startswith("dm:")][-150:],
+        )
 
     def reset_clock(self):
         self.drag_started = None
