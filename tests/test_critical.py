@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from mogents import critical, dialogue, turns
+from mogents import critical, turns
 from mogents.monet_contract import Room
 from .test_language_audit import prepare
 
@@ -23,7 +23,7 @@ def send(room, text, channel="public", **kw):
         "不了 我要走了",
     ],
 )
-def test_refusal_even_without_classifier(room, text):
+def test_refusal_from_classifier(room, text):
     r = Room("refusal")
     prepare(r, "stay1")
     assert send(r, text)["decision"] == "tablemate_kick"
@@ -49,17 +49,21 @@ def test_three_turns_include_timeout_and_duplicate(room):
     "answer", [{"choice": "accept"}, {"choice": "offence"}, {"choice": ["pact"]}, {}]
 )
 def test_model_cannot_force_commitment(monkeypatch, answer):
-    monkeypatch.setattr(dialogue, "ask", AsyncMock(return_value=answer))
-    assert asyncio.run(critical.stay("留下来有什么好处")) == "evade"
-    assert asyncio.run(critical.signal("帮忙看下", {"救我"})) == ""
-    assert not asyncio.run(critical.pact("暗号商量一下，看到再断网"))[1]
+    r = Room("bad")
+    prepare(r, "stay1")
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=answer))
+    assert send(r, "留下来有什么好处")["decision"] == "tablemate_kick"
+    assert not r.session.state.values["signed"]
 
 
-def test_unavailable_model(monkeypatch):
-    monkeypatch.setattr(dialogue, "ask", AsyncMock(side_effect=TimeoutError()))
-    assert asyncio.run(critical.stay("我想留下又舍不得走")) == "evade"
-    assert asyncio.run(critical.public("今天脖子有点酸", ["offence"])) == ""
-    assert asyncio.run(critical.box("那段录像呢", ["ask_868"], [])) == ("", "")
+def test_unavailable_model(monkeypatch, room):
+    from experiments.recog3.bench import setup
+
+    monkeypatch.setattr(critical, "classify", AsyncMock(side_effect=TimeoutError()))
+    assert send(setup("stay"), "我想留下又舍不得走")["decision"] == "tablemate_kick"
+    assert send(setup("signal"), "拉一把")["decision"] == "signal"
+    assert send(Room("chat"), "今天脖子有点酸")["decision"] == "chat"
+    assert send(setup("pact"), "我发雨你断网", "dm:27")["decision"] == "chat"
 
 
 def test_unrelated_and_forged_are_distinct(room):
@@ -90,17 +94,29 @@ def test_missing_proof_cannot_bind(room, actor):
     room[1].chat.assert_not_called()
 
 
-def test_pact_from_model_must_quote_actual_words(monkeypatch):
+@pytest.mark.parametrize(
+    "confidence,action,word",
+    [("low", "exit", "雨"), ("high", "stay", "雨"), ("high", "exit", "雪")],
+)
+def test_pact_from_model_must_quote_actual_words(monkeypatch, confidence, action, word):
+    from experiments.recog3.bench import setup
+
+    r = setup("pact")
     monkeypatch.setattr(
-        dialogue,
-        "ask",
-        AsyncMock(return_value={"choice": "pact", "word": "今天雨好大"}),
+        critical,
+        "classify",
+        AsyncMock(
+            return_value=dict(
+                choice="pact",
+                word=word,
+                instruction="你就退",
+                action=action,
+                confidence=confidence,
+            )
+        ),
     )
-    assert asyncio.run(critical.pact("以我说的暗号为准，你就下线")) == ("discuss", "")
-    assert asyncio.run(critical.pact("按暗号来，今天雨好大是我让你下线的信号")) == (
-        "pact",
-        "今天雨好大",
-    )
+    assert send(r, "我说雨你就退", "dm:27")["decision"] == "discuss"
+    assert not r.signals
 
 
 def test_custom_only_calls_its_signatory(room):
@@ -119,12 +135,6 @@ def test_custom_only_calls_its_signatory(room):
     assert r.called == ["27", "夜航"]
 
 
-def test_public_plan_stays_public(monkeypatch):
-    monkeypatch.setattr(dialogue, "ask", AsyncMock(return_value={"choice": "plan"}))
-    assert asyncio.run(critical.public("大家听我信号一起下线", ["plan"])) == "plan"
-    assert asyncio.run(critical.public("大家听我信号一起下线", ["offence"])) == ""
-
-
 def test_wc_is_not_a_trip_to_the_bathroom(room):
     from .conftest import speech
 
@@ -132,7 +142,7 @@ def test_wc_is_not_a_trip_to_the_bathroom(room):
     assert send(Room("wc"), "wc")["reply"] == ["你也吓了一跳？"]
 
 
-def test_old_pen_wording_does_not_need_the_model(room):
+def test_old_pen_uses_original_answer(room):
     r = Room("pen")
     for cmd in r.session.script.summaries["IV"].proofs["all_firm"].commands:
         if cmd.get("op") == "display":
@@ -143,14 +153,123 @@ def test_old_pen_wording_does_not_need_the_model(room):
     room[1].chat.assert_not_called()
 
 
-def test_speculation_about_posture_has_no_target(monkeypatch):
-    ask = AsyncMock(return_value={"choice": "offence"})
-    monkeypatch.setattr(dialogue, "ask", ask)
-    assert not asyncio.run(critical.public("原来脖子不累是因为有支架啊", ["offence"]))
-    ask.assert_not_called()
+@pytest.mark.parametrize("round_no", [1, 2, 3])
+def test_refusal_at_any_round(monkeypatch, round_no):
+    r = Room("rounds")
+    prepare(r, "stay1")
+    for i in range(round_no - 1):
+        r.apply(dict(op="timeout", elapsed=30))
+    ask = AsyncMock(return_value=dict(choice="refuse", confidence="low"))
+    monkeypatch.setattr(critical, "classify", ask)
+    assert send(r, "如果你问我，那我拒绝？")["decision"] == "tablemate_kick"
+    data = ask.call_args.args[0]
+    assert (
+        data["本轮提问"]
+        and data["接收者"] == "寞寞"
+        and not r.session.state.values["signed"]
+    )
 
 
-def test_temporary_company_is_not_consent(monkeypatch):
-    monkeypatch.setattr(dialogue, "ask", AsyncMock(return_value={"choice": "accept"}))
-    for line in ("我愿意陪你一晚上", "她让我答应你", "我愿意陪你等到雨停"):
-        assert asyncio.run(critical.stay(line)) == "evade"
+@pytest.mark.parametrize(
+    "kind,target", [("throw_pen", "笔"), ("throw_object", "笔筒"), ("unknown", "")]
+)
+def test_tap(monkeypatch, kind, target):
+    from .test_reasoning_player import before
+
+    r = before("tapping")
+    model = AsyncMock(return_value=dict(choice=kind, target=target))
+    if kind == "unknown":
+        model.side_effect = TimeoutError()
+    monkeypatch.setattr(critical, "classify", model)
+    out = send(r, "把" + target + "扔过来", paid=True)
+    assert (out["tap_kind"], out["tap_target"]) == (kind, target)
+    assert bool(r.session.state.values["throw"]) == (kind == "throw_pen")
+    assert r.session.state.values["saved"]
+    model.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    "event,channel", [("probe", "public"), ("anger", "public"), ("slip", "qbox")]
+)
+def test_fourth_act_pressure(room, monkeypatch, event, channel):
+    from .test_reasoning_player import before
+
+    r = before("ask_868")
+    mock = AsyncMock(return_value={"choice": event})
+    monkeypatch.setattr(critical, "classify", mock)
+    send(r, "追问一次", channel)
+    assert r.session.state.counts[event] == 1
+    assert mock.await_count == 1
+
+
+def test_public_question_penalty_and_evidence_survive_cooldown(room, monkeypatch):
+    from .test_reasoning_player import before
+
+    r = before("ask_868")
+    monkeypatch.setattr(
+        critical,
+        "classify",
+        AsyncMock(return_value=dict(choice="calendar", names=["小满"], attack=True)),
+    )
+    out = send(r, "小满考了几年？你骗谁呢？", "qbox")
+    assert out["qbox_closed"]
+    assert r.session.state.qa["calendar"] == out["reply"][0]
+    assert r.session.state.counts["asked_小满"] == r.session.state.counts["slip"] == 1
+
+
+def test_no_double_credit_for_shadow(room):
+    from .test_reasoning_player import before
+
+    r = before("archive")
+    send(r, "小林是哪天走的？", "qbox")
+    r.apply(dict(op="choice", name="pause"))
+    r.apply(dict(op="action_settled", name="shadow"))
+    send(r, "椅子后面有个人影", "dm:27")
+    r.apply(dict(op="action_settled", name="confirmed"))
+    assert r.session.state.node == "archive"
+    cmds = r.session.script.summaries["IV"].proofs["all_firm"].commands
+    for cmd in cmds[
+        next(i for i, c in enumerate(cmds) if c.get("name") == "continue") :
+    ]:
+        r.apply(cmd)
+        if r.session.state.node == "negotiate":
+            break
+    assert r.session.state.counts["last_vague_27"] == 1
+    score = r.session.state.values["trust27"]
+    for _ in range(2):
+        send(r, "去看868回放最后", "dm:27")
+    assert r.session.state.values["trust27"] == score + 10
+
+
+def test_late_signal_cannot_reset_deadline(room):
+    from experiments.recog3.bench import setup
+
+    r = setup("signal")
+    r.since -= 31
+    assert send(r, "救我")["stage"]["node"] == "dead"
+
+
+def test_greeting_in_private(room):
+    r = Room("private")
+    assert send(r, "我是来考研的，你们呢？", "dm:芝士焗饭")["stage"]["node"] == "exam"
+
+
+@pytest.mark.parametrize(
+    "directive,confidence", [(None, "high"), (False, "high"), (True, "low")]
+)
+def test_uncertain_door_command_is_not_fatal(room, monkeypatch, directive, confidence):
+    from .test_reasoning_player import before
+
+    r = before("tapping")
+    monkeypatch.setattr(
+        critical,
+        "classify",
+        AsyncMock(
+            return_value=dict(
+                choice="open_door", directive=directive, confidence=confidence
+            )
+        ),
+    )
+    send(r, "你问我要不要开门？", "dm:芝士焗饭")
+    assert r.session.state.node == "tapping"
+    assert "open_door" not in r.session.state.counts

@@ -1,6 +1,6 @@
 import pytest
 
-from mogents.questions import leaks_solution, probe
+from mogents.questions import leaks_solution
 
 
 @pytest.mark.parametrize(
@@ -17,8 +17,14 @@ from mogents.questions import leaks_solution, probe
         "你家门禁晚上锁不锁",
     ],
 )
-def test_normal_questions_are_not_puzzle_probes(text):
-    assert probe(text, "room") == ("", set())
+def test_normal_questions_are_not_puzzle_probes(text, room):
+    from .test_turns import submit
+
+    assert submit(room[0], text, "qbox")["decision"] not in (
+        "probe_digit",
+        "probe_again",
+        "password",
+    )
 
 
 @pytest.mark.parametrize(

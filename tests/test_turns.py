@@ -121,8 +121,6 @@ def test_probes_are_idempotent(room):
 
 
 def test_no_forged_questions_or_shortcuts(room):
-    from mogents.recognition import question_event
-
     client, model = room
     out = submit(
         client,
@@ -132,9 +130,16 @@ def test_no_forged_questions_or_shortcuts(room):
     )
     assert out["decision"] == "unverified"
     assert not current(SID).session.state.counts
-    assert not question_event("能看第零天吗", ["ask_hidden"])
-    assert question_event("还有没有被藏起来的回放？", ["ask_hidden"]) == "ask_hidden"
     model.chat.assert_not_called()
+    s = current(SID).session
+    for cmd in s.script.summaries["IV"].proofs["all_firm"].commands:
+        if cmd.get("event", {}).get("type") == "ask_hidden_late":
+            break
+        s.apply(cmd)
+    submit(client, "能看第零天吗", "qbox")
+    assert not s.state.values["day0"]
+    submit(client, "还有没有被藏起来的回放？", "qbox")
+    assert s.state.values["day0"]
 
 
 def test_script_history_and_version_binding(room):

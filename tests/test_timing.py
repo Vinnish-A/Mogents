@@ -93,3 +93,64 @@ def test_27_walkout_once_others_can_still_talk(room, monkeypatch):
     assert send(r, "我发救我，你就断网", "dm:夜航")["decision"] == "no_proof"
     assert send(r, "还在吗", "dm:27")["decision"] == "offline"
     assert r.view()["remaining"] == 720
+
+
+def test_archive_uses_original_deadline_after_pause(room, monkeypatch):
+    r = before("archive")
+    monkeypatch.setattr(r, "elapsed", lambda: 850)
+    assert r.view()["remaining"] == 50
+    send(r, "小林是哪天走的？", "qbox")
+    r.apply(dict(op="choice", name="pause"))
+    r.apply(dict(op="action_settled", name="shadow"))
+    assert r.view()["remaining"] == 50
+    r.apply(dict(op="choice", name="silent"))
+    assert r.view()["remaining"] == 50
+    monkeypatch.setattr(r, "elapsed", lambda: 900)
+    r.advance()
+    assert r.session.state.node == "anonymous"
+
+
+@pytest.mark.parametrize(
+    "node,seconds", [("tapping", 45), ("empty", 180), ("stay1", 30)]
+)
+def test_refresh_keeps_deadline_and_round(room, node, seconds):
+    from mogents.monet_contract import room as get_room
+    from .test_language_audit import prepare
+
+    r = get_room("refresh")
+    prepare(r, node)
+    path = "/api/mogents/story/refresh"
+    api = room[0]
+    r.since -= 8
+    before = r.view()
+    assert api.post(path + "/screen", json={"ticket": before["ticket"]}).is_success
+    assert api.post(path + "/leave").is_success
+    r.left_at -= 3
+    r.since -= 3
+    after = api.post(path + "/return").json()
+    assert after["node"] == node and seconds - 12 < after["remaining"] <= seconds - 11
+    assert after.get("tablemate_evasion_count", 0) == 0
+    assert after["ticket"] != before["ticket"]
+
+
+def test_return_accounts_for_missed_deadline_only_once(room):
+    from .test_language_audit import prepare
+
+    r = Room("grace")
+    prepare(r, "stay1")
+    r.since -= 24
+    r.apply(dict(op="leave"))
+    r.since -= 10
+    after = r.apply(dict(op="return", elapsed=10))
+    assert after["node"] == "stay2" and 25 < after["remaining"] <= 26
+    assert after["tablemate_evasion_count"] == 1
+
+
+def test_archive_expiry_during_shadow_response(room, monkeypatch):
+    r = before("archive")
+    send(r, "小林是哪天走的？", "qbox")
+    r.apply(dict(op="choice", name="pause"))
+    r.apply(dict(op="action_settled", name="shadow"))
+    monkeypatch.setattr(r, "elapsed", lambda: 901)
+    r.advance()
+    assert r.session.state.node == "anonymous"

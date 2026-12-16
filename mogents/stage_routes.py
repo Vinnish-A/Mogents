@@ -184,7 +184,7 @@ async def settle(sid: str, receipt: Receipt):
 async def timer(sid: str, op: str, body: dict | None = None):
     async with locked(sid) as current:
         if op == "timeout" and (
-            current.session.state.node == "negotiate"
+            current.session.state.node in ("archive", "anonymous", "negotiate")
             or current.session.state.node == "clear"
             and "IV" in current.session.state.summaries
         ):
@@ -216,17 +216,17 @@ async def timer(sid: str, op: str, body: dict | None = None):
         if op == "timeout" and current.drag_started is not None:
             raise HTTPException(409, "已经碰到笔了")
         if op == "screen":
-            view = current.view()
-            if "evade" in view["choices"]:
-                return current.apply(dict(op="choice", name="evade"))
             report(current, "away_screen", secrets.token_hex(10))
             return current.view()
         if op == "leave":
             return current.apply(dict(op=op))
         if op in ("timeout", "return"):
-            return current.apply(
-                dict(op=op, elapsed=int(time.monotonic() - current.since))
-            )
+            start = current.since
+            if op == "return":
+                if current.left_at is None:
+                    raise HTTPException(409, "当前没有断线")
+                start = current.left_at
+            return current.apply(dict(op=op, elapsed=int(time.monotonic() - start)))
         raise HTTPException(400)
 
 

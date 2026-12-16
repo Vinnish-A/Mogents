@@ -97,8 +97,8 @@ def test_ordinary_chat_is_not_an_order(room):
     send(r, "双手举起来伸个懒腰")
     assert r.session.state.node == "tapping"
     result = send(r, "zzzzzz", paid=True)
-    assert result["decision"] == "unavailable"
-    assert r.session.state.node == "tapping"
+    assert result["tap_kind"] == "unknown" and r.session.state.values["saved"]
+    r = before("tapping")
     assert send(r, "stretch", "perk", paid=True)["decision"] == "paid_action"
 
 

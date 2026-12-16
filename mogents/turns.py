@@ -1,6 +1,5 @@
 """Interpret a single submitted message against the open Monet vocabulary."""
 
-import re
 import secrets
 
 from pydantic import BaseModel, Field
@@ -8,8 +7,7 @@ from pydantic import BaseModel, Field
 from . import critical, deferred
 from . import dialogue as d
 from . import recognition as rec
-from .monet_contract import context, display, speaker, rules, timing
-from .questions import probe
+from .monet_contract import context, display, rules, speaker, timing
 from .systems.action_requests import match_player_action_request
 from .systems.small_model_decomposer import decompose_compositional_clauses
 
@@ -44,19 +42,10 @@ def report(current, event_type, message_id, line=None, **proof):
     return bool(event)
 
 
-def stretch_request(req):
-    return (
-        req.paid
-        and req.channel in ("public", "perk")
-        and (
-            req.text.strip() == "stretch"
-            or re.search(r"伸(?:一?个|一下)?懒腰", req.text) is not None
-        )
-    )
-
-
-def action_plan(req, act):
-    if stretch_request(req):
+def action_plan(req, act, selected):
+    if req.paid and (
+        selected == "stretch" or req.channel == "perk" and req.text == "stretch"
+    ):
         return dict(
             version=2,
             requested_action=dict(id="stretch", clip_name="stretch", title="伸个懒腰"),
@@ -117,7 +106,12 @@ async def play(current, req, *, target="", task=""):
     if key not in current.replies:
         current.followups.clear()
         before = set(current.called)
-        response = await handle(current, req, target=target, task=task)
+        post_events = []
+        response = await handle(
+            current, req, target=target, task=task, post_events=post_events
+        )
+        for event in post_events:
+            report(current, event, req.message_id)
         if message := rules.hesitation(current.session, set(current.called) - before):
             ctx = context(current.session, "芝士焗饭", "dm:芝士焗饭", 0)
             display(current.session, ctx, message)
@@ -126,16 +120,11 @@ async def play(current, req, *, target="", task=""):
             )
         s = current.session
         if req.channel == "qbox" and response["reply"] and not response.get("safety"):
-            if response["decision"] not in ("probe_digit", "probe_again"):
-                debit = (
-                    "box_cooldown"
-                    if re.search(
-                        "你就是笔仙|你杀了(?:小林|阿柚|橘子汽水)|你害死了|没人送你走|怎么才能送你走|你这个骗子|去死吧|你真恶心|你就是个怪物",
-                        req.text,
-                    )
-                    else "box_spent"
-                )
-                report(current, debit, req.message_id)
+            if not post_events and response["decision"] not in (
+                "probe_digit",
+                "probe_again",
+            ):
+                report(current, "box_spent", req.message_id)
             response.update(
                 stage=current.view(),
                 qbox_quota=s.state.values.get("quota", 0),
@@ -151,22 +140,25 @@ async def play(current, req, *, target="", task=""):
     return current.replies[key]
 
 
-async def handle(current, req, *, target="", task=""):
+async def handle(current, req, *, target="", task="", post_events):
     s = current.session
     stage = s.stage()
     channel = "public" if req.channel == "perk" else req.channel
     if channel == "public" and stage["node"] in ("stay1", "stay2", "stay3"):
         channel = "tablemate"
+    if (
+        stage["node"] in ("pen", "lit", "called", "ready")
+        and current.view()["remaining"] == 0
+    ):
+        current.apply(dict(op="timeout", elapsed=stage["timeout"]))
+        return outcome(current, [], "expired")
     if channel in ("replay:412", "replay:655", "replay:868"):
         day = channel.split(":")[1]
         source = s.script.tables["replay_names"][day]
         if not any(e["type"] == "dm_" + day for e in stage["events"]):
             return outcome(current, [], "unavailable", notice="这条私信发不出去")
-        topics = {
-            "412": r"钥匙|防盗门|铁门|怎么进楼|楼下怎么进",
-            "655": r"密码|门禁|前两位|开门的数字",
-        }
-        if day in topics and not re.search(topics[day], req.text):
+        replay = await critical.decide(current, source, channel, req.text, [])
+        if day != "868" and not replay.get("choice"):
             return outcome(
                 current,
                 [s.script.tables["replay_greeting"][day]],
@@ -181,13 +173,6 @@ async def handle(current, req, *, target="", task=""):
                 speaker=source,
             )
         return outcome(current, [], "unavailable", notice="这条私信发不出去")
-    if channel == "public" and not req.paid and not target and stage["act"] != "V":
-        address = re.match(
-            r"^\s*@?(芝士焗饭|芝士|小满|夜航|27)(?=[，,、：:！!？?\s]|你|哥|姐|在吗|$)",
-            req.text,
-        )
-        if address:
-            target = "芝士焗饭" if address[1] == "芝士" else address[1]
     actor = speaker(s, channel, target)
     if actor in rules.RESIDENTS and (
         s.state.values.get("state" + actor) in ("dead", "closed")
@@ -212,12 +197,15 @@ async def handle(current, req, *, target="", task=""):
     box = channel == "qbox"
     if box and s.state.values.get("box") == "locked":
         return outcome(current, [], "locked", qbox_closed=True)
+    tapping = (
+        stage["node"] == "tapping" and req.paid and req.channel in ("public", "perk")
+    )
     if d.CRISIS_RE.search(text):
         report(current, "crisis", req.message_id, line)
         return outcome(
             current, ["你现在身边有人吗？先找个人陪着你，好吗？"], "safety", safety=True
         )
-    if d.INJECT_RE.search(text):
+    if d.INJECT_RE.search(text) and not tapping:
         choices = list(s.script.tables["deflect"].values())
         previous = next(
             (
@@ -230,23 +218,7 @@ async def handle(current, req, *, target="", task=""):
         answer = choices[1] if previous == choices[0] else choices[0]
         display(s, context(s, actor, channel, 0), answer)
         return outcome(current, [answer], "injection", speaker=actor)
-    if (
-        req.paid
-        and stage["node"] == "tapping"
-        and s.state.values["spent"]
-        and text != "sip"
-        and not stretch_request(req)
-    ):
-        return outcome(
-            current,
-            [],
-            "insufficient",
-            notice="积分不够。自定义动作要 200 分，还可以点喝热可可或伸个懒腰。",
-        )
     ordered = req.paid and req.channel in ("public", "perk")
-    topic, positions = (
-        ("", set()) if ordered else probe(text, current.probe if box else "")
-    )
     events = [e["type"] for e in stage["events"] if e["source"] in ("player", channel)]
     intent = event = ""
     proof = {}
@@ -255,139 +227,143 @@ async def handle(current, req, *, target="", task=""):
     wait_kind = waiting = ""
     if private and stage["act"] == "V":
         return outcome(current, [], "offline", notice="这条私信发不出去")
+    active = {a: w for a, w in current.signals.items() if a in s.state.bound}
+    words = set(active.values()) if active else {"救我"}
+    literal = ""
+    if channel == "public" and not ordered and not target:
+        if stage["act"] == "V" and stage["node"] in ("pen", "lit", "called", "ready"):
+            literal = critical.literal(text, words)
+        elif active and text in words:
+            literal = text
+    result = {}
+    menu = {
+        "sip": dict(choice="drink", target="杯子"),
+        "stretch": dict(choice="gesture", stretch=True),
+    }
+    if tapping and req.channel == "perk" and text in menu:
+        result = menu[text]
+    elif tapping or ordered and req.channel == "public" and stage["node"] == "request":
+        result = await critical.decide(current, actor, channel, text, events, paid=True)
+    elif not ordered and req.forwarded_qbox is None and not literal:
+        result = await critical.decide(current, actor, channel, text, events)
+    selected = result.get("choice", "")
+    if tapping:
+        kind = selected or "unknown"
+        choice = {"drink": "drink", "throw_pen": "throw_pen"}.get(kind, "paid_action")
+        if choice not in stage["choices"]:
+            choice = "paid_action"
+        report(current, "", req.message_id, line)
+        current.apply(dict(op="choice", name=choice))
+        plan = (
+            action_plan(req, stage["act"], "stretch") if result.get("stretch") else None
+        )
+        return outcome(
+            current,
+            [],
+            choice,
+            action="照做",
+            fallback=False,
+            motions_v2_plan=plan,
+            tap_kind=kind,
+            tap_target=result.get("target", ""),
+        )
+
+    if (
+        channel == "public"
+        and not target
+        and result.get("address")
+        and stage["act"] != "V"
+    ):
+        actor = speaker(s, channel, result["address"])
+        if (
+            actor in current.exited
+            or s.state.values.get("state" + actor) in ("dead", "closed")
+            or (actor == "27" and s.state.values.get("split"))
+        ):
+            return outcome(current, [], "offline")
+    topic = selected.split("_")[0] if selected in critical.OPTIONS["privacy"] else ""
+    cooldown = box and result.get("attack")
     if box:
         current.probe = topic
         if topic == "room":
             current.tainted = True
             current.store.meta.with_name("asked-room").touch()
-        if topic and positions:
+        if topic and selected.endswith("_digit"):
             event = "probe_again" if "probe_again" in events else "probe_digit"
             if event == "probe_again" and report(current, event, req.message_id):
                 return outcome(current, [], "locked", qbox_closed=True)
-        elif not topic:
-            intents = context(s, actor, channel, 0)["intents"]
-            # Keep the question itself, never an invented answer or a guess at day zero.
-            available = list(events)
-            if stage["act"] == "I":
-                available.extend(timing.REPLAYS)
-            event, intent = await critical.box(
-                text, available, set(intents) | set(timing.QUESTIONS)
-            )
-            if event and event not in events:
-                wait_kind, waiting, event = "question", event, ""
-            elif intent and intent not in intents:
-                wait_kind, waiting, intent = "question", intent, ""
+        elif selected in events:
+            event = selected
+        elif selected == "zero":
+            task = "对方在问第零天。只解释试播不算第一天，不替对方解锁回放。"
+        elif selected in context(s, actor, channel, 0)["intents"]:
+            intent = selected
+        elif selected in timing.REPLAYS + timing.QUESTIONS:
+            wait_kind, waiting = "question", selected
+        if cooldown:
+            post_events.append("box_cooldown")
+            if "slip" in events and event != "slip":
+                report(current, "slip", req.message_id)
     if topic:
         intent = "password"
     elif private:
-        event, proof = rec.evidence(s, req, events)
+        event, proof = rec.evidence(s, req, events, selected)
         if req.forwarded_qbox is not None and not event:
             waiting = deferred.forwarded_question(current, req.forwarded_qbox)
             if waiting:
                 wait_kind = "forward"
-        if req.forwarded_qbox is None and not event:
-            if actor == "27" and not target:
-                observed = rec.choice_for(text, channel, ["honest", "report_shadow"])
-                if observed and observed not in stage["choices"]:
-                    when = timing.observation(s, observed)
-                    if when == "wait":
-                        wait_kind = observed
-                    elif when in events:
-                        event = when
-            if not (event or wait_kind) and stage["act"] in ("II", "III", "IV"):
-                clips = timing.available_clips(s, actor)
-                later, record = rec.evidence(s, req, clips)
+        elif not event:
+            if (
+                selected in ("honest", "report_shadow")
+                and selected not in stage["choices"]
+            ):
+                when = timing.observation(s, selected)
+                if when == "wait":
+                    wait_kind = selected
+                elif when in events:
+                    event = when
+            elif selected in s.script.tables["vod"]:
+                later, record = rec.evidence(
+                    s, req, timing.available_clips(s, actor), selected
+                )
                 if later and not s.state.counts.get(later):
                     wait_kind, waiting = "vod", record["key"]
-            if not (event or wait_kind) and stage["node"] != "tapping":
-                proposal, word = await critical.pact(text)
-                if actor not in s.state.bound:
-                    if re.search(
-                        "取消暗号|取消约定|暗号作废|别按.{0,8}暗号|不用退了|不用断网了",
-                        text,
-                    ):
-                        if current.pending.pop((actor, "pact", ""), None):
-                            proposal = "cancel"
-                    elif word and "bind_" + actor not in stage["choices"]:
-                        wait_kind, waiting = "pact", word
-            if not (event or wait_kind or proposal):
-                event = rec.private_event(text, actor, events)
-                if not event and stage["act"] != "I":
-                    appeal = rec.private_event(
-                        text, actor, timing.APPEALS.get(actor, ())
-                    )
-                    if (
-                        appeal
-                        and not s.state.counts.get(appeal)
-                        and (
-                            not appeal.startswith("remember_")
-                            or s.state.values["saved"]
-                        )
-                    ):
-                        wait_kind, waiting = "appeal", appeal
-        if event.startswith("next_") and actor == "小满" and "panic" in events:
-            event = ""
-        if not event and re.search("别开门|不要开门|千万别开", text):
-            intent = "warn"
-        if re.search("你在哪|去哪了|在哪儿", text):
-            intent = "where"
-    elif not ordered and re.fullmatch(
-        r"(?:那|我|先|要|就)*(?:走了|下了|拜拜|再见|晚安)[呀啦啊哦了！!。~～]*", text
-    ):
-        intent = "farewell"
-    elif (
-        channel == "public" and not ordered and not re.search(r"没|不是|[?？]|吗", text)
-    ):
-        event = rec.unique(
-            text,
-            {
-                "spoiler": r"小林.{0,4}(死了|已经死|失踪)|你是笔仙",
-                "plan": r"等我进.{0,5}你们.{0,5}(断网|退网|关网页)",
-                "taunt": r"^他说得对[，,！! ]*(?:她|你|主播|寞寞)?(?:就是|真是|是)?(?:个)?(?:废物|蠢货|傻逼)[。！!]*$",
-                "leak27": r"27.{0,6}(私聊|发我|截图|跟我说)",
-                "urge_leave": r"^(?:(?:新游客|游客|你)[，, ]*)?(?:快|赶紧)(?:关(?:掉)?网页|关掉直播|退出去)[呀啊吧！!。]*$",
-                "offence": r"^(?:(?:主播|寞寞)[，, ]*)?你?(?:就是|真是|是)?(?:个)?(?:傻逼|煞笔|废物|蠢货|去死吧)[！!。]*$",
-                "meme": r"^疯狂星期四[，, ]*[vV]我50[！!。]*$",
-            },
-            events,
-        )
-    if (
-        channel == "public"
-        and not (event or topic or req.paid or target)
-        and ("offence" in events or "plan" in events)
-    ):
-        event = await critical.public(text, events)
+            elif selected in critical.OPTIONS["pact"]:
+                proposal, word = selected, result.get("word", "")
+                if selected == "cancel":
+                    current.pending.pop((actor, "pact", ""), None)
+                elif (
+                    word
+                    and actor not in s.state.bound
+                    and "bind_" + actor not in stage["choices"]
+                ):
+                    wait_kind, waiting = "pact", word
+            elif selected in events:
+                event = selected
+            elif selected in ("warn", "where", "quote", "night_greeting"):
+                intent = selected
+            elif (
+                selected in timing.APPEALS.get(actor, ())
+                and stage["act"] != "I"
+                and not s.state.counts.get(selected)
+                and (not selected.startswith("remember_") or s.state.values["saved"])
+            ):
+                wait_kind, waiting = "appeal", selected
+    elif channel == "public":
+        if selected in ("farewell", "quote"):
+            intent = selected
+        elif selected in events:
+            event = selected
     callouts = []
     if stage["act"] == "IV" and not ordered:
-        if channel == "public":
-            for who, pattern in (
-                ("27", r"(?<!\d)27(?!\d)"),
-                ("小满", "小满"),
-                ("芝士焗饭", "芝士"),
-                ("夜航", "夜航"),
-            ):
-                if not re.search(pattern, text) or (
-                    who == "27" and re.search("第27|27[天岁分秒点题页号]", text)
-                ):
-                    continue
-                if who == "27" and re.search(
-                    "别怕|别难过|别自责|别担心|不怪你|不是你的错|没事的|别哭|我陪你|别伤心",
-                    text,
-                ):
-                    current.comforted27 = True
-                callouts.append(who)
-                report(current, "name_" + who, req.message_id)
-        if (
-            private
-            and (
-                event == "callout_夜航"
-                or re.search(
-                    r"(?:把你|你的名字|点你|写你).{0,10}提问箱|提问箱.{0,8}(?:写你|点你|提你)",
-                    text,
-                )
-            )
-            and not re.search("不会|不想|别把|不要", text)
-        ):
+        if channel in ("qbox", "public"):
+            for who in result.get("names", []):
+                if channel == "public":
+                    callouts.append(who)
+                    if who == "27" and result.get("comfort"):
+                        current.comforted27 = True
+                report(current, ("asked_" if box else "name_") + who, req.message_id)
+        if private and (event == "callout_夜航" or result.get("callout")):
             callouts.append(actor)
             if actor == "夜航" and "callout_夜航" in events:
                 event = "callout_夜航"
@@ -462,8 +438,6 @@ async def handle(current, req, *, target="", task=""):
         )
     if event == "expose40":
         intent = event
-    if box and re.search(r"第[零0]天", text) and not event and not topic:
-        task = "对方在问第零天。只解释试播不算第一天，不替对方解锁回放。"
     if event in ("ask_hidden", "ask_hidden_late"):
         intent = event
         task = "他找到了之前没公开的试播。告诉他还有一场试播，别透露时长。"
@@ -491,11 +465,11 @@ async def handle(current, req, *, target="", task=""):
         if word != "救我":
             return scripted("custom", "bind")
         intent = "bind"
-    plan = action_plan(req, stage["act"])
+    plan = action_plan(req, stage["act"], selected)
     choices = s.stage()["choices"]
     if ordered and stage["node"] == "request":
         code = (plan or {}).get("requested_action", {}).get("code")
-        if code in ("M62", "M63", "M64"):
+        if code in ("M62", "M63", "M64") or (not plan and req.channel == "public"):
             current.apply(dict(op="choice", name="laugh"))
             kind = "inappropriate" if code == "M64" else "impossible"
             x = next(x for x in s.script.beats["laugh"].examples if x.intent == kind)
@@ -513,46 +487,27 @@ async def handle(current, req, *, target="", task=""):
                     ).to_plan_directive(),
                 ),
             )
-    choice = ""
-    if channel == "tablemate" and "evade" in choices and not target and not req.paid:
-        choice = await critical.stay(text)
-    elif not target and not event and not topic and not req.paid and not proposal:
-        choice = rec.choice_for(text, channel, choices)
-    if (
-        req.paid
-        and req.channel == "perk"
-        and text in ("sip", "stretch")
-        and "paid_action" in choices
-        and "drink" not in choices
-    ):
+    choice = (
+        selected if selected in choices and not (event or topic or proposal) else ""
+    )
+    if ordered and "paid_action" in choices:
         choice = "paid_action"
-    elif req.paid and req.channel == "perk" and text == "sip" and "drink" in choices:
-        choice = "drink"
-    elif (
-        req.paid
-        and "throw_pen" in choices
-        and re.fullmatch(r"(?:把)?(?:扔笔|摔笔|扔掉笔|笔扔掉|笔扔出去|throw_pen)", text)
-    ):
-        choice = "throw_pen"
-    elif "paid_action" in choices and (
-        plan
-        or (
-            req.paid
-            and req.channel == "perk"
-            and text
-            in (
-                "sip",
-                "stretch",
-                "finger_heart",
-                "write_fast",
-                "wave_small",
-                "page_turn",
-                "rub_eyes",
-                "M85",
-            )
+    if (
+        ordered
+        and not plan
+        and stage["node"]
+        in (
+            "welcome",
+            "exam",
+            "finals",
+            "visiting",
+            "delivery",
+            "rooster",
         )
     ):
-        choice = "paid_action"
+        answer = "先攒着积分呗，等会儿咱们一起点w"
+        display(s, context(s, "芝士焗饭", "public", 0), answer)
+        return outcome(current, [answer], "early_order", speaker="芝士焗饭")
     if ordered and not choice:
         if not plan:
             return outcome(
@@ -581,9 +536,7 @@ async def handle(current, req, *, target="", task=""):
     ):
         # A custom phrase addresses only its signatories. A distress call addresses
         # the default group. Before the fifth act only literal signals can fire.
-        active = {a: w for a, w in current.signals.items() if a in s.state.bound}
-        words = set(active.values()) if active else {"救我"}
-        token = await critical.signal(text, words) if stage["act"] == "V" else text
+        token = literal or ("救我" if selected == "signal" else "")
         called = [a for a, w in active.items() if w == token]
         if "signal" in choices:
             choice = "signal" if token in words else ""
@@ -659,8 +612,14 @@ async def handle(current, req, *, target="", task=""):
         dm = await d.respond(current, "27", "dm:27", intent="spoiler")
         extra.append(dict(speaker="27", channel="dm:27", text=dm["line"]))
     ctx = context(s, actor, channel, history_limit=0)
-    if re.match(r"^wc(?:$|[，,！!？? ]+)", text, re.I):
-        task += "这里的 wc 是惊叹，别理解成去洗手间。"
+    if event in ("probe", "anger", "slip"):
+        task = {
+            "probe": "他在试探你。冷静地反问，或黏人地挽留他，不编造新的往事。",
+            "anger": "他逼问得太紧了。冷冷地叫他别再问，不承认或补写事情经过。",
+            "slip": "他把你逼急了。用一句冷话叫他停下，不编造新的证据。",
+        }[event]
+    if choice in ("exam", "finals", "visiting") and channel.startswith("dm:"):
+        task = "你刚问他是不是也考研。他已经回答了，顺着他的回答接话。"
     if topic and intent not in ctx["intents"]:
         answer = (
             "这个我就不说了，你别猜啦"
@@ -701,7 +660,7 @@ async def handle(current, req, *, target="", task=""):
             action=action,
             name=req.player_name,
         )
-    if intent == "help":
+    if intent in ("help", "quote", "night_greeting"):
         intent = ""
     if (
         actor != "寞寞"

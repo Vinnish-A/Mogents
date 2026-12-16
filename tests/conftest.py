@@ -44,3 +44,11 @@ def room(monkeypatch, tmp_path):
     with TestClient(app) as client:
         yield client, model
     monet_contract.rooms.clear()
+
+
+@pytest.fixture(autouse=True)
+def scripted_classifier(monkeypatch):
+    from experiments.recog3 import offline
+    from mogents import critical
+
+    monkeypatch.setattr(critical, "classify", offline.classify)

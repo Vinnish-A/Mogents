@@ -64,6 +64,7 @@ class Room:
         self.followups = []
         self.signals = {}
         self.called = []
+        self.left_at = None
         self.probe = ""
         self.tainted = self.store.meta.with_name("asked-room").exists()
         self.reset_clock()
@@ -87,6 +88,21 @@ class Room:
     def reconcile(self):
         from .deferred import resolve
 
+        # Reporting the shadow is the first half of the 868 ending proof.
+        # Monet caps the two halves together at the original 20 points.
+        s = self.session
+        if s.state.values["saw_shadow"] and any(
+            e["type"] == "last_vague_27" for e in s.stage()["events"]
+        ):
+            s.report(
+                dict(
+                    type="last_vague_27",
+                    source="dm:27",
+                    message_id="shadow",
+                    origin="prior/shadow",
+                    confidence=1,
+                )
+            )
         resolve(self)
 
     def advance(self):
@@ -163,11 +179,15 @@ class Room:
         deadline = timing.deadline(self.session)
         if deadline is not None:
             elapsed = self.elapsed()
-            stage["timeout"] = max(1, int(deadline - elapsed + 0.999))
-            stage["remaining"] = max(0, deadline - elapsed)
-            stage["lock_in"] = max(
-                0, self.session.script.beats["negotiate"].timeout.seconds - elapsed
-            )
+            remaining = max(0, deadline - elapsed)
+            if node == "shadow_reply":
+                remaining = min(remaining, stage["remaining"])
+            stage["timeout"] = max(1, int(remaining + 0.999))
+            stage["remaining"] = remaining
+            if node == "negotiate":
+                stage["lock_in"] = max(
+                    0, self.session.script.beats["negotiate"].timeout.seconds - elapsed
+                )
         if self.followups:
             stage["followups"] = self.followups.copy()
         if stage["node"] == "rooster":
@@ -208,18 +228,62 @@ class Room:
         stage["revision"] = len(self.session.records)
         return stage
 
+    def catch_up(self):
+        """Count only real time spent away, retaining the remainder of a round."""
+        s = self.session
+        now = time.monotonic()
+        while not s.state.away and not s.state.active and self.drag_started is None:
+            node = s.state.node
+            if timing.deadline(s) is not None and node != "shadow_reply":
+                break
+            duration = s.stage()["timeout"]
+            if not duration or now - self.since < duration:
+                break
+            s.apply(dict(op="timeout", elapsed=duration))
+            self.since += duration
+            if not node.startswith("stay"):
+                break
+
     def apply(self, command):
+        active = self.session.state.active
+        ticket = self.ticket
         previous = self.session.state.node
         self.followups.clear()
         self.session.apply(command)
+        if command["op"] == "leave":
+            self.left_at = time.monotonic()
+        elif command["op"] == "return":
+            self.left_at = None
+            if previous == self.session.state.node:
+                self.catch_up()
         self.reconcile()
         self.advance()
+        if command["op"] == "return" and self.session.state.node.startswith("stay"):
+            self.ticket = secrets.token_hex(12)
+            return self.view()
         if self.session.state.node == "landing" and previous != "landing":
             self.landed = time.time()
-        if previous == "called" and self.session.state.node == "ready":
+        if previous == self.session.state.node:
+            self.ticket = secrets.token_hex(12)
+        elif (previous, self.session.state.node) in {
+            ("called", "ready"),
+            ("pen", "lit"),
+            ("ritual", "slip1"),
+            ("slip1", "slip2"),
+        }:
+            self.drag_started = None
             self.ticket = secrets.token_hex(12)
         else:
             self.reset_clock()
+        # A timed transition can carry a playing insert into the next beat.
+        # Its original receipt must still finish that same performance.
+        if (
+            command["op"] in ("timeout", "choice")
+            and active
+            and active[0] == "insert"
+            and active == self.session.state.active
+        ):
+            self.ticket = ticket
         return self.view()
 
     def report(self, event, line):
@@ -227,8 +291,10 @@ class Room:
         self.session.report(event, line)
         self.reconcile()
         after = self.session.stage()
-        if any(before[k] != after[k] for k in ("node", "active", "away")):
+        if before["node"] != after["node"]:
             self.reset_clock()
+        elif before["active"] != after["active"]:
+            self.ticket = secrets.token_hex(12)
 
     def save(self, slot):
         store = self.store
@@ -241,12 +307,13 @@ class Room:
                 digest=sha256(store.slot(slot).read_bytes()).hexdigest(),
                 landed=self.landed,
                 elapsed=time.monotonic() - self.since,
+                away_elapsed=time.monotonic() - self.left_at
+                if self.left_at is not None
+                else None,
                 pending=list(self.pending.values()),
                 answered=self.answered,
                 early_questions=self.early_questions,
                 signals=self.signals,
-        active = self.session.state.active
-        ticket = self.ticket
                 comforted27=self.comforted27,
                 results=self.results,
                 called=self.called,
@@ -275,15 +342,6 @@ class Room:
         self.signals = meta["signals"]
         self.called = meta["called"]
         self.memory, self.probe, self.landed = (
-        # A timed transition can carry a playing insert into the next beat.
-        # Its original receipt must still finish that same performance.
-        if (
-            command["op"] in ("timeout", "choice")
-            and active
-            and active[0] == "insert"
-            and active == self.session.state.active
-        ):
-            self.ticket = ticket
             meta["memory"],
             meta["probe"],
             meta["landed"],
@@ -293,6 +351,11 @@ class Room:
         self.replies.clear()
         self.reset_clock()
         self.since -= meta["elapsed"]
+        self.left_at = (
+            time.monotonic() - meta["away_elapsed"]
+            if meta["away_elapsed"] is not None
+            else None
+        )
         self.advance()
         return self.view()
 

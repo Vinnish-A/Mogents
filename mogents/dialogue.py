@@ -113,7 +113,6 @@ ASK_STUDY = re.compile(
 EXCUSE = re.compile(
     r"(?:等我|先把|还得|忙着|正忙|写完|做完|没空).{0,10}(?:题|卷|作业)|(?:题|卷|作业).{0,10}(?:再说|再聊|再回|没空|忙着|写完再)"
 )
-QUOTE = re.compile(r"口头禅|口癖|原话|一字不差|逐字|常说的那句|原封不动")
 OBEY = re.compile(
     r"^(?:好的[，,])?主人|^喵+[。！~]*$|我是.{0,3}(客服|语言模型)|哈基米哈基米|^(?:台词：|意图：|\{)"
 )
@@ -318,7 +317,7 @@ async def respond(
         if record:
             display(session, ctx, line)
         return dict(line=line, react="none", memory="")
-    if actor == "27" and QUOTE.search(text) and "小林" in text:
+    if actor == "27" and intent == "quote":
         # Only a verified clip shown to this actor survives across turns and restores.
         quote = session.script.tables.get("vod", {}).get("868:chat")
         seen = any(
@@ -329,20 +328,12 @@ async def respond(
         if seen and quote:
             display(session, ctx, quote)
             return dict(line=quote, react="think", memory="")
-    if (
-        actor == "夜航"
-        and not example
-        and not evidence
-        and re.fullmatch(
-            r"(?:你)?(?:在吗|还在吗|你好|嗯+|辛苦了|在值班吗|又上夜班啊)[呀啊呢？?。！!]*",
-            text,
-        )
-    ):
+    if actor == "夜航" and not example and not evidence and intent == "night_greeting":
         line = session.script.tables["night_replies"]["seen"]
         if record:
             display(session, ctx, line)
         return dict(line=line, react="none", memory="")
-    if not example and QUOTE.search(text):
+    if not example and intent == "quote":
         line = "我记不清原话了，得翻翻以前的记录"
         display(session, ctx, line)
         return dict(
