@@ -59,11 +59,11 @@ def test_reasoning_player(room, step, expected, ch, text):
         assert s.state.counts[expected] == 1
 
 
-@pytest.mark.parametrize("node", ["replays", "question", "negotiate"])
+@pytest.mark.parametrize("node", ["ask_868", "ask_655", "ask_hidden_late"])
 def test_forward_in_any_beat(room, node):
-    r = before("ask_868" if node == "replays" else node)
+    r = before(node)
     s = r.session
-    assert s.state.node == node
+    assert s.state.node == "negotiate"
     q = "试播那天桌上那支旧笔，原来是谁的？"
     a = send(r, q, "qbox")["reply"][0]
     points = s.state.values["trust27"]
@@ -75,8 +75,8 @@ def test_forward_in_any_beat(room, node):
     out = send(r, "转发", "dm:27", forwarded_qbox=dict(q=q, a=a))
     assert out["decision"] == "old_pen_27"
     assert s.state.values["trust27"] == points + 10
-    if node == "question":
-        r.apply(dict(op="choice", name="done"))
+    if node == "ask_868":
+        send(r, "小林是哪天走的？", "qbox")
         send(r, "转发", "dm:27", forwarded_qbox=dict(q=q, a=a))
         assert s.state.values["trust27"] == points + 10
 
@@ -107,10 +107,10 @@ def test_early_answer_is_still_evidence_after_save_and_transition(room):
     q = "如果我拿到那支笔，能进到你那边去吗？"
     a = send(r, q, "qbox")["reply"][0]
     assert a == r.session.state.qa["inside"]
-    r.apply(dict(op="choice", name="done"))
+    send(r, "小林是哪天走的？", "qbox")
     r.save(2)
     r.restore(2)
-    assert r.session.state.node == "question"
+    assert r.session.state.node == "negotiate"
     assert (
         send(r, "转发", "dm:小满", forwarded_qbox=dict(q=q, a=a))["decision"]
         == "inside_小满"

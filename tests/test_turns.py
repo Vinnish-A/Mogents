@@ -154,7 +154,7 @@ def test_verified_quotes_follow_the_save_branch(room):
     client, model = room
     s = current(SID).session
     for cmd in s.script.summaries["IV"].proofs["all_firm"].commands:
-        if s.state.node == "negotiate":
+        if cmd.get("op") == "display":
             break
         s.apply(cmd)
     assert s.state.node == "negotiate"
@@ -260,7 +260,7 @@ def test_signal_is_bound_to_the_actor_and_slot(room, word):
     game.signals.clear()
     game.restore(1)
     assert game.signals == {"27": word}
-    assert submit(client, word)["stage"]["node"] == "premature"
+    assert submit(client, word)["stage"]["active"] == ["insert", "premature"]
 
 
 def test_replay_is_once_and_not_in_public_context(room):

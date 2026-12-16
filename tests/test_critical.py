@@ -65,7 +65,7 @@ def test_unavailable_model(monkeypatch):
 def test_unrelated_and_forged_are_distinct(room):
     r = Room("unrelated")
     for cmd in r.session.script.summaries["IV"].proofs["all_firm"].commands:
-        if r.session.state.node == "negotiate":
+        if cmd.get("op") == "display":
             break
         r.session.apply(cmd)
     q = "今天雨大吗"
@@ -86,7 +86,7 @@ def test_missing_proof_cannot_bind(room, actor):
     out = send(r, "我在公屏说“今天雨好大”，你看到就立刻关网页，好吗", "dm:" + actor)
     assert out["decision"] == "no_proof"
     assert not r.signals and not r.session.state.bound
-    assert "先别算上我" in out["reply"][0]
+    assert "再答复你" in out["reply"][0] and r.pending
     room[1].chat.assert_not_called()
 
 
@@ -135,7 +135,7 @@ def test_wc_is_not_a_trip_to_the_bathroom(room):
 def test_old_pen_wording_does_not_need_the_model(room):
     r = Room("pen")
     for cmd in r.session.script.summaries["IV"].proofs["all_firm"].commands:
-        if r.session.state.node == "negotiate":
+        if cmd.get("op") == "display":
             break
         r.session.apply(cmd)
     out = send(r, "这支笔还能写字吗", "qbox")

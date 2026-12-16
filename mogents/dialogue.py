@@ -401,8 +401,6 @@ async def respond(
                 "window",
                 "empty",
                 "back",
-                "replays",
-                "question",
                 "negotiate",
             )
             and session.state.values.get("saved")

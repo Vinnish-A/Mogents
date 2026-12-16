@@ -37,9 +37,6 @@ def build(second):
     ]:
         prefix = old.split(" ", 2 if old.startswith("私聊") else 1)[:-1]
         lines[lines.index(old)] = " ".join([*prefix, messages[step]])
-    # Stay in the evidence-gathering beat through the first two forwards.
-    transition = lines.pop(lines.index("下一段 确认", lines.index("下一段 确认") + 1))
-    lines.insert(lines.index("转发 27 6") + 1, transition)
     return lines
 
 

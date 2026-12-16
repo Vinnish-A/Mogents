@@ -13,7 +13,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from monet import Session, Store, context, load, ring, validate_line
-from scripts.momo import rules
+from scripts.momo import rules, timing
 from scripts.momo.rules import world
 
 __all__ = [
@@ -22,6 +22,7 @@ __all__ = [
     "context",
     "ring",
     "rules",
+    "timing",
     "validate_line",
     "script",
     "room",
@@ -57,6 +58,10 @@ class Room:
         self.comforted27 = False
         self.game_receipts = {}
         self.results = []
+        self.pending = {}
+        self.answered = {}
+        self.early_questions = {}
+        self.followups = []
         self.signals = {}
         self.called = []
         self.probe = ""
@@ -76,7 +81,22 @@ class Room:
     def exited(self):
         return rules.exited(self.session)
 
+    def elapsed(self):
+        return max(0, (time.time_ns() - self.store.started) / 1e9)
+
+    def reconcile(self):
+        from .deferred import resolve
+
+        resolve(self)
+
     def advance(self):
+        s = self.session
+        old = (s.state.node, s.state.active)
+        if timing.deadline(s) is not None:
+            timing.tick(s, self.elapsed())
+        if old != (s.state.node, s.state.active):
+            self.reset_clock()
+            self.reconcile()
         if self.landed is not None:
             rules.advance_visits(self.session, int(time.time() - self.landed))
 
@@ -114,6 +134,25 @@ class Room:
             stage["clip"] = tables["moments"][node]
         if node == "laugh":
             stage["motion"] = {"name": "nailoong_belly_laugh"}
+        if stage["active"] and stage["active"][0] == "insert":
+            name = stage["active"][1]
+            if (
+                name in ("walkout", "realize")
+                and not self.session.state.values["split"]
+            ):
+                stage["interruption"] = dict(
+                    channel="dm:27", speaker="27", text=tables["interruptions"][name]
+                )
+            if (
+                name == "premature"
+                and self.session.state.values["saved"]
+                and self.session.state.values["state芝士焗饭"] == "dead"
+            ):
+                stage["interruption"] = dict(
+                    channel="public",
+                    speaker="芝士焗饭",
+                    text=tables["interruptions"][name],
+                )
         stage.pop("events")
         stage["ticket"] = self.ticket
         stage["remaining"] = (
@@ -121,6 +160,16 @@ class Room:
             if stage["timeout"]
             else None
         )
+        deadline = timing.deadline(self.session)
+        if deadline is not None:
+            elapsed = self.elapsed()
+            stage["timeout"] = max(1, int(deadline - elapsed + 0.999))
+            stage["remaining"] = max(0, deadline - elapsed)
+            stage["lock_in"] = max(
+                0, self.session.script.beats["negotiate"].timeout.seconds - elapsed
+            )
+        if self.followups:
+            stage["followups"] = self.followups.copy()
         if stage["node"] == "rooster":
             stage["not_before"] = max(
                 0, 180 - (time.time_ns() - self.store.started) / 1e9
@@ -161,7 +210,10 @@ class Room:
 
     def apply(self, command):
         previous = self.session.state.node
+        self.followups.clear()
         self.session.apply(command)
+        self.reconcile()
+        self.advance()
         if self.session.state.node == "landing" and previous != "landing":
             self.landed = time.time()
         if previous == "called" and self.session.state.node == "ready":
@@ -173,6 +225,7 @@ class Room:
     def report(self, event, line):
         before = self.session.stage()
         self.session.report(event, line)
+        self.reconcile()
         after = self.session.stage()
         if any(before[k] != after[k] for k in ("node", "active", "away")):
             self.reset_clock()
@@ -188,6 +241,9 @@ class Room:
                 digest=sha256(store.slot(slot).read_bytes()).hexdigest(),
                 landed=self.landed,
                 elapsed=time.monotonic() - self.since,
+                pending=list(self.pending.values()),
+                answered=self.answered,
+                early_questions=self.early_questions,
                 signals=self.signals,
                 comforted27=self.comforted27,
                 results=self.results,
@@ -206,6 +262,14 @@ class Room:
         self.comforted27 = meta["comforted27"]
         self.results = meta["results"]
         self.game_receipts.clear()
+        from .deferred import keep
+
+        self.pending.clear()
+        self.followups.clear()
+        self.answered = meta["answered"]
+        self.early_questions = meta["early_questions"]
+        for item in meta["pending"]:
+            keep(self, **item)
         self.signals = meta["signals"]
         self.called = meta["called"]
         self.memory, self.probe, self.landed = (
@@ -218,6 +282,7 @@ class Room:
         self.replies.clear()
         self.reset_clock()
         self.since -= meta["elapsed"]
+        self.advance()
         return self.view()
 
 

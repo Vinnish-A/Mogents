@@ -92,7 +92,7 @@ def choice_for(text, channel, choices):
             {
                 "honest": r"我这边.{0,5}(没喝|没看见|一直在写|不一样)|我看到的.{0,3}不一样",
                 "gray": r"是你那边卡了吧",
-                "report_shadow": r"(椅子?|身)后.{0,8}(人影|影子|有人)",
+                "report_shadow": r"(椅子?|椅背|身)后.{0,8}(人影|影子|有人)",
                 "comfort": r"眼花了|看错了|别多想",
             },
             choices,

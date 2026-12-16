@@ -5,10 +5,10 @@ import secrets
 
 from pydantic import BaseModel, Field
 
-from . import critical
+from . import critical, deferred
 from . import dialogue as d
 from . import recognition as rec
-from .monet_contract import context, display, speaker, rules
+from .monet_contract import context, display, speaker, rules, timing
 from .questions import probe
 from .systems.action_requests import match_player_action_request
 from .systems.small_model_decomposer import decompose_compositional_clauses
@@ -115,6 +115,7 @@ def stage_lines(current, *, record=False):
 async def play(current, req, *, target="", task=""):
     key = (req.channel, req.message_id)
     if key not in current.replies:
+        current.followups.clear()
         before = set(current.called)
         response = await handle(current, req, target=target, task=task)
         if message := rules.hesitation(current.session, set(current.called) - before):
@@ -140,6 +141,10 @@ async def play(current, req, *, target="", task=""):
                 qbox_quota=s.state.values.get("quota", 0),
                 qbox_closed=s.state.values.get("box") == "locked",
             )
+        current.reconcile()
+        if current.followups:
+            response["stage"] = current.view()
+
         if len(current.replies) >= 64:
             del current.replies[next(iter(current.replies))]
         current.replies[key] = response
@@ -247,7 +252,9 @@ async def handle(current, req, *, target="", task=""):
     proof = {}
     private = channel.startswith("dm:")
     proposal = word = ""
-    pending_appeal = ""
+    wait_kind = waiting = ""
+    if private and stage["act"] == "V":
+        return outcome(current, [], "offline", notice="这条私信发不出去")
     if box:
         current.probe = topic
         if topic == "room":
@@ -258,33 +265,68 @@ async def handle(current, req, *, target="", task=""):
             if event == "probe_again" and report(current, event, req.message_id):
                 return outcome(current, [], "locked", qbox_closed=True)
         elif not topic:
+            intents = context(s, actor, channel, 0)["intents"]
+            # Keep the question itself, never an invented answer or a guess at day zero.
+            available = list(events)
+            if stage["act"] == "I":
+                available.extend(timing.REPLAYS)
             event, intent = await critical.box(
-                text, events, context(s, actor, channel, 0)["intents"]
+                text, available, set(intents) | set(timing.QUESTIONS)
             )
+            if event and event not in events:
+                wait_kind, waiting, event = "question", event, ""
+            elif intent and intent not in intents:
+                wait_kind, waiting, intent = "question", intent, ""
     if topic:
         intent = "password"
     elif private:
         event, proof = rec.evidence(s, req, events)
-        if req.forwarded_qbox is None and stage["node"] == "negotiate" and not proof:
-            proposal, word = await critical.pact(text)
-        if not event and req.forwarded_qbox is None and not proposal:
-            event = rec.private_event(text, actor, events)
-        if (
-            event
-            and not proof
-            and event.startswith("next_")
-            and actor == "小满"
-            and "panic" in events
-        ):
+        if req.forwarded_qbox is not None and not event:
+            waiting = deferred.forwarded_question(current, req.forwarded_qbox)
+            if waiting:
+                wait_kind = "forward"
+        if req.forwarded_qbox is None and not event:
+            if actor == "27" and not target:
+                observed = rec.choice_for(text, channel, ["honest", "report_shadow"])
+                if observed and observed not in stage["choices"]:
+                    when = timing.observation(s, observed)
+                    if when == "wait":
+                        wait_kind = observed
+                    elif when in events:
+                        event = when
+            if not (event or wait_kind) and stage["act"] in ("II", "III", "IV"):
+                clips = timing.available_clips(s, actor)
+                later, record = rec.evidence(s, req, clips)
+                if later and not s.state.counts.get(later):
+                    wait_kind, waiting = "vod", record["key"]
+            if not (event or wait_kind) and stage["node"] != "tapping":
+                proposal, word = await critical.pact(text)
+                if actor not in s.state.bound:
+                    if re.search(
+                        "取消暗号|取消约定|暗号作废|别按.{0,8}暗号|不用退了|不用断网了",
+                        text,
+                    ):
+                        if current.pending.pop((actor, "pact", ""), None):
+                            proposal = "cancel"
+                    elif word and "bind_" + actor not in stage["choices"]:
+                        wait_kind, waiting = "pact", word
+            if not (event or wait_kind or proposal):
+                event = rec.private_event(text, actor, events)
+                if not event and stage["act"] != "I":
+                    appeal = rec.private_event(
+                        text, actor, timing.APPEALS.get(actor, ())
+                    )
+                    if (
+                        appeal
+                        and not s.state.counts.get(appeal)
+                        and (
+                            not appeal.startswith("remember_")
+                            or s.state.values["saved"]
+                        )
+                    ):
+                        wait_kind, waiting = "appeal", appeal
+        if event.startswith("next_") and actor == "小满" and "panic" in events:
             event = ""
-        # The words can be clear before the prerequisite clip has been shown.
-        if (
-            not (event or proposal or req.forwarded_qbox)
-            and stage["node"] == "negotiate"
-        ):
-            appeal = {"夜航": "next_夜航", "小满": "together_小满"}.get(actor)
-            if appeal and not s.state.counts.get(appeal):
-                pending_appeal = rec.private_event(text, actor, [appeal])
         if not event and re.search("别开门|不要开门|千万别开", text):
             intent = "warn"
         if re.search("你在哪|去哪了|在哪儿", text):
@@ -362,10 +404,35 @@ async def handle(current, req, *, target="", task=""):
         display(s, context(s, actor, channel, 0), answer)
         return outcome(current, [answer], decision, mutations=mutations, speaker=actor)
 
+    if event and any(
+        x["channel"] == channel and x["text"] == timing.FOLLOWUP["pact"]
+        for x in current.followups
+    ):
+        return outcome(current, [], event, speaker=actor)
+    if wait_kind or proposal == "cancel":
+        if wait_kind:
+            deferred.keep(current, actor, wait_kind, waiting, req.message_id)
+        if wait_kind == "question":
+            current.early_questions[waiting] = len(s.records)
+        decision = {"pact": "no_proof", "appeal": waiting}.get(
+            wait_kind, "pending" if wait_kind else "cancel"
+        )
+        answer = timing.RECEIVED[wait_kind or "cancel"]
+        if private and not timing.private_open(s, actor):
+            return outcome(current, [], decision)
+        display(s, context(s, actor, channel, 0), answer)
+        return outcome(current, [answer], decision, speaker=actor)
+    if event in ("late_honest", "late_honest_credit", "late_shadow"):
+        kind = "honest" if event.startswith("late_honest") else "report_shadow"
+        answer = timing.FOLLOWUP[kind]
+        display(s, context(s, actor, channel, 0), answer)
+        return outcome(current, [answer], kind, speaker=actor)
     if req.forwarded_qbox is not None and private and not event:
         if rec.forwarded_key(s, req) is not None:
             return scripted("irrelevant", "irrelevant")
         return scripted("unverified", "unverified")
+    if event in ("panic", "wake_reply", "wake_clip"):
+        return outcome(current, [], event)
     if event == "open_door":
         return outcome(current, [], event)
     if event in ("offence", "meme"):
@@ -405,12 +472,12 @@ async def handle(current, req, *, target="", task=""):
         if clue and not intent:
             display(s, context(s, actor, channel, 0), clue)
             return outcome(current, [clue], event)
-    if pending_appeal:
-        return scripted("pending", pending_appeal)
     if proposal:
         bind = "bind_" + actor
         if actor in s.state.bound:
             return scripted("unchanged", "bound")
+        if not timing.private_open(s, actor):
+            return outcome(current, [], "silent")
         if bind not in s.stage()["choices"]:
             return scripted("pending", "no_proof")
         if not word:
@@ -532,6 +599,8 @@ async def handle(current, req, *, target="", task=""):
         if choice.startswith("early_"):
             for other in called[1:]:
                 report(current, "also_" + other, req.message_id)
+            report(current, "premature", req.message_id)
+            return outcome(current, [], choice)
         if choice == "paid_action" and plan:
             return outcome(
                 current, [], choice, action="照做", fallback=False, motions_v2_plan=plan
@@ -580,7 +649,7 @@ async def handle(current, req, *, target="", task=""):
         )
     if (
         actor == "27"
-        and s.state.node == "empty"
+        and stage["act"] == "IV"
         and not s.state.values["saved"]
         and not s.state.values["awake"]
         and not proof

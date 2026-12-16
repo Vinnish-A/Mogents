@@ -126,7 +126,7 @@ async def choose(sid: str, choice: str, body: dict | None = None):
             current.drag_started is None or time.monotonic() - current.drag_started < 3
         ):
             raise HTTPException(409, "拖动还没满三秒")
-        if choice in (
+        if choice.startswith(("bind_", "early_")) or choice in (
             "throw_pen",
             "paid_action",
             "drink",
@@ -183,6 +183,12 @@ async def settle(sid: str, receipt: Receipt):
 @router.post("/story/{sid}/{op}")
 async def timer(sid: str, op: str, body: dict | None = None):
     async with locked(sid) as current:
+        if op == "timeout" and (
+            current.session.state.node == "negotiate"
+            or current.session.state.node == "clear"
+            and "IV" in current.session.state.summaries
+        ):
+            return current.view()
         if body and body.get("ticket") and body["ticket"] != current.ticket:
             raise HTTPException(409, "过期的操作")
         if op == "retry":
