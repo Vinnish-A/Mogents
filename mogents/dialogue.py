@@ -291,7 +291,8 @@ def actions_for(current, actor):
 
 def repeated(line, prior):
     def clean(v):
-        return "".join(c for c in v if c.isalnum()).lower()
+        chars = "".join(c for c in v if c.isalnum()).lower()
+        return chars[:1] if len(set(chars)) == 1 else chars
 
     a = clean(line)
     return any(
@@ -454,7 +455,12 @@ async def speak(
                     ),
                     deadline - asyncio.get_running_loop().time(),
                 )
-                if verdict.get("unauthorized") is True:
+                if verdict.get("assumed") is True:
+                    issue = (
+                        verdict.get("reason")
+                        or "删掉没有依据的判断，直接回应他明确说出的内容。"
+                    )
+                elif verdict.get("unauthorized") is True:
                     issue = "对方并没有同意，不能把含混的话当成答应。回应具体话题，意思不明就澄清。"
                 elif verdict.get("ok") is not True:
                     issue = verdict.get("reason") or "意思不符，重新接住对方最后一句。"

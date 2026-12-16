@@ -118,3 +118,8 @@ def test_review_covers_whole_message_and_shared_point_is_not_repeated(
             dialogue.speak(game, "寞寞", "public", message=text, task="晚点再吃")
         )
     assert seen == ["粥还温着呢。等会儿再吃点", "我就喝了小半碗"]
+
+
+def test_acknowledgement_is_not_new_information():
+    assert dialogue.repeated("嗯嗯", ["嗯。"])
+    assert not dialogue.repeated("嗯，外卖还没到", ["嗯。"])
