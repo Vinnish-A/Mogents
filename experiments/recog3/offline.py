@@ -99,7 +99,7 @@ if path := os.getenv("MOMO_TEST_CHOICES"):
     ANSWERS.update(json.loads(Path(path).read_text()))
 
 
-async def classify(data):
+async def classify(data, **_):
     options = data["选项"]
     text = data["玩家的话"]
     label = ANSWERS.get(text, "none")

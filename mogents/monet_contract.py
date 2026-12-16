@@ -74,6 +74,7 @@ class Room:
         self.sid = sid
         self.session = Session(script(), seed=secrets.randbits(63))
         self.memory = {}
+        self.draft = None  # this turn's merged answer, see dialogue.understand
         self.last_react = "none"
         self.replies = {}
         self.recent = deque()

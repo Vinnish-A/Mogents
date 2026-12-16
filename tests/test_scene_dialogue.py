@@ -157,7 +157,6 @@ def test_personal_cards_and_private_roles(room):
     assert "女主播" in args["system_prompt"]
     assert "玩家" in json.loads(args["user_prompt"])["收信人"]
     assert not speaker_issue("27", "dm:27", "小林是你室友？", "是。你认识他？")
-    assert speaker_issue("夜航", "dm:夜航", "看见了吗", "嗯。")
     assert speaker_issue("芝士焗饭", "dm:芝士焗饭", "你先别出门", "你先别出门")
     assert speaker_issue("芝士焗饭", "dm:芝士焗饭", "那天呢", "第868天我还没来")
     assert speaker_issue("寞寞", "public", "小林什么时候走的，哪天？", "不记得了")

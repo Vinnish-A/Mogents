@@ -184,6 +184,7 @@ class MinimalLLMClient:
         max_tokens: int | None = 240,
         json_mode: bool = True,
         disable_thinking: bool = True,
+        effort: str | None = None,
         extra_messages: list[dict[str, str]] | None = None,
     ) -> LLMResponse:
         messages: list[dict[str, str]] = []
@@ -204,6 +205,8 @@ class MinimalLLMClient:
             payload["response_format"] = {"type": "json_object"}
         if disable_thinking:
             payload["thinking"] = {"type": "disabled"}
+        elif effort:
+            payload["reasoning_effort"] = effort
 
         body_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         headers = {

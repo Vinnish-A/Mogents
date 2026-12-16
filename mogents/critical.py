@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import unicodedata
 
 from . import dialogue
@@ -10,6 +11,12 @@ from .monet_contract import context, rules, timing
 OPTIONS = json.loads((dialogue.DATA / "critical.json").read_text())
 MEMES = json.loads((dialogue.DATA / "memes.json").read_text())
 PROMPTS = OPTIONS["prompts"]
+HINTS = OPTIONS["hints"]
+WEIGHTY = re.compile(
+    r"^(honest|report_shadow|remember_|lie_|appeal_|warm_|cold_|together_|panic|open_door|next_|callout_|thousand_)"
+)
+# Laughter, digits, a lone interjection or question marks on the public feed: nobody owes that an answer.
+NOISE = re.compile(r"[\s\d6６哈呵嘿嘻草?？!！。.…~～]+")
 
 
 def understanding(session, text, choice):
@@ -48,7 +55,8 @@ def literal(text, words):
     return next((w for w in words if token and trim(w) == token), "")
 
 
-async def classify(data):
+async def classify(data, *, room=None, speaker=""):
+    """Read the player's line. With a room, the speaker also answers it in the same call."""
     system = PROMPTS["stay" if "accept_high" in data["选项"] else "system"]
     if "open_door" in data["选项"]:
         system += PROMPTS["door"]
@@ -62,6 +70,17 @@ async def classify(data):
         system += PROMPTS["public"]
     if "附加人物" in data:
         system += PROMPTS["people"]
+    if room is not None:
+        options = data["选项"]
+        channel = data["频道"]
+        # Thinking pays where one reading moves the plot: the seat, the box, evidence and persuasion in DMs.
+        weighty = channel in ("tablemate", "qbox") or (
+            channel.startswith("dm:") and any(WEIGHTY.match(k) for k in options)
+        )
+        return await dialogue.understand(
+            room, speaker, channel, data["玩家的话"], system, data,
+            [h for k, h in HINTS.items() if k in options], "low" if weighty else None,
+        )
     return await dialogue.ask(system, data, timeout=2.4)
 
 
@@ -175,14 +194,28 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         选项=options,
         玩家的话=text,
     )
+    # Only the public feed: in a DM or the box a lone "？" reacts to the last line and wants an answer.
+    if not paid and channel == "public" and NOISE.fullmatch(text.strip()):
+        dialogue.pass_on(room, actor, channel, text)
+        return {}
+    # A paid order gets a performance, not a line; everything else is answered in the same call.
+    answer = {} if paid else dict(room=room, speaker=actor)
     try:
-        async with asyncio.timeout(2.4):
-            result = await classify(data)
+        async with asyncio.timeout(2.4 if paid else 10):
+            result = await classify(data, **answer)
         if not isinstance(result, dict) or result.get("choice") not in (
             *options,
             "none",
         ):
             raise ValueError("invalid choice")
+        if answer and result["choice"] == "accept_high":
+            # Staying for good ends the run. The focused reader, without the
+            # speaker's own knowledge, must read it the same way.
+            async with asyncio.timeout(4.8):
+                second = await classify(data)
+            if not isinstance(second, dict) or second.get("choice") != result["choice"]:
+                room.draft = None
+                result = second if isinstance(second, dict) and second.get("choice") in (*options, "none") else {"choice": "none"}
     except Exception as exc:
         dialogue.log.warning(
             "classification unavailable node=%s error=%s", node, type(exc).__name__

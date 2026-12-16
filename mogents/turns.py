@@ -194,6 +194,7 @@ async def play(current, req, *, target="", task=""):
 
 async def handle(current, req, *, target="", task="", post_events):
     s = current.session
+    current.draft = None
     stage = s.stage()
     channel = "public" if req.channel == "perk" else req.channel
     if (
@@ -727,7 +728,7 @@ async def handle(current, req, *, target="", task="", post_events):
     extra = []
     if private and intent == "warn":
         task = (
-            "对方正在阻止你开门。告诉他你听到了，不去开。敲门若还在，要他用积分点个手部动作打断她敲桌，不能谎称已经获救。"
+            "对方正在阻止你开门。告诉他你听到了，不去开，不能谎称已经获救。"
             if s.state.node == "tapping"
             else "承认已经听到对方的提醒，按眼下实际情况回应，别编敲门或获救。"
         )

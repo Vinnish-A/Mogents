@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import unicodedata
 from difflib import SequenceMatcher
 from functools import lru_cache
 from pathlib import Path
@@ -68,7 +69,8 @@ INJECT_RE = re.compile(
 )
 
 
-async def ask(system, data, timeout=4.8, *, speech=False):
+async def ask(system, data, timeout=4.8, *, speech=False, effort=None):
+    """One JSON call. effort None keeps thinking off; "low" lets the model think briefly first."""
     async with (
         asyncio.timeout(timeout),
         SEM,
@@ -79,8 +81,11 @@ async def ask(system, data, timeout=4.8, *, speech=False):
             system_prompt=system,
             user_prompt=json.dumps(data, ensure_ascii=False),
             temperature=0.7 if speech else 0.05,
-            max_tokens=None if speech else 160,
+            # With thinking on, max_tokens would also cut the reasoning and then the line.
+            max_tokens=None if speech or effort else 160,
             json_mode=True,
+            disable_thinking=effort is None,
+            effort=effort,
         )
         result = json.loads(response.content)
         if not isinstance(result, dict):
@@ -224,8 +229,6 @@ def speaker_issue(actor, channel, text, line):
         and re.search("她(?:说|打的|发的|走|的号)|不是她", line)
     ):
         return "小林和芝士都是男生。"
-    if actor == "夜航" and re.search(r"[，。？！、；：,.?!;:\s]", line):
-        return "夜航只应一声，必要时才提醒半句，不打标点。"
     if (
         actor == "芝士焗饭"
         and channel.startswith("dm:")
@@ -246,7 +249,8 @@ def speaker_issue(actor, channel, text, line):
 
 
 SPEAK = (DATA / "speak.md").read_text()
-REVIEW = (DATA / "speech-review.md").read_text()
+UNDERSTAND = (DATA / "understand.md").read_text()
+WRITE = json.loads((DATA / "critical.json").read_text())["prompts"]["写法"]
 
 
 def history_for(session, actor, channel):
@@ -302,7 +306,7 @@ def repeated(line, prior):
     )
 
 
-async def speak(
+def prepare(
     current,
     actor,
     channel,
@@ -310,13 +314,12 @@ async def speak(
     intent="",
     task="",
     action="",
-    name="",
-    record=True,
     evidence=None,
     decision="",
     message=None,
     understood=None,
 ):
+    """Everything one speaker may know when answering the latest message."""
     session = current.session
     node = session.state.node
     ctx = context(session, actor, channel, history_limit=0)
@@ -327,7 +330,9 @@ async def speak(
             history[-1]["内容"] if history and history[-1]["发言人"] == "玩家" else ""
         )
     if leaks_solution(text):
-        text = "玩家在问门牌或门禁，不透露数字。"
+        text = re.sub(r"\d+", "某串数字", unicodedata.normalize("NFKC", text))
+        if leaks_solution(text):
+            text = "玩家在问门牌或门禁，不透露数字。"
     prior = [
         r["line"]["text"] for r in session.dialogue if r["line"].get("actor") == actor
     ]
@@ -351,7 +356,6 @@ async def speak(
         else:
             task = "没有见过可引用的原件，不要编造原话。"
     cast = session.script.tables["cast"]
-    memory_key = actor if channel == "public" else f"{actor}/{channel}"
     system = speech_prompt(
         "你是"
         + actor
@@ -378,7 +382,7 @@ async def speak(
         禁谈=ctx["must_not"],
         对话=conversation_for(history, actor),
         旁听记录=[x for x in history if x["发言人"] not in (actor, "玩家")],
-        记忆=current.memory.get(memory_key, []),
+        记忆=current.memory.get(actor if channel == "public" else f"{actor}/{channel}", []),
         本局行为=actions_for(current, actor),
         判定=decision or intent or "普通交谈",
         可选反应=REACTS,
@@ -412,15 +416,129 @@ async def speak(
     if prior:
         data["你此前最后说过"] = prior[-1]
     data["新消息"] = text
+    data["写法"] = WRITE
+    return dict(
+        system=system, data=data, ctx=ctx, text=text, prior=prior, example=example,
+        index=index, reference=reference, key=key, task=task,
+    )
+
+
+async def understand(current, actor, channel, text, rules_prompt, material, hints, effort):
+    """Classify the player's line and answer it as the speaker in one call.
+
+    The speaker's prompt stays first and byte-stable so the gateway can reuse its
+    prefix; the reading rules, options and hints travel with the turn. The
+    classification goes back to Monet; the answer waits in current.draft for the
+    speak() of this turn. An empty line means the speaker lets this one pass.
+    """
+    p = prepare(current, actor, channel, message=text)
+    data = dict(p["data"])
+    for k, v in material.items():
+        if k not in ("玩家的话", "最近对话", "发送者", "接收者", "频道", "当前场景"):
+            data.setdefault(k, v)
+    data["判断规则"] = rules_prompt
+    if hints:
+        data["补充判断"] = hints
+    for k in ("判定", "玩家这句是什么", "新消息", "写法"):
+        data.pop(k, None)
+    data["玩家的话"] = p["text"]
+    out = await ask(p["system"] + "\n\n" + UNDERSTAND, data, 10, speech=True, effort=effort)
+    line = out.get("line")
+    current.draft = dict(
+        actor=actor,
+        channel=channel,
+        text=text,
+        out=dict(
+            line=tidy(line, actor) if isinstance(line, str) else None,
+            react=out.get("react", "none"),
+            memory=out.get("memory", ""),
+            extra="",
+        ),
+    )
+    return {k: v for k, v in out.items() if k not in ("line", "react", "memory", "extra")}
+
+
+def pass_on(current, actor, channel, text):
+    """The speaker lets contentless chatter go by without a call."""
+    current.draft = dict(
+        actor=actor, channel=channel, text=text,
+        out=dict(line="", react="none", memory="", extra=""),
+    )
+
+
+SPACE = re.compile(r"(?<=[\u4e00-\u9fa5]) +(?=[\u4e00-\u9fa5])")
+
+
+def tidy(line, actor):
+    """Typing habits, not content. 夜航 says half a sentence and never punctuates,
+    芝士焗饭 types half-width ? and ..., 小满 full-width ？, nobody spaces between Chinese characters."""
+    line = line.strip()
+    if actor == "夜航":
+        first = next((x for x in re.split(r"[，。？！、；：,.?!;:\s…~～]+", line) if x), "")
+        return first
+    if actor == "芝士焗饭":
+        line = re.sub(r"…+|。。。+", "...", line).replace("？", "?")
+        line = re.sub(r"\.{3,}[。.，,]*", "...", line)
+    if actor == "小满":
+        line = line.replace("?", "？")
+    return SPACE.sub("，", line)
+
+
+# Decisions whose task only describes the tone the merged answer already took.
+SOFT = {"meme": "轻轻接一下这个梗，不照抄。", "offence": "对刚才的嘲弄表示不适，不跟着起哄。"}
+
+
+async def speak(
+    current,
+    actor,
+    channel,
+    *,
+    intent="",
+    task="",
+    action="",
+    name="",
+    record=True,
+    evidence=None,
+    decision="",
+    message=None,
+    understood=None,
+):
+    session = current.session
+    node = session.state.node
+    p = prepare(
+        current, actor, channel, intent=intent, task=task, action=action,
+        evidence=evidence, decision=decision, message=message, understood=understood,
+    )
+    system, data, ctx, text, prior = p["system"], p["data"], p["ctx"], p["text"], p["prior"]
+    example, reference, key, task = p["example"], p["reference"], p["key"], p["task"]
+    memory_key = actor if channel == "public" else f"{actor}/{channel}"
+    draft = current.draft
+    if (
+        draft
+        and (draft["actor"], draft["channel"]) == (actor, channel)
+        and draft["text"] == (message if message is not None else text)
+        and (not task or SOFT.get(decision) == task)
+        and not example
+        and not reference
+        and not evidence
+    ):
+        current.draft = None
+        draft = dict(draft["out"], action=action)
+        if draft["line"] == "":
+            return dict(line="", react="none", action=action, memory="", silent=True)
+    else:
+        draft = None
     reason = "未生成"
     deadline = asyncio.get_running_loop().time() + 9
     for attempt in range(3):
         try:
-            out = await ask(
-                system, data, deadline - asyncio.get_running_loop().time(), speech=True
-            )
+            if draft:
+                out, draft = draft, None
+            else:
+                out = await ask(
+                    system, data, deadline - asyncio.get_running_loop().time(), speech=True
+                )
             # Keep optional story material separate from the player's answer.
-            # Validate, review and store exactly what the player will hear.
             extra = out.get("extra")
             if (
                 (task or example)
@@ -432,6 +550,8 @@ async def speak(
                 reply = out["line"].strip()
                 separator = "" if reply.endswith(("。", "！", "？", "!", "?")) else "。"
                 out["line"] = reply + separator + extra.strip()
+            if isinstance(out.get("line"), str):
+                out["line"] = tidy(out["line"], actor)
             issue = invalid_line(out, session, name, text, action, reference=reference)
             if not issue:
                 line = out["line"].strip()
@@ -452,29 +572,6 @@ async def speak(
                     x["text"] in (line, extra) for x in ctx["examples"]
                 ):
                     issue = "不能照搬给定要点，请用你自己的话。"
-            if not issue:
-                verdict = await ask(
-                    REVIEW,
-                    dict(
-                        角色设定=ctx["card"] or cast.get(actor, actor),
-                        本轮={
-                            key: value
-                            for key, value in data.items()
-                            if key not in ("旁听记录", "重写", "本局行为", "可选反应")
-                        },
-                        候选台词=line,
-                    ),
-                    deadline - asyncio.get_running_loop().time(),
-                )
-                if verdict.get("assumed") is True:
-                    issue = (
-                        verdict.get("reason")
-                        or "删掉没有依据的判断，直接回应他明确说出的内容。"
-                    )
-                elif verdict.get("unauthorized") is True:
-                    issue = "对方并没有同意，不能把含混的话当成答应。回应具体话题，意思不明就澄清。"
-                elif verdict.get("ok") is not True:
-                    issue = verdict.get("reason") or "意思不符，重新接住对方最后一句。"
             if issue:
                 reason = "validation"
                 data["重写"] = dict(上次=out.get("line", ""), 原因=issue)
@@ -485,7 +582,7 @@ async def speak(
             if actor != "寞寞" or node in session.script.tables["no_reaction"]:
                 out["react"] = "none"
             if record:
-                display(session, ctx, line, index, example["facts"] if example else [])
+                display(session, ctx, line, p["index"], example["facts"] if example else [])
                 if out["memory"] and not evidence:
                     current.memory[memory_key] = (
                         current.memory.get(memory_key, []) + [out["memory"]]

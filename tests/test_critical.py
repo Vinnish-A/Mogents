@@ -304,6 +304,8 @@ def test_unclear_consent_does_not_reverse_or_spend_a_round(room, monkeypatch, ch
     ask = AsyncMock(
         side_effect=[
             dict(choice=choice, confidence="low"),
+            # A commitment is read twice: the answering call and the focused reader.
+            dict(choice="accept_high"),
             dict(choice="accept_high"),
         ]
     )
@@ -312,3 +314,14 @@ def test_unclear_consent_does_not_reverse_or_spend_a_round(room, monkeypatch, ch
     assert r.session.state.node == "stay1"
     assert send(r, "我愿意", "public")["decision"] == "accept"
     assert r.session.state.node == "diary"
+
+
+def test_commitment_needs_the_focused_reader(room, monkeypatch):
+    r = Room("ironic")
+    prepare(r, "stay1")
+    ask = AsyncMock(side_effect=[dict(choice="accept_high"), dict(choice="evade")])
+    monkeypatch.setattr(critical, "classify", ask)
+    r.draft = None
+    out = send(r, "好啊，我当然愿意永远陪你写作业呢，呵呵")
+    assert out["decision"] != "accept" and not r.session.state.values["signed"]
+    assert ask.call_args_list[0].kwargs and not ask.call_args_list[1].kwargs
