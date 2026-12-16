@@ -180,15 +180,13 @@ def test_forwarded_evidence_is_not_a_player_memory(tmp_path, monkeypatch):
     "line", ["行 我扔了", "行。好。嗯。", "那好吧……", "笔扔出去了"]
 )
 def test_rewrite_before_throw(line):
-    assert dialogue.context_issue(line, None, "", "thrown")
+    assert dialogue.context_issue(line, None, "", pending_throw=True)
     assert not dialogue.context_issue(
-        "你、我都看见了，别急；再等等。", None, "", "thrown"
+        "你、我都看见了，别急；再等等。", None, "", pending_throw=True
     )
 
 
 def test_evidence_is_not_a_license_to_invent_dates():
-    assert dialogue.context_issue("两年前那条留言", "655:exam", "", "negotiate")
-    assert not dialogue.context_issue(
-        "我两年前就说过今年要考。", "655:exam", "", "negotiate"
-    )
-    assert dialogue.context_issue("那场试播我讲了故事", None, "ask_hidden", "archive")
+    assert dialogue.context_issue("两年前那条留言", "655:exam", "")
+    assert not dialogue.context_issue("我两年前就说过今年要考。", "655:exam", "")
+    assert dialogue.context_issue("那场试播我讲了故事", None, "ask_hidden")

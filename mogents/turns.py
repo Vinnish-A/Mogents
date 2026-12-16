@@ -253,12 +253,15 @@ async def handle(current, req, *, target="", task="", post_events):
         stage["node"] == "tapping" and req.paid and req.channel in ("public", "perk")
     )
 
+    understood = None
+
     async def answer(decision, point, *, who=None, dest=None, **extra):
         result = await d.speak(
             current,
             who or actor,
             dest or channel,
             task=point,
+            understood=understood,
             message=text,
             decision=decision,
             evidence=req.forwarded_qbox or None,
@@ -305,12 +308,35 @@ async def handle(current, req, *, target="", task="", post_events):
     elif not ordered and req.forwarded_qbox is None and not literal:
         result = await critical.decide(current, actor, channel, text, events)
     selected = result.get("choice", "")
+    reading = result.get("topic", selected)
+    if reading in ("propose_signal", "pact"):
+        current.proposed_words[channel] = result.get("word", "")
+    if reading == "cancel":
+        current.proposed_words.pop(channel, None)
+    proposal_word = current.proposed_words.get(channel)
+    # Hearing a proposed phrase gives the speaker context, never a signature.
+    # Only Monet-bound words in 'active' can cause departures below.
+    heard = literal or (proposal_word and critical.literal(text, [proposal_word]))
+    if heard:
+        reading = "signal" if literal == "救我" else "codeword"
+    understood = critical.understanding(s, text, reading)
+    # The current stage can be visible before its settlement receipt arrives.
+    opening = [
+        x["text"]
+        for x in stage_lines(current)
+        if x["channel"] == channel and x["speaker"] == actor
+    ]
+    if opening and not s.state.active:
+        understood["本场你已说过"] = opening
+    if heard or result.get("word"):
+        understood["口令原文"] = heard or result["word"]
+        if private:
+            understood["双方已立约"] = actor in s.state.bound
+    if result.get("address"):
+        understood["在叫谁"] = result["address"]
     if channel == "tablemate" and selected == "clarify":
         report(current, "", req.message_id, line)
-        return await answer(
-            "clarify",
-            "直接接他这句话，不要再邀请或追问。他如果说要走就承认已经听到了。",
-        )
+        return await answer("clarify", "")
     if tapping:
         kind = selected or "unknown"
         choice = {"drink": "drink", "throw_pen": "throw_pen"}.get(kind, "paid_action")
@@ -490,6 +516,7 @@ async def handle(current, req, *, target="", task="", post_events):
                     who,
                     dest,
                     decision=event,
+                    understood=understood,
                     message=text,
                     task=s.script.tables["audience"][who],
                 )
@@ -646,17 +673,7 @@ async def handle(current, req, *, target="", task="", post_events):
                 current, [], choice, action="照做", fallback=False, motions_v2_plan=plan
             )
         if choice in ("evade", "accept"):
-            if choice == "accept":
-                point = "他刚刚明确答应留下。只回应这份承诺，不要再询问。"
-            elif s.state.node == "automatic":
-                point = (
-                    "他已经连续三轮没回答。你将他的沉默当成默许，不能说他亲口答应了。"
-                )
-            else:
-                point = (
-                    "先接住他具体说的内容。他还没作决定，表达你仍在等他，别替他回答。"
-                )
-            out = await answer(choice, point)
+            out = await answer(choice, "")
             current.reaction = (
                 s.state.node,
                 [dict(speaker=actor, channel=channel, text=t) for t in out["reply"]],
@@ -727,8 +744,6 @@ async def handle(current, req, *, target="", task="", post_events):
         if dm["line"]:
             extra.append(dict(speaker="27", channel="dm:27", text=dm["line"]))
     ctx = context(s, actor, channel, history_limit=0)
-    if s.state.node in ("pen", "called", "lit", "ready"):
-        task = "你正在等玩家还笔。他喊的常驻名字是他呼叫的对象，不是他的名字。不要代替常驻回应，不要擅自确认有人退网。"
     if event in ("probe", "anger", "slip"):
         task = {
             "probe": "他在试探你。冷静地反问，或黏人地挽留他，不编造新的往事。",
@@ -764,6 +779,8 @@ async def handle(current, req, *, target="", task="", post_events):
         task=task,
         evidence=({**proof, **(req.forwarded_qbox or {})} if proof else None),
         decision=choice or event or intent or "chat",
+        message=text,
+        understood=understood,
         action=action,
         name=req.player_name,
     )

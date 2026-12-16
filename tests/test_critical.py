@@ -1,4 +1,5 @@
 import asyncio
+import json
 from unittest.mock import AsyncMock
 
 import pytest
@@ -28,14 +29,14 @@ def test_refusal_from_classifier(room, text):
     prepare(r, "stay1")
     assert send(r, text)["decision"] == "tablemate_kick"
     assert r.session.state.node == "kick"
-    room[1].chat.assert_not_called()
+    room[1].chat.assert_called()
 
 
 def test_three_turns_include_timeout_and_duplicate(room):
     r = Room("pause")
     prepare(r, "stay1")
     a = send(r, "嗯", message_id="same")
-    assert not a["reply"]
+    assert a["reply"] and not r.session.state.values["signed"]
     assert send(r, "嗯", message_id="same") == a
     assert r.session.state.node == "stay2"
     r.apply(dict(op="timeout", elapsed=30))
@@ -48,7 +49,7 @@ def test_three_turns_include_timeout_and_duplicate(room):
 @pytest.mark.parametrize(
     "answer", [{"choice": "accept"}, {"choice": "offence"}, {"choice": ["pact"]}, {}]
 )
-def test_model_cannot_force_commitment(monkeypatch, answer):
+def test_model_cannot_force_commitment(room, monkeypatch, answer):
     r = Room("bad")
     prepare(r, "stay1")
     monkeypatch.setattr(critical, "classify", AsyncMock(return_value=answer))
@@ -78,7 +79,9 @@ def test_unrelated_and_forged_are_distinct(room):
     old = r.session.state.values["trust27"]
     genuine = send(r, "转发", "dm:27", forwarded_qbox=dict(q=q, a=a))
     assert genuine["decision"] == "irrelevant"
-    assert "说明不了" in genuine["reply"][0]
+    assert (
+        a == json.loads(room[1].chat.call_args.kwargs["user_prompt"])["证据原文"]["a"]
+    )
     forged = send(r, "转发", "dm:27", forwarded_qbox=dict(q=q, a=a + "呀"))
     assert forged["decision"] == "unverified"
     assert old == r.session.state.values["trust27"]
@@ -91,15 +94,21 @@ def test_missing_proof_cannot_bind(room, actor):
     out = send(r, "我在公屏说“今天雨好大”，你看到就立刻关网页，好吗", "dm:" + actor)
     assert out["decision"] == "no_proof"
     assert not r.signals and not r.session.state.bound
-    assert "再答复你" in out["reply"][0] and r.pending
-    room[1].chat.assert_not_called()
+    assert (
+        r.pending
+        and "尚未同意"
+        in json.loads(room[1].chat.call_args.kwargs["user_prompt"])["此刻"]
+    )
+    room[1].chat.assert_called()
 
 
 @pytest.mark.parametrize(
     "confidence,action,word",
     [("low", "exit", "雨"), ("high", "stay", "雨"), ("high", "exit", "雪")],
 )
-def test_pact_from_model_must_quote_actual_words(monkeypatch, confidence, action, word):
+def test_pact_from_model_must_quote_actual_words(
+    room, monkeypatch, confidence, action, word
+):
     from experiments.recog3.bench import setup
 
     r = setup("pact")
@@ -151,11 +160,11 @@ def test_old_pen_uses_original_answer(room):
         r.session.apply(cmd)
     out = send(r, "这支笔还能写字吗", "qbox")
     assert out["reply"] == [r.session.state.qa["old_pen"]]
-    room[1].chat.assert_not_called()
+    room[1].chat.assert_called()
 
 
 @pytest.mark.parametrize("round_no", [1, 2, 3])
-def test_refusal_at_any_round(monkeypatch, round_no):
+def test_refusal_at_any_round(room, monkeypatch, round_no):
     r = Room("rounds")
     prepare(r, "stay1")
     for i in range(round_no - 1):
@@ -174,7 +183,7 @@ def test_refusal_at_any_round(monkeypatch, round_no):
 @pytest.mark.parametrize(
     "kind,target", [("throw_pen", "笔"), ("throw_object", "笔筒"), ("unknown", "")]
 )
-def test_tap(monkeypatch, kind, target):
+def test_tap(room, monkeypatch, kind, target):
     from .test_reasoning_player import before
 
     r = before("tapping")

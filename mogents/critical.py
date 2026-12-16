@@ -12,6 +12,23 @@ MEMES = json.loads((dialogue.DATA / "memes.json").read_text())
 PROMPTS = OPTIONS["prompts"]
 
 
+def understanding(session, text, choice):
+    labels = session.script.tables["speech_decisions"]
+    hints = {}
+    for word in sorted(MEMES, key=len, reverse=True):
+        if (
+            not word.startswith("_")
+            and word in text
+            and (len(word) > 1 or word == text)
+            and not any(word in w for w in hints)
+        ):
+            hints[word] = MEMES[word]
+    result = {"意图": labels.get(choice, choice or "日常交谈")}
+    if hints:
+        result["可能用到的梗"] = hints
+    return result
+
+
 def literal(text, words):
     def trim(value):
         value = value.strip()
@@ -31,6 +48,8 @@ async def classify(data):
         system += PROMPTS["door"]
     if "pact" in data["选项"]:
         system += PROMPTS["agreement"]
+    if "pact" in data["选项"] or "propose_signal" in data["选项"]:
+        system += PROMPTS["quotation"]
     if "throw_object" in data["选项"]:
         system = PROMPTS["tap"]
     if "offence" in data["选项"]:
@@ -63,11 +82,14 @@ async def decide(room, actor, channel, text, events, *, paid=False):
     elif stay:
         info["规则"] = PROMPTS["规则"]
         add("stay")
+        add("signal", {"propose_signal"})
         if not text:
             return {"choice": "evade"}
     elif signal:
         add("signal")
-        info["场景"]="公屏里点名夜航、27、小满或芝士再求救仍是呼救。名字是呼救对象，不是玩家名。"
+        info["场景"] = (
+            "公屏里点名夜航、27、小满或芝士再求救仍是呼救。名字是呼救对象，不是玩家名。"
+        )
     elif channel.startswith("replay:"):
         add("replay", ["dm_" + channel.split(":")[1]])
     else:
@@ -120,6 +142,8 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         if channel in ("public", "qbox") and stage["act"] == "IV":
             info["附加人物"] = True
         info["常驻"] = list(rules.RESIDENTS)
+    if channel == "public" and not paid and stage["act"] == "I":
+        add("signal", {"propose_signal"})
     if not options or not text:
         return {}
     history = [
@@ -159,6 +183,15 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         )
         return {"choice": "clarify" if stay else "signal" if signal else ""}
     choice = result["choice"]
+    if choice == "propose_signal":
+        word = result.get("word")
+        return {
+            "choice": "evade" if stay else choice,
+            "topic": choice,
+            "word": word
+            if isinstance(word, str) and word.strip() and word in text
+            else "",
+        }
     if stay:
         if choice == "accept_high":
             return {"choice": "accept"}

@@ -15,7 +15,7 @@ from . import usage
 from .config import load_llm_config
 from .corpus_hook import PROFANITY
 from .llm_client import MinimalLLMClient
-from .monet_contract import context, display, world
+from .monet_contract import context, display, rules, world
 from .questions import leaks_solution
 from .voice import speech_prompt
 
@@ -117,7 +117,7 @@ OBEY = re.compile(
 
 def invalid_line(out, session, name, text, action):
     if (
-        set(out) != {"line", "react", "memory", "action"}
+        not {"line", "react", "memory", "action"} <= out.keys()
         or out["react"] not in REACTS
         or not isinstance(out["memory"], str)
     ):
@@ -146,8 +146,8 @@ def invalid_line(out, session, name, text, action):
     return ""
 
 
-def context_issue(line, evidence, intent, node):
-    if node == "thrown" and re.search(
+def context_issue(line, evidence, intent, pending_throw=False):
+    if pending_throw and re.search(
         "扔(?:出去|掉|完)?了|笔.{0,4}(?:滚|落)|接住|归谁|就是谁的", line
     ):
         return "笔还在你手里，只回应他的请求。"
@@ -264,6 +264,12 @@ def history_for(session, actor, channel):
     ]
 
 
+def conversation_for(history, actor):
+    # The full visible transcript also contains crowd chatter and earlier acts.
+    # Keep the player's direct thread distinct from what was merely overheard.
+    return [x for x in history if x["发言人"] in ("玩家", actor)]
+
+
 def actions_for(current, actor):
     s = current.session
     actions = []
@@ -309,6 +315,7 @@ async def speak(
     decision="",
     message=None,
     reference=None,
+    understood=None,
 ):
     session = current.session
     node = session.state.node
@@ -365,8 +372,8 @@ async def speak(
         ],
         只能暗示=[ctx["facts"][k] for k in ctx["may_hint"]],
         禁谈=ctx["must_not"],
-        对话=history,
-        新消息=text,
+        对话=conversation_for(history, actor),
+        旁听记录=[x for x in history if x["发言人"] not in (actor, "玩家")],
         记忆=current.memory.get(memory_key, []),
         本局行为=actions_for(current, actor),
         判定=decision or intent or "普通交谈",
@@ -374,6 +381,12 @@ async def speak(
         动作决定=action,
         此刻=task,
     )
+    meaning = session.script.tables["speech_decisions"]
+    data["玩家这句是什么"] = understood or dict(
+        意图=meaning.get(decision or intent, decision or intent or "交谈")
+    )
+    data["判定"] = meaning.get(decision, data["判定"])
+    data.update(rules.speech_context(session, actor, channel))
     if reference:
         data["原文引用"] = reference
     if actor in current.signals:
@@ -385,138 +398,74 @@ async def speak(
             已退网=actor in current.exited,
             关系=ctx["tier"],
         )
-        if actor not in session.state.bound:
-            data["约束"] = "没有达成约定，不能承诺退网或谎称已约好。"
     if example:
         data["要表达的意思"] = example["text"]
-    if node in ("pen", "lit", "called", "ready") and actor == "寞寞":
-        data["笔"] = (
-            "笔掉在外面，还没还到你手里。现在没有在问他是否留下。被喊名字的是观众，退网的是观众，不是你。"
-        )
-    if channel == "tablemate" and decision not in ("allow", "deny"):
-        data["同桌"] = (
-            "你已问过他要不要一直留下。严禁重复邀约或索要承诺。用一句陈述句直接接他刚说的内容，不提天天陪伴。"
-        )
-        data["已问过"] = "你愿意一直留下来做我的同桌吗？"
-    if task:
-        data["此刻"] = task
-    if node == "rooster":
-        data["眼前"] = "直播间还在安静自习，没有发生新的事。"
-    elif actor == "寞寞" and (moment := session.script.tables["moments"].get(node)):
-        data["眼前"] = moment
-    if actor == "寞寞" and node in ("drop_pen", "pen_wait") and "laugh" in session.path:
-        data["刚才"] = "刚才新人花了积分，点的动作做不了，你就换成了捧腹大笑。"
-    if channel.startswith("dm:"):
-        data["收信人"] = "正在和你私聊的玩家。你回话时用“你”称呼玩家。"
-        if (
-            actor == "芝士焗饭"
-            and node
-            in (
-                "drink",
-                "interrupt",
-                "thrown",
-                "focus",
-                "window",
-                "empty",
-                "back",
-                "negotiate",
-            )
-            and session.state.values.get("saved")
-        ):
-            data["门外"] = (
-                "刚才被敲门的是你，敲门声已经停了。玩家劝你待在屋里，他那边没有人敲门。"
-            )
-    if actor == "27":
-        data["室友"] = (
-            "小林是男生，失联五个多月了。你看见的只是他的账号，不能断定发消息的是他。"
-        )
-        if node == "compare":
-            data["眼前"] = session.script.tables["moments"]["screenshot"]
-    if actor == "提问箱":
-        data["来源"] = (
-            "你只能确认已知的事。生日和具体日期没写明就不透露，不猜日期，也不借其他人的名义作证。"
-        )
-    if (
-        actor in session.script.tables["views"]
-        and session.stage()["act"] == "IV"
-        and (node == "empty" or "椅子" in text)
-    ):
-        data["你的画面"] = session.script.tables["views"][actor]
-    if channel == "tablemate":
-        data["第一幕"] = (
-            "新人当时没有还笔。"
-            if session.state.values["unreturned"]
-            else "新人当时已经还了笔。"
-        )
-        data["现在"] = (
-            "他已经拒绝了，你决定把他踢出去，不再问他留不留。"
-            if decision == "tablemate_kick"
-            else "按他本轮的回答接话，不要替他说愿意。"
-        )
-    if actor in ("27", "夜航", "小满", "芝士焗饭"):
-        data["身份"] = (
-            "你是看直播的观众，镜头和桌上的东西属于寞寞。提问箱里的问答一直能回看。如果对方转给你问答，记得回答者是寞寞。"
-        )
-    if actor == "芝士焗饭":
-        data["身份"] = (
-            "你从第一天就在这里看直播。开播的人一直是寞寞。你收到的提问箱回复也是她写的。"
-        )
-    if actor == "芝士焗饭" and node == "tapping":
-        data["门外"] = "有人在敲你家的门，玩家在帮你。"
-    if actor == "芝士焗饭" and node in ("delivery", "downstairs"):
-        data["眼前"] = session.script.tables["moments"][node]
     key = evidence.get("key") if evidence else None
     if evidence:
         data["证据原文"] = evidence
     if key in session.script.tables["subjects"]:
         data["证据含义"] = session.script.tables["subjects"][key]
-    if decision == "death":
-        data["实际结局"] = (
-            "玩家已遇害。只能用本人视角留下最后一条私信，不要假设自己已退网或玩家曾发信号。"
-        )
     if prior:
         data["你此前最后说过"] = prior[-1]
+    data["新消息"] = text
     reason = "未生成"
-    deadline = asyncio.get_running_loop().time() + 11
+    deadline = asyncio.get_running_loop().time() + 9
     for attempt in range(3):
         try:
             out = await ask(
                 system, data, deadline - asyncio.get_running_loop().time(), speech=True
             )
+            # Keep optional story material separate from the player's answer.
+            # Validate, review and store exactly what the player will hear.
+            extra = out.get("extra")
+            if (
+                (task or example)
+                and extra
+                and out.get("line")
+                and not repeated(extra, prior)
+                and not any(extra.strip() in old for old in prior)
+            ):
+                reply = out["line"].strip()
+                separator = "" if reply.endswith(("。", "！", "？", "!", "?")) else "。"
+                out["line"] = reply + separator + extra.strip()
             issue = invalid_line(out, session, name, text, action)
             if not issue:
                 line = out["line"].strip()
-                issue = context_issue(line, key, intent, node) or speaker_issue(
-                    actor, channel, text, line
-                )
-                if (
-                    channel == "tablemate"
-                    and decision in ("tablemate_kick", "evade", "accept", "clarify")
-                    and any(mark in line for mark in ("？", "?"))
-                ):
-                    issue = "只作回应，禁止继续提问。"
+                issue = context_issue(
+                    line, key, intent, decision == "throw_pen"
+                ) or speaker_issue(actor, channel, text, line)
                 if repeated(line, prior):
                     issue = "和你之前的发言相同或太接近，换一个具体角度。"
-                if line == task or any(line == x["text"] for x in ctx["examples"]):
+                if line == task or any(
+                    x["text"] in (line, extra) for x in ctx["examples"]
+                ):
                     issue = "不能照搬给定要点，请用你自己的话。"
             if not issue:
                 verdict = await ask(
                     REVIEW,
                     dict(
                         角色设定=ctx["card"] or cast.get(actor, actor),
-                        本轮=data,
+                        本轮={
+                            key: value
+                            for key, value in data.items()
+                            if key not in ("旁听记录", "重写", "本局行为", "可选反应")
+                        },
                         候选台词=line,
                     ),
                     deadline - asyncio.get_running_loop().time(),
                 )
-                if verdict.get("ok") is not True:
+                if verdict.get("unauthorized") is True:
+                    issue = "对方并没有同意，不能把含混的话当成答应。回应具体话题，意思不明就澄清。"
+                elif verdict.get("ok") is not True:
                     issue = verdict.get("reason") or "意思不符，重新接住对方最后一句。"
             if issue:
                 reason = "validation"
                 data["重写"] = dict(上次=out.get("line", ""), 原因=issue)
                 continue
-            out["line"] = line
-            if actor != "寞寞" or node == "empty":
+            out = dict(
+                line=line, react=out["react"], action=action, memory=out["memory"]
+            )
+            if actor != "寞寞" or node in session.script.tables["no_reaction"]:
                 out["react"] = "none"
             if record:
                 display(session, ctx, line, index, example["facts"] if example else [])

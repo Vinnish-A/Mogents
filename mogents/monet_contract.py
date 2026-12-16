@@ -90,6 +90,7 @@ class Room:
         self.reaction=None
         self.last_words={}
 
+        self.proposed_words = {}
         self.signals = {}
         self.called = []
         self.left_at = None
@@ -464,6 +465,7 @@ class Room:
                 answered=self.answered,
                 early_questions=self.early_questions,
                 signals=self.signals,
+                proposed_words=self.proposed_words,
                 comforted27=self.comforted27,
                 results=self.results,
                 called=self.called,
@@ -492,6 +494,7 @@ class Room:
         self.early_questions = meta["early_questions"]
         for item in meta["pending"]:
             keep(self, **item)
+        self.proposed_words = meta.get("proposed_words", {})
         self.signals = meta["signals"]
         self.called = meta["called"]
         self.memory, self.probe, self.landed = (

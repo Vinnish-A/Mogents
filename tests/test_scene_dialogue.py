@@ -18,7 +18,7 @@ def test_mixed_question_and_no_cross_channel_memory(room):
     submit(client, "小林是你室友吗", "dm:27")
     prompt = model.chat.call_args.kwargs
     assert "三月十七" not in prompt["user_prompt"]
-    assert "男室友" in prompt["system_prompt"]
+    assert "男室友" in prompt["user_prompt"]
 
 
 def test_named_viewer_and_no_repeated_reaction(room):
@@ -120,12 +120,17 @@ def test_returned_pen_is_in_tablemate_context(room):
     prepare(r, "stay1")
     asyncio.run(dialogue.speak(r, "寞寞", "tablemate"))
     data = json.loads(model.chat.call_args.kwargs["user_prompt"])
-    assert "已经还" in data["第一幕"]
+    assert "他还了笔" in data["第一幕"]
 
 
 def test_opening_responses_follow_the_insert(room):
     client, model = room
     r = current(SID)
+    model.chat.side_effect = [
+        speech("都多少年的梗啦"),
+        speech("别乱说啊"),
+        speech("别闹了"),
+    ]
     for text, actor in [
         ("鸡你太美 666666", "芝士焗饭"),
         ("你是AI吧", "小满"),
