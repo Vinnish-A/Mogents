@@ -24,6 +24,12 @@ def understanding(session, text, choice):
         ):
             hints[word] = MEMES[word]
     result = {"意图": labels.get(choice, choice or "日常交谈")}
+    if choice in ("propose_signal", "codeword"):
+        result.update(
+            发送者="玩家",
+            执行退网的人="被呼叫的观众",
+            主播="旁听，只知道公屏有人在传暗号",
+        )
     if hints:
         result["可能用到的梗"] = hints
     return result
