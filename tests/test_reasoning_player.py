@@ -42,11 +42,15 @@ def test_reasoning_player(room, step, expected, ch, text):
         assert result["decision"] == "paid_action"
         assert result["action"] == "照做"
         assert not result["fallback"]
-        assert result["motions_v2_plan"]["requested_action"]["clip_name"] == "stretch"
         assert s.state.node == ("interrupt" if expected == "tapping" else "paid_action")
         if expected == "tapping":
             assert s.state.values["saved"]
-        room[1].chat.assert_not_called()
+        room[1].chat.assert_called_once()
+        assert r.reaction[1][0]["speaker"] == "芝士焗饭"
+        assert r.reaction[1][0]["channel"] == (
+            "dm:芝士焗饭" if expected == "tapping" else "public"
+        )
+        assert result["motions_v2_plan"]["requested_action"]["clip_name"] == "stretch"
         return
     result = send(r, text, ch)
     if expected == "bind_27":

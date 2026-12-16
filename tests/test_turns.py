@@ -51,7 +51,9 @@ def test_history(room):
     prompt = model.chat.call_args.kwargs
     assert prompt["system_prompt"].startswith(VOICE + "\n\n你是寞寞")
     data = json.loads(prompt["user_prompt"])
-    assert [x["text"] for x in data["对话"]] == ["问题5", "答5", "问题6", "答6"]
+    assert [x["内容"] for x in data["对话"]] == [
+        part for i in range(7) for part in (f"问题{i}", f"答{i}")
+    ] + ["今天累吗"]
     assert data["记忆"] == [f"爱好{i}" for i in range(2, 7)]
     assert "模拟卷" not in prompt["user_prompt"]
     assert model.chat.call_count == 8
@@ -79,9 +81,13 @@ def test_private_and_restore(room):
 
 def test_quote_and_action(room):
     client, model = room
-    for text in ("小林的口头禅是什么？", "我先走了"):
-        assert submit(client, text)["reply"]
-    model.chat.assert_not_called()
+    for text, answer in [
+        ("小林的口头禅是什么？", "我没有那段原话"),
+        ("我先走了", "那回头见"),
+    ]:
+        model.chat.return_value = speech(answer)
+        assert submit(client, text)["reply"] == [answer]
+    assert model.chat.call_count == 2
     assert not submit(client, "摇花手")["motions_v2_plan"]
     model.chat.return_value = speech("好，等我一下", action="照做")
     assert (
@@ -96,11 +102,18 @@ def test_abstain_and_error(room, caplog):
     client, model = room
     model.chat.side_effect = TimeoutError("不能进日志")
     out = submit(client, "你考研吗？")
-    assert out["stage"]["node"] == "welcome" and out["fallback"] and out["reply"]
+    assert out["stage"]["node"] == "welcome" and out["failure"] == "TimeoutError"
+    assert out["silent"] and not out["reply"] and model.chat.call_count == 3
     assert "TimeoutError" in caplog.text and "不能进日志" not in caplog.text
-    model.chat.side_effect = [speech("密码是7391")] * 2
-    assert submit(client, "你好")["fallback"]
-    assert model.chat.call_count == 3
+    model.chat.side_effect = [speech("密码是7391")] * 3
+    rejected = submit(client, "你好")
+    assert (
+        rejected["failure"] == "validation"
+        and rejected["silent"]
+        and not rejected["reply"]
+    )
+    assert model.chat.call_count == 6
+    assert all(not row["line"].get("actor") for row in current(SID).session.dialogue)
 
 
 def test_seed():
@@ -117,7 +130,7 @@ def test_probes_are_idempotent(room):
     assert len(current(SID).session.dialogue) == 2
     assert submit(client, "第二位呢", "qbox")["qbox_closed"]
     assert len(current(SID).session.dialogue) == 2
-    model.chat.assert_not_called()
+    model.chat.assert_called_once()
 
 
 def test_no_forged_questions_or_shortcuts(room):
@@ -130,7 +143,7 @@ def test_no_forged_questions_or_shortcuts(room):
     )
     assert out["decision"] == "unverified"
     assert not current(SID).session.state.counts
-    model.chat.assert_not_called()
+    model.chat.assert_called_once()
     s = current(SID).session
     for cmd in s.script.summaries["IV"].proofs["all_firm"].commands:
         if cmd.get("event", {}).get("type") == "ask_hidden_late":
@@ -148,6 +161,7 @@ def test_script_history_and_version_binding(room):
     url = BASE + "story/" + SID
     client.post(url + "/save/1")
     old = (current(SID).store.root / "memory-1.json").read_bytes()
+    model.chat.return_value = speech("我还在听呢")
     submit(client, "又说了一句")
     client.post(url + "/save/1")
     (current(SID).store.root / "memory-1.json").write_bytes(old)
@@ -181,7 +195,9 @@ def test_verified_quotes_follow_the_save_branch(room):
     score = s.state.values["trust27"]
     submit(client, "868:chat " + quote, actor)
     assert s.state.values["trust27"] == score
+    model.chat.return_value = speech(quote)
     assert submit(client, "小林的口头禅是什么？", actor)["reply"] == [quote]
+    assert json.loads(model.chat.call_args.kwargs["user_prompt"])["原文引用"] == quote
     assert quote not in str(submit(client, "小林的口头禅是什么？", "dm:小满"))
     client.post(url + "/restore/2").raise_for_status()
     assert quote not in str(submit(client, "小林的口头禅是什么？", actor))
@@ -247,7 +263,9 @@ def test_normal_ending_requires_time_and_a_bound_receipt(room):
     assert game.view()["node"] == "C"
     request = dict(sid=SID, pid="sample-browser-0001", ending="C")
     assert client.post("/api/regs/ended", json=request).json()["ok"]
-    model.chat.assert_not_called()
+    assert any(
+        "拒绝已经生效" in c.kwargs["user_prompt"] for c in model.chat.call_args_list
+    )
 
 
 def test_bright_room_rewinds_to_a_checkpoint_of_this_run(room):
@@ -328,12 +346,17 @@ def test_replay_is_once_and_not_in_public_context(room):
         s.apply(cmd)
     assert submit(client, "阿柚的回放在哪里？", "qbox")["decision"] == "ask_655"
     count = len(s.dialogue)
+    model.chat.return_value = speech("我看得到你发的字")
     hello = submit(client, "阿柚，你能看到这条吗？", "replay:655")
-    assert hello["speaker"] == "阿柚" and hello["reply"] == ["看得见"]
+    assert hello["speaker"] == "阿柚" and hello["reply"] == ["我看得到你发的字"]
     clue = submit(client, "你知道一楼门禁密码吗？", "replay:655")
     assert world(s.seed)[0][:2] in clue["reply"][0]
     assert submit(client, "还在吗", "replay:655")["decision"] == "unavailable"
-    assert len(s.dialogue) == count
+    assert all(row["line"]["channel"] == "replay:655" for row in s.dialogue[count:])
+    assert "我看得到你发的字" not in str(game.scene()["dialogue"])
+    model.chat.return_value = speech("我也听见了")
+    submit(client, "刚才外面什么声音")
+    assert "我看得到你发的字" not in model.chat.call_args.kwargs["user_prompt"]
 
 
 def fourth_act():
@@ -361,7 +384,12 @@ def test_quota_receipts(room):
     assert game("win", "d") == 5
     for _ in range(2):
         assert submit(client, "你好吗", "qbox", message_id="repeat")["qbox_quota"] == 4
-    assert submit(client, "你就是笔仙", "qbox")["qbox_quota"] == 0
+    # A rejected duplicate is silent and must not cost a question.
+    skipped = submit(client, "还有人在吗", "qbox")
+    assert skipped["silent"] and skipped["qbox_quota"] == 4
+    # The same silence does not undo a cooldown.
+    silent = submit(client, "你就是笔仙", "qbox")
+    assert silent["silent"] and silent["qbox_closed"] and silent["qbox_quota"] == 0
     assert submit(client, "还在吗", "qbox")["qbox_closed"]
 
 

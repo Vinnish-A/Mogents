@@ -166,20 +166,24 @@ async def play(current, req, *, target="", task=""):
                 "你听到了他的信号，但手在抖，一直没敢退。",
             )
         s = current.session
-        if req.channel == "qbox" and response["reply"] and not response.get("safety"):
-            if not post_events and response["decision"] not in (
-                "probe_digit",
-                "probe_again",
-            ):
-                report(current, "box_spent", req.message_id)
-            response.update(
-                stage=current.view(),
-                qbox_quota=s.state.values.get("quota", 0),
-                qbox_closed=s.state.values.get("box") == "locked",
-            )
+        if (
+            req.channel == "qbox"
+            and response["reply"]
+            and not response.get("safety")
+            and not post_events
+            and response["decision"] not in ("probe_digit", "probe_again")
+        ):
+            report(current, "box_spent", req.message_id)
         current.reconcile()
         await current.finish_messages()
-        if current.followups or current.reaction or s.state.node == "dead":
+        if req.channel == "qbox":
+            stage = current.view()
+            response.update(
+                stage=stage,
+                qbox_quota=stage["qbox_quota"],
+                qbox_closed=stage["qbox_closed"],
+            )
+        elif current.followups or current.reaction or s.state.node == "dead":
             response["stage"] = current.view()
 
         if len(current.replies) >= 64:

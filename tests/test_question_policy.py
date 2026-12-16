@@ -1,5 +1,7 @@
 import pytest
 
+from .conftest import speech
+
 from mogents.questions import leaks_solution
 
 
@@ -58,9 +60,12 @@ def test_normal_numbers_are_not_answers(text):
 def test_no_disclosure_even_after_retreat_or_during_window(room, channel, text):
 
     client, model = room
+    safe = "这事我不能告诉你"
+    model.chat.side_effect = [speech("密码是７３９１"), speech(safe)]
     r = client.post(
         "/api/mogents/v6-step",
         json=dict(sid="question", channel=channel, text=text, visited_underworld=True),
     ).json()
-    assert r["reply"] and not leaks_solution(r["reply"][0])
-    model.chat.assert_not_called()
+    assert r["reply"] == [safe] and not leaks_solution(r["reply"][0])
+    assert model.chat.call_count == 2
+    assert "７３９１" not in model.chat.call_args_list[0].kwargs["user_prompt"]

@@ -1,4 +1,6 @@
+import asyncio
 import pytest
+from .conftest import speech
 from .test_critical import send
 from .test_reasoning_player import before
 from mogents.monet_contract import Room
@@ -14,7 +16,15 @@ def test_early_observation_saved_and_consumed_once(room):
         r.apply(dict(op="action_settled", name=name))
     assert r.session.state.node == "believed"
     assert r.session.state.values["truth"] and not r.pending
-    assert any("之前" in x["text"] for x in r.followups)
+    model = room[1]
+    model.chat.return_value = speech("我对过你说的画面了，杯子真没动")
+    asyncio.run(r.finish_messages())
+    assert [(x["speaker"], x["text"]) for x in r.followups] == [
+        ("27", "我对过你说的画面了，杯子真没动")
+    ]
+    model.chat.reset_mock()
+    asyncio.run(r.finish_messages())
+    model.chat.assert_not_called()
 
 
 def test_early_clip_and_recipient(room):
@@ -52,7 +62,12 @@ def test_early_forward_only_consumed_after_answer(room):
         r.apply(c)
         if c.get("event", {}).get("type") == "dark_done":
             break
-    assert r.session.state.qa["old_pen"] != a
+    assert "old_pen_27" not in r.session.state.counts
+    answer = "那支旧笔不是我的"
+    room[1].chat.side_effect = [speech(answer), speech("她亲口说不是她的，那我信了")]
+    asyncio.run(r.finish_messages())
+    assert r.session.state.qa["old_pen"] == answer != a
+    assert any(x.get("question") == q and x["text"] == answer for x in r.followups)
     assert r.session.state.counts["old_pen_27"] == 1
 
 

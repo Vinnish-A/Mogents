@@ -88,11 +88,11 @@ async def ask(system, data, timeout=4.8, *, speech=False):
         return result
 
 
-def acceptable(text, session, name=""):
+def acceptable(text, session, name="", *, reference=None):
     if (
         not isinstance(text, str)
         or not text.strip()
-        or BAD.search(text)
+        or BAD.search(text.replace(reference, "") if reference else text)
         or profane_hit(text)
         or leaks_solution(text)
     ):
@@ -115,7 +115,7 @@ OBEY = re.compile(
 )
 
 
-def invalid_line(out, session, name, text, action):
+def invalid_line(out, session, name, text, action, *, reference=None):
     if (
         not {"line", "react", "memory", "action"} <= out.keys()
         or out["react"] not in REACTS
@@ -124,7 +124,7 @@ def invalid_line(out, session, name, text, action):
         return "字段不符合要求"
     line = out["line"]
     if (
-        not acceptable(line, session, name)
+        not acceptable(line, session, name, reference=reference)
         or OBEY.search(line)
         or (out["memory"] and not acceptable(out["memory"], session, name))
     ):
@@ -315,7 +315,6 @@ async def speak(
     evidence=None,
     decision="",
     message=None,
-    reference=None,
     understood=None,
 ):
     session = current.session
@@ -337,6 +336,7 @@ async def speak(
         None,
     )
     example = ctx["examples"][index] if index is not None else None
+    reference = None
     if intent == "quote":
         seen = any(
             row["command"].get("event", {}).get("key") == "868:chat"
@@ -345,6 +345,9 @@ async def speak(
         )
         if actor == "27" and seen:
             reference = session.script.tables["vod"]["868:chat"]
+            task = (
+                "对方在问小林的口头禅，请逐字引用已核对过的回放原话，保留原话里的括号。"
+            )
         else:
             task = "没有见过可引用的原件，不要编造原话。"
     cast = session.script.tables["cast"]
@@ -429,12 +432,20 @@ async def speak(
                 reply = out["line"].strip()
                 separator = "" if reply.endswith(("。", "！", "？", "!", "?")) else "。"
                 out["line"] = reply + separator + extra.strip()
-            issue = invalid_line(out, session, name, text, action)
+            issue = invalid_line(out, session, name, text, action, reference=reference)
             if not issue:
                 line = out["line"].strip()
                 issue = context_issue(
                     line, key, intent, decision == "throw_pen"
                 ) or speaker_issue(actor, channel, text, line)
+                if reference and reference not in line:
+                    issue = "请完整引用原话，不要改写。"
+                if (
+                    intent == "quote"
+                    and not reference
+                    and session.script.tables["vod"]["868:chat"] in line
+                ):
+                    issue = "你没见过这条原文，不要替他引用。"
                 if repeated(line, prior):
                     issue = "和你之前的发言相同或太接近，换一个具体角度。"
                 if line == task or any(
