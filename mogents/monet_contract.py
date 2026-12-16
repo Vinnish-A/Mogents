@@ -86,6 +86,10 @@ class Room:
         self.answered = {}
         self.early_questions = {}
         self.followups = []
+        self.pending_speech=[]
+        self.reaction=None
+        self.last_words={}
+
         self.signals = {}
         self.called = []
         self.left_at = None
@@ -220,6 +224,45 @@ class Room:
         if self.landed is not None:
             rules.advance_visits(self.session, int(time.time() - self.landed))
 
+    def outcome(self):
+        result = rules.outcome(self.session, self.called)
+        for actor, item in result["broken"].items():
+            if self.last_words.get(actor):
+                item["message"] = self.last_words[actor]
+        return result
+
+    async def finish_messages(self):
+        from .dialogue import speak
+        from .deferred import flush
+
+        await flush(self)
+        if self.session.state.node != "dead":
+            return
+
+        async def farewell(actor, reason):
+            if actor in self.last_words:
+                return
+            point = self.session.script.tables["broken_messages"][actor]
+            status = (
+                "你没等到自己的口令。不能说玩家发过或让他再喊。"
+                if actor not in self.called
+                else "玩家确实发过你的口令，但你最终没有退网。"
+            )
+            out = await speak(
+                self,
+                actor,
+                "dm:" + actor,
+                decision="death",
+                message="",
+                record=False,
+                task=point + "。" + status + " 判定原因：" + reason,
+            )
+            self.last_words[actor] = out["line"]
+
+        await asyncio.gather(
+            *(farewell(a, v["reason"]) for a, v in self.outcome()["broken"].items())
+        )
+
     def view(self):
         stage = self.session.stage()
         if stage["node"] in ("stay1", "stay2", "stay3", "automatic"):
@@ -275,6 +318,7 @@ class Room:
                 )
         stage.pop("events")
         stage["ticket"] = self.ticket
+        stage["live_reaction"]=bool(self.reaction and self.reaction[0]==node)
         stage["remaining"] = (
             max(0, stage["timeout"] - (time.monotonic() - self.since))
             if stage["timeout"]
@@ -330,7 +374,7 @@ class Room:
         if stage["act"] in ("IV", "V"):
             stage["saved"] = bool(w.values.get("saved"))
         if node == "dead":
-            stage["death"] = rules.outcome(self.session, self.called)
+            stage["death"] = self.outcome()
         stage["revision"] = len(self.session.records)
         return stage
 
@@ -441,6 +485,9 @@ class Room:
 
         self.pending.clear()
         self.followups.clear()
+        self.pending_speech.clear()
+        self.last_words.clear()
+        self.reaction=None
         self.answered = meta["answered"]
         self.early_questions = meta["early_questions"]
         for item in meta["pending"]:

@@ -159,17 +159,19 @@ def test_forwarded_evidence_is_not_a_player_memory(tmp_path, monkeypatch):
     calls = []
 
     async def generate(system, data, *args, **kwargs):
+        if system == dialogue.REVIEW:
+            return {"ok": True}
         calls.append(data.copy())
         line = "我看了 这支笔" if len(calls) == 1 else "那这支笔原来是谁的？"
         return dict(line=line, memory="玩家有支笔", react="think", action="")
 
     monkeypatch.setattr(dialogue, "ask", generate)
     result = asyncio.run(
-        dialogue.respond(room, "27", "dm:27", evidence={"key": "old_pen"})
+        dialogue.speak(room, "27", "dm:27", evidence={"key": "old_pen"})
     )
     assert len(calls) == 2
-    assert calls[0]["你刚发现的事"] == room.session.script.tables["subjects"]["old_pen"]
-    assert not {"新消息", "记忆", "对话"}.intersection(calls[0])
+    assert calls[0]["证据含义"] == room.session.script.tables["subjects"]["old_pen"]
+    assert "对话" in calls[0] and calls[0]["证据原文"]["key"] == "old_pen"
     assert result["line"] == "那这支笔原来是谁的？"
     assert room.memory["27"] == ["之前聊过别的事"]
 

@@ -97,13 +97,13 @@ async def side_turn(current, req):
         if not actors:
             return dict(ok=True, lines=[])
         actor = actors[len(s.dialogue) % len(actors)]
-        result = await dialogue.respond(
+        result = await dialogue.speak(
             current, actor, "public", task="在公屏接一句刚才的话。", name=req.name
         )
         return dict(
             ok=True,
-            lines=[dict(name=actor, text=result["line"])],
-            fallback=result.get("fallback", False),
+            lines=[dict(name=actor, text=result["line"])] if result["line"] else [],
+            silent=result.get("silent", False),
         )
     actor = "群众" if req.kind == "crowd" else "寞寞"
     task = (
@@ -111,11 +111,11 @@ async def side_turn(current, req):
         if req.kind == "crowd"
         else "挑一件对方之前提到的事，问问后来怎么样了。"
     )
-    result = await dialogue.respond(
-        current, actor, "public", task=task, name=req.name, record=False
-    )
+    result = await dialogue.speak(current, actor, "public", task=task, name=req.name)
     return dict(
-        ok=not result.get("fallback"), line=result["line"], lines=[result["line"]]
+        ok=bool(result["line"]),
+        line=result["line"],
+        lines=[result["line"]] if result["line"] else [],
     )
 
 
@@ -190,7 +190,7 @@ async def turn(req: Turn):
             req.sid,
             "turn",
             decision=result["decision"],
-            fallback=result.get("fallback", False),
+            silent=result.get("silent", False),
         )
         return dict(
             ok=True,
@@ -203,5 +203,5 @@ async def turn(req: Turn):
             meme_conf=1 if meme else 0,
             meme_span=text if meme else "",
             meme_pending=pending,
-            fallback=result.get("fallback", False),
+            silent=result.get("silent", False),
         )

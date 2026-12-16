@@ -67,6 +67,7 @@ async def decide(room, actor, channel, text, events, *, paid=False):
             return {"choice": "evade"}
     elif signal:
         add("signal")
+        info["场景"]="公屏里点名夜航、27、小满或芝士再求救仍是呼救。名字是呼救对象，不是玩家名。"
     elif channel.startswith("replay:"):
         add("replay", ["dm_" + channel.split(":")[1]])
     else:
@@ -181,8 +182,6 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         result.get("confidence") != "high" or result.get("directive") is not True
     ):
         return {}
-    if choice == "keep":
-        return {"choice": "discuss"}
     if choice == "pact":
         word = result.get("word")
         instruction = result.get("instruction")

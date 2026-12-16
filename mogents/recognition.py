@@ -28,7 +28,7 @@ def forwarded_key(session, req):
                 if c["at"] <= rows[i]["at"]
             )
             key = session.script.beats[node].examples[cmd["index"]].qa
-            if session.state.qa.get(key) != a:
+            if key not in session.state.qa:
                 return ""
             return key
     return None

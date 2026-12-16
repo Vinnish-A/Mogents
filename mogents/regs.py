@@ -42,10 +42,11 @@ async def tick(req: Request):
             ]
             if actors and current.session.dialogue:
                 actor = actors[len(current.session.dialogue) % len(actors)]
-                result = await dialogue.respond(
+                result = await dialogue.speak(
                     current, actor, "public", task="顺着刚才的话在公屏聊一句。"
                 )
-                lines.append(dict(name=actor, text=result["line"]))
+                if result["line"]:
+                    lines.append(dict(name=actor, text=result["line"]))
         return dict(ok=True, lines=lines)
 
 

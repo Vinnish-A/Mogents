@@ -1,6 +1,7 @@
 """Retain typed observations, not executable commands or a second copy of the chat."""
 
-from .monet_contract import context, display, timing
+from . import dialogue
+from .monet_contract import context, timing
 
 
 def keep(room, actor, kind, value, message_id):
@@ -13,12 +14,42 @@ def keep(room, actor, kind, value, message_id):
     room.pending[key] = dict(actor=actor, kind=kind, value=value, message_id=message_id)
 
 
-def notify(room, actor, text):
-    channel = "qbox" if actor == "提问箱" else "dm:" + actor
-    display(room.session, context(room.session, actor, channel, 0), text)
-    room.followups.append(
-        dict(speaker=actor, channel=channel, text=text, at=len(room.session.records))
+def notify(room, actor, kind, point, *, intent="", evidence=None):
+    room.pending_speech.append(
+        dict(actor=actor, kind=kind, task=point, intent=intent, evidence=evidence)
     )
+
+
+async def flush(room):
+    s = room.session
+    while room.pending_speech:
+        item = room.pending_speech.pop(0)
+        actor = item["actor"]
+        kind = item.pop("kind")
+        channel = "qbox" if actor == "提问箱" else "dm:" + actor
+        question = None
+        if kind == "question":
+            at = room.early_questions[item["intent"]]
+            question = next(
+                row["line"]["text"] for row in s.dialogue if row["at"] == at
+            )
+        out = await dialogue.speak(
+            room, channel=channel, decision=kind, message=question, **item
+        )
+        if not out["line"]:
+            continue
+        line = dict(speaker=actor, channel=channel, text=out["line"], at=len(s.records))
+        if question:
+            line["question"] = question
+            if item["intent"] in timing.QUESTIONS:
+                qa = next(
+                    x.qa
+                    for x in s.script.beats[s.state.node].examples
+                    if x.intent == item["intent"] and x.qa in s.state.qa
+                )
+                room.answered[item["intent"]] = qa
+                resolve(room)
+        room.followups.append(line)
 
 
 def resolve(room):
@@ -70,39 +101,25 @@ def activate(room, actor, kind, value, message_id):
                 return False
             report(value)
             notify(
-                room, actor, timing.FOLLOWUP[kind] + s.script.tables["clues"][value[4:]]
+                room,
+                actor,
+                kind,
+                timing.FOLLOWUP[kind] + s.script.tables["clues"][value[4:]],
+                intent=value,
             )
             return True
         ctx = context(s, actor, "qbox", 0)
-        entry = next(
-            (
-                (i, x)
-                for i, x in enumerate(ctx["examples"])
-                if x["qa"] and x["intent"] == value
-            ),
-            None,
+        example = next(
+            (x for x in ctx["examples"] if x["qa"] and x["intent"] == value), None
         )
-        if not entry:
+        if not example:
             return False
-        i, x = entry
-        if x["qa"] not in s.state.qa:
-            notify(room, actor, timing.FOLLOWUP[kind])
-            display(s, ctx, x["text"], i, x["facts"])
-            at = room.early_questions[value]
-            question = next(
-                row["line"]["text"] for row in s.dialogue if row["at"] == at
-            )
-            room.followups.append(
-                dict(
-                    speaker=actor,
-                    channel="qbox",
-                    question=question,
-                    text=x["text"],
-                    at=len(s.records),
-                )
-            )
-        room.answered[value] = x["qa"]
+        if example["qa"] in s.state.qa:
+            room.answered[value] = example["qa"]
+        else:
+            notify(room, actor, kind, timing.FOLLOWUP[kind], intent=value)
         return True
+    evidence = None
     if kind in ("honest", "report_shadow"):
         state = timing.observation(s, kind)
         if not state:
@@ -145,7 +162,8 @@ def activate(room, actor, kind, value, message_id):
         ):
             return False
         report(event, key=value, content=content)
-    notify(room, actor, timing.FOLLOWUP[kind])
+        evidence = dict(key=value, content=content)
+    notify(room, actor, kind, timing.FOLLOWUP[kind], evidence=evidence)
     return True
 
 
@@ -161,7 +179,8 @@ def forwarded_question(room, pair):
             and not q.get("actor")
             and q.get("text") == pair.get("q")
             and a.get("actor") == "提问箱"
-            and a.get("text") == pair.get("a") == timing.RECEIVED["question"]
+            and a.get("channel") == "qbox"
+            and a.get("text") == pair.get("a")
         ):
             return name
     return ""

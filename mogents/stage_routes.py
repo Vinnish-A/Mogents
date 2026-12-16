@@ -20,7 +20,7 @@ from .monet_contract import (
     world,
 )
 from .nickname import NicknameGatekeeper, NicknameSessionState
-from .turns import Step, play, report, stage_lines
+from .turns import Step, play, report, stage_lines, reaction_lines
 
 router = APIRouter(prefix="/api/mogents")
 
@@ -89,12 +89,14 @@ if os.environ.get("MOMO_DEBUG") == "1":
             raise HTTPException(404, "没有这个断点")
         async with locked(sid) as current:
             current.jump(body.node, report)
+            await current.finish_messages()
             return dict(current.view(), scene=current.scene(), lines=stage_lines(current))
 
 
 @router.get("/story/{sid}")
 async def story(sid: str):
     async with locked(sid) as current:
+        await current.finish_messages()
         return dict(current.view(), scene=current.scene(), lines=stage_lines(current))
 
 
@@ -137,7 +139,9 @@ async def choose(sid: str, choice: str, body: dict | None = None):
         if body and body.get("ticket") and body["ticket"] != current.ticket:
             raise HTTPException(409, "过期的选择")
         if view["remaining"] == 0:
-            return current.apply(dict(op="timeout", elapsed=view["timeout"]))
+            current.apply(dict(op="timeout", elapsed=view["timeout"]))
+            await current.finish_messages()
+            return current.view()
         if choice == "cross" and (
             current.drag_started is None or time.monotonic() - current.drag_started < 3
         ):
@@ -155,6 +159,17 @@ async def choose(sid: str, choice: str, body: dict | None = None):
         ):
             raise HTTPException(400, "请通过兑换或验门接口提交")
         current.apply(dict(op="choice", name=choice))
+        if choice in ("allow", "deny"):
+            await reaction_lines(
+                current,
+                choice,
+                "玩家允许了摄像头权限。"
+                if choice == "allow"
+                else "玩家没有开启摄像头。",
+            )
+        if current.session.state.node in ("catch_pen", "good"):
+            await reaction_lines(current, choice, "玩家已经把笔还给你了。")
+        await current.finish_messages()
         return dict(current.view(), lines=stage_lines(current))
 
 
@@ -193,6 +208,7 @@ async def settle(sid: str, receipt: Receipt):
         if op == "action_settled":
             stage_lines(current, record=True)
         current.apply(dict(op=op, name=receipt.name))
+        await current.finish_messages()
         return dict(current.view(), lines=stage_lines(current))
 
 
@@ -225,7 +241,9 @@ async def timer(sid: str, op: str, body: dict | None = None):
             if "cross" not in view["choices"]:
                 raise HTTPException(409, "现在不能拖笔")
             if view["remaining"] == 0:
-                return current.apply(dict(op="timeout", elapsed=view["timeout"]))
+                current.apply(dict(op="timeout", elapsed=view["timeout"]))
+                await current.finish_messages()
+                return current.view()
             if current.drag_started is None:
                 current.drag_started = time.monotonic()
             return current.view()
@@ -242,7 +260,9 @@ async def timer(sid: str, op: str, body: dict | None = None):
                 if current.left_at is None:
                     raise HTTPException(409, "当前没有断线")
                 start = current.left_at
-            return current.apply(dict(op=op, elapsed=int(time.monotonic() - start)))
+            current.apply(dict(op=op, elapsed=int(time.monotonic()-start)))
+            await current.finish_messages()
+            return current.view()
         raise HTTPException(400)
 
 
@@ -291,6 +311,7 @@ async def reopen(req: Game):
             and event != "box_cooldown"
         ):
             current.apply(dict(op="finish", name="dark_room"))
+        await current.finish_messages()
         view = current.view()
         out = dict(ok=ok, stage=view, qbox_quota=view["qbox_quota"])
         if req.game_id:
@@ -314,7 +335,7 @@ def state(current):
         qbox_solution_not_asked=not current.tainted,
         taints=dict(qboxSolutionNotAsked=not current.tainted),
         **(
-            rules.outcome(current.session, current.called)
+            current.outcome()
             if current.session.stage()["ending"]
             else {}
         ),
@@ -333,6 +354,7 @@ async def sync(req: Sync):
             ):
                 report(current, "exit_" + actor, secrets.token_hex(10))
         current.tainted |= not req.qbox_solution_not_asked
+        await current.finish_messages()
         return state(current)
 
 
@@ -340,6 +362,7 @@ async def sync(req: Sync):
 @router.get("/ledger")
 async def ledger(sid: str):
     async with locked(sid) as current:
+        await current.finish_messages()
         return state(current)
 
 
@@ -377,19 +400,19 @@ async def verify(req: Door):
 async def ghost(req: SessionRequest):
     async with locked(req.sid) as current:
         ctx = dialogue.context(current.session, "灰字", "composer", history_limit=0)
-        scripted = [x["text"] for x in ctx["examples"] if not x["intent"]]
-        if scripted:
-            return dict(ok=True, candidates=scripted)
+        suggestions = [x["text"] for x in ctx["examples"] if not x["intent"]]
+        if suggestions:
+            return dict(ok=True, candidates=suggestions)
         key = (current.session.state.node, len(current.session.dialogue))
         if key not in current.cues:
-            result = await dialogue.respond(
+            result = await dialogue.speak(
                 current,
                 "灰字",
                 "composer",
                 record=False,
                 task="接着刚才的聊天，写一句我可以发出去的话。",
             )
-            if result.get("fallback"):
+            if not result["line"]:
                 return dict(ok=False, candidates=[])
             current.cues = {key: [result["line"]]}
         return dict(ok=True, candidates=current.cues[key])
