@@ -130,6 +130,20 @@ class Room:
         fresh.reset_clock()
         self.__dict__.update(vars(fresh))
 
+    def rewind(self, at):
+        """Return to a checkpoint of this run; the entrance clock keeps running."""
+        session = self.session.restore_checkpoint(at)
+        fresh = Room(self.sid)
+        fresh.session = session
+        w = session.state
+        fresh.signals = {a: s for a, s in self.signals.items() if a in w.bound}
+        if "called" in w.visited or "ready" in w.visited:
+            fresh.called = [a for a in self.called if a in w.bound]
+        if "landing" in w.visited:
+            fresh.landed = time.time()
+        fresh.lock = self.lock
+        self.__dict__.update(vars(fresh))
+
     def screen_name(self, actor, node, at):
         if actor == "死号借用":
             return self.session.script.tables["borrowed"][node]

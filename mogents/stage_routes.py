@@ -213,6 +213,19 @@ async def settle(sid: str, receipt: Receipt):
         return dict(current.view(), lines=stage_lines(current))
 
 
+class Rewind(BaseModel):
+    at: int
+
+
+@router.post("/story/{sid}/rewind")
+async def rewind(sid: str, body: Rewind):
+    async with locked(sid) as current:
+        if current.session.state.node != "Ω":
+            raise HTTPException(409, "只有在明亮的房间里才能回到断点")
+        current.rewind(body.at)
+        return current.view()
+
+
 @router.post("/story/{sid}/{op}")
 async def timer(sid: str, op: str, body: dict | None = None):
     async with locked(sid) as current:

@@ -250,6 +250,56 @@ def test_normal_ending_requires_time_and_a_bound_receipt(room):
     model.chat.assert_not_called()
 
 
+def test_bright_room_rewinds_to_a_checkpoint_of_this_run(room):
+    client, model = room
+    game = current(SID)
+    session = game.session
+    for cmd in session.script.summaries["IV"].proofs["all_firm"].commands:
+        session.apply(cmd)
+    story = BASE + "story/" + SID
+
+    def choose(name):
+        client.post(story + "/choose/" + name).raise_for_status()
+
+    def settle():
+        stage = game.view()
+        receipt = dict(ticket=stage["ticket"], name=stage["active"][1])
+        client.post(story + "/settle", json=receipt).raise_for_status()
+
+    settle()
+    choose("deny")
+    settle()
+    settle()
+    submit(client, "让我想想")
+    submit(client, "我不愿意")
+    settle()
+    choose("back")
+    settle()
+    choose("drag")
+    choose("enter")
+    settle()
+    pin, door = world(session.seed)
+    client.post(BASE + "verify-door", json=dict(sid=SID, code=pin)).raise_for_status()
+    settle()
+    assert client.post(story + "/rewind", json=dict(at=0)).status_code == 409
+    client.post(
+        BASE + "verify-door", json=dict(sid=SID, entered_room=door)
+    ).raise_for_status()
+    assert game.view()["node"] == "light"
+    settle()
+    assert game.view()["node"] == "Ω"
+    ring = client.get(story + "/ring").json()
+    assert ring["path"][-2:] == ["light", "Ω"]
+    stairs = next(c["at"] for c in ring["checkpoints"] if c["node"] == "stairs")
+    started = game.store.started
+    assert client.post(story + "/rewind", json=dict(at=10**6)).status_code == 400
+    view = client.post(story + "/rewind", json=dict(at=stairs)).json()
+    assert view["node"] == "stairs" and game.store.started == started
+    path = client.get(story + "/ring").json()["path"]
+    assert "Ω" not in path and path == ring["path"][: len(path)]
+    assert game.landed is not None
+
+
 @pytest.mark.parametrize("word", ["救我", "111"])
 def test_signal_is_bound_to_the_actor_and_slot(room, word):
     client, model = room

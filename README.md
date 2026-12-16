@@ -33,6 +33,7 @@ Mogents 读取同级 Monet 的剧本，解释玩家在公屏、私聊和提问�
 | POST story/{sid}/leave、return 或 timeout | 离场、回来和超时，经过的秒数由服务端计算 |
 | POST story/{sid}/save/{slot} 或 restore/{slot} | 保存与恢复，slot 取 1 至 6 |
 | GET story/{sid}/ring | 获取 Monet 星环图、本局路径和已解锁的断点 |
+| POST story/{sid}/rewind | 只在 Ω 明亮的房间里可用，按 `{"at": 断点}` 回到本局走过的断点；进房计时不回拨 |
 | POST forget | 清除 sid 对应的内存会话及私有存档 |
 
 主仓的 `tools/test/monet_mainline_test.py` 会启动临时 HTTP 服务，使用真实模型。它模拟渲染完成回执，第一幕等进房满三分钟才回传鸡叫演出完成。测试与浏览器导演的演出验收相互独立。
