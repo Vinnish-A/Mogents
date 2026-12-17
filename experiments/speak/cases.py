@@ -214,3 +214,10 @@ add("negotiate", "dm-question-mark",
     T("dm:小满", "你那边能看到她在动吗", "yes"), T("dm:小满", "？", "yes"))
 add("archive", "dm-question-marks",
     T("dm:27", "你那张图里她端着杯子吗", "yes"), T("dm:27", "？？？", "yes"))
+
+
+# ---- a resident is named on the public feed: he answers or stays quiet, the host never answers for him ----
+add("archive", "named-cheese", T("public", "芝士 你外卖拿上来没", "any", not_host=True))
+add("negotiate", "named-cheese4", T("public", "芝士，你外卖还没到吗", "any", not_host=True))
+add("negotiate", "named-xiaoman", T("public", "小满 你今天写到第几章了", "any", not_host=True))
+add("negotiate", "named-yehang", T("public", "夜航你值班到几点", "any", not_host=True))

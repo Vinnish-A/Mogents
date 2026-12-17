@@ -77,3 +77,17 @@ def test_residents_stay_quiet_unless_someone_picks_up(room):
     model.chat.side_effect = reply
     assert asyncio.run(dialogue.volunteer(game, ["夜航", "27", "小满"], asked)) == dict(name="小满", text="第二十题了")
     assert "你是小满" in calls[1]
+
+
+def test_a_named_resident_answers_under_his_own_name(room, monkeypatch):
+    from mogents import router
+
+    client, _ = room
+
+    async def play(current, step, **kw):
+        return dict(reply=["到了到了，刚拿上来"], decision="chat", speaker="芝士焗饭", viewers=[])
+
+    monkeypatch.setattr(router, "play", play)
+    out = client.post("/api/mogents/turn", json=dict(sid="named", msgs=[dict(text="芝士，你外卖还没到吗")])).json()
+    assert out["beat"]["reply"] == []
+    assert out["beat"]["viewers"] == [dict(name="芝士焗饭", text="到了到了，刚拿上来")]

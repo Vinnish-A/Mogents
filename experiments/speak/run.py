@@ -21,12 +21,15 @@ def ops_since(session, n):
     return out
 
 
-def check(turn, ops, replied, decision):
+def check(turn, ops, replied, decision, speaker=None):
     plot = [o for o in ops if o.startswith(cases.PLOT) and not o.startswith(cases.HARMLESS)]
     ok = True
     if "want" in turn:
         ok = any(w in o for w in turn["want"] for o in ops + ["decision:" + str(decision)])
     if "deny" in turn and any(d in o for d in turn["deny"] for o in plot):
+        ok = False
+    # Someone else was named: the host may stay quiet but never answers in his place.
+    if turn.get("not_host") and replied and speaker == "寞寞":
         ok = False
     return ok, {"yes": replied, "no": not replied}.get(turn["reply"])
 
@@ -66,7 +69,7 @@ async def scenario(sc, i, room, sem):
             s = room.session
             ops = ops_since(s, n)
             reply = [x for x in out.get("reply", []) if x]
-            ok, rok = check(t, ops, bool(reply), out.get("decision"))
+            ok, rok = check(t, ops, bool(reply), out.get("decision"), out.get("speaker"))
             rows.append(dict(
                 case=sc["name"], node=sc["node"], k=k, channel=t["channel"], text=t["text"], expect=t,
                 decision=out.get("decision"), ops=ops, reply=reply, speaker=out.get("speaker"),

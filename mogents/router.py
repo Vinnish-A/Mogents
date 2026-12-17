@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from . import dialogue, regs, stage_routes, storage
-from .monet_contract import rooms, script
+from .monet_contract import rooms, rules, script
 from .turns import Step, play
 
 router = APIRouter()
@@ -158,10 +158,15 @@ async def turn(req: Turn):
                 storage.memes.start_deep(
                     req.sid, text, text[:-4], "", True, req.name
                 )
+        reply, viewers = result["reply"], result.get("viewers", [])
+        # A resident who was named answers under his own name; the host never types his line.
+        if not target and result.get("speaker") in rules.RESIDENTS:
+            viewers = [dict(name=result["speaker"], text=t) for t in reply] + viewers
+            reply = []
         beat = dict(
-            reply=result["reply"],
-            react=result.get("react", "none"),
-            viewers=result.get("viewers", []),
+            reply=reply,
+            react=result.get("react", "none") if reply else "none",
+            viewers=viewers,
         )
         if req.kind == "gift" and req.gift in dialogue.GIFTS:
             beat["gift"] = dict(type=req.gift, params={})
