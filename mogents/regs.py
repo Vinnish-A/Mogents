@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from . import dialogue
+from . import critical, dialogue
 from .stage_routes import locked
 
 router = APIRouter(prefix="/api/regs")
@@ -18,6 +18,7 @@ class Request(BaseModel):
     alive: list[str] = []
     card: dict = {}
     ending: str = ""
+    why: str = "tick"
 
 
 def marker(pid):
@@ -31,22 +32,14 @@ def forget(pid):
 @router.post("/tick")
 async def tick(req: Request):
     async with locked(req.sid) as current:
+        rows = req.card.get("lines", [])
+        current.feed = dialogue.heard(rows)
         lines = []
         if not req.card.get("quiet"):
-            actors = [
-                a
-                for a in req.alive
-                if a in current.session.script.actors
-                and current.session.script.actors[a].private
-                and a not in current.exited
-            ]
-            if actors and current.session.dialogue:
-                actor = actors[len(current.session.dialogue) % len(actors)]
-                result = await dialogue.speak(
-                    current, actor, "public", task="顺着刚才的话在公屏聊一句。"
-                )
-                if result["line"]:
-                    lines.append(dict(name=actor, text=result["line"]))
+            alive = [a for a in critical.present(current) if a in req.alive]
+            said = await dialogue.volunteer(current, alive, rows, asked=req.why == "ask")
+            if said:
+                lines.append(said)
         return dict(ok=True, lines=lines)
 
 

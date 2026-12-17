@@ -78,6 +78,8 @@ class Turn(BaseModel):
     gift: str = ""
     stage_step: dict = {}
     search: bool = False
+    recent: list[dict] = []
+    clock: dict = {}
 
 
 async def side_turn(current, req):
@@ -116,6 +118,11 @@ async def turn(req: Turn):
             dialogue.log.warning("memecheck failed error=%s", type(exc).__name__)
             return dict(ok=False, meme=False, conf=0)
     async with stage_routes.locked(req.sid) as current:
+        if req.recent:
+            current.feed = dialogue.heard(req.recent)
+        if isinstance(req.clock.get("hour"), int) and 0 <= req.clock["hour"] < 24:
+            current.hour = req.clock["hour"]
+            current.dark = req.clock.get("light") != "day"
         if req.kind in ("crowd", "callback"):
             return await side_turn(current, req)
         target = req.to if req.to in script().actors and req.to != "寞寞" else ""

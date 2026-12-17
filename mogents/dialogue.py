@@ -112,6 +112,10 @@ STUDY = re.compile(
 ASK_STUDY = re.compile(
     r"你.{0,6}(?:卷|做题|写|学习|刷题|进度)|写到哪|写什么|第几题|在做什么"
 )
+# The player brought up the paper himself: 第17题, 卷子, a 题 that is not 问题.
+TALK_STUDY = re.compile(r"(?<!问)题|卷")
+# Unasked care: go to bed, eat, drink water. Answering "I'm off to bed" with 去睡吧 is not this.
+NAG = re.compile(r"先睡|早点睡|早点休息|去休息|记得吃|吃点东西|别熬|少熬|多喝水|注意身体|别着凉|多穿点|早点回")
 EXCUSE = re.compile(
     r"(?:等我|先把|还得|忙着|正忙|写完|做完|没空).{0,10}(?:题|卷|作业)|(?:题|卷|作业).{0,10}(?:再说|再聊|再回|没空|忙着|写完再)"
 )
@@ -138,8 +142,12 @@ def invalid_line(out, session, name, text, action, *, reference=None):
         "厕所|洗手间|卫生间", line
     ):
         return "对方只是吃了一惊，没有说要离开。"
-    if EXCUSE.search(line) or (STUDY.search(line) and not ASK_STUDY.search(text)):
+    if EXCUSE.search(line) or (
+        STUDY.search(line) and not (ASK_STUDY.search(text) or TALK_STUDY.search(text))
+    ):
         return "别主动提卷子或拿做题当借口，直接接对方的话"
+    if NAG.search(line):
+        return "没人问就不叮嘱，删掉叮嘱的那半句"
     if action == "照做" and re.search(
         r"还得拿笔|腾不开|手没空|懒得|下次吧|不方便", line
     ):
@@ -248,6 +256,45 @@ def speaker_issue(actor, channel, text, line):
     return ""
 
 
+def core(text):
+    """Chinese characters only: digits and names in numbers do not make a copy."""
+    return "".join(c for c in text if "\u4e00" <= c <= "\u9fff")
+
+
+def echoed(line, others):
+    """The line repeats something another person just said on the feed."""
+    a = core(line)
+    for other in others:
+        b = core(other)
+        if len(a) < 2 or len(b) < 3:
+            continue
+        m = SequenceMatcher(None, a, b, autojunk=False)
+        run = m.find_longest_match(0, len(a), 0, len(b)).size
+        if run >= 8 or (run >= 5 and run >= 0.4 * len(b)) or run == len(b) or m.ratio() >= 0.75:
+            return other
+    return ""
+
+
+def public_issue(current, actor, line):
+    """Lines on the public feed: no copying the feed, nothing from one's own DMs."""
+    said = [x["内容"] for x in current.feed if x["发言人"] != actor]
+    if echoed(line, said):
+        return "别复述别人刚说过的话，说你自己的。"
+    secret = [
+        r["line"]["text"]
+        for r in current.session.dialogue
+        if r["line"]["channel"] in ("dm:" + actor, "tablemate", "qbox")
+        and (actor == "寞寞" or r["line"]["channel"] == "dm:" + actor)
+    ]
+    for text in secret:
+        a, b = core(line), core(text)
+        if len(b) >= 6 and SequenceMatcher(None, a, b, autojunk=False).find_longest_match(
+            0, len(a), 0, len(b)
+        ).size >= 6:
+            return "这是私下说的事，公屏上的人看不到，别在公屏提。"
+    return ""
+
+
 SPEAK = (DATA / "speak.md").read_text()
 UNDERSTAND = (DATA / "understand.md").read_text()
 WRITE = json.loads((DATA / "critical.json").read_text())["prompts"]["写法"]
@@ -266,6 +313,26 @@ def history_for(session, actor, channel):
         for row in session.dialogue
         if (x := row["line"])["channel"] in visible and not leaks_solution(x["text"])
     ]
+
+
+def heard(rows):
+    """The public feed as the page showed it, oldest first: scripted lines, crowd
+    chatter and replies included. The page sends it with every turn and tick."""
+    out = []
+    for r in rows:
+        text = str(r.get("text") or "").strip()
+        if text and not leaks_solution(text):
+            who = "玩家" if r.get("self") else "寞寞" if r.get("her") else str(r.get("user") or "路人")
+            out.append(dict(发言人=who, 内容=text[:200]))
+    return out[-12:]
+
+
+def daypart(hour, dark):
+    """The room runs on the player's clock: the page shows his local time and lights
+    the room for day or night by it."""
+    names = ((5, "凌晨"), (7, "清晨"), (11, "上午"), (13, "中午"), (17, "下午"), (19, "傍晚"), (24, "晚上"))
+    name = next(n for h, n in names if hour < h)
+    return f"{name}{hour % 12 or 12}点多，" + ("天已经黑了" if dark else "天还亮着")
 
 
 def conversation_for(history, actor):
@@ -324,6 +391,10 @@ def prepare(
     node = session.state.node
     ctx = context(session, actor, channel, history_limit=0)
     history = history_for(session, actor, channel)
+    # On the public feed everyone is reading. What was said in a DM, at the
+    # tablemate seat or through the anonymous box stays apart, marked as private.
+    secret = [x for x in history if x["频道"] != "public"] if channel == "public" else []
+    shared = [x for x in history if x not in secret]
     text = message
     if text is None:
         text = (
@@ -373,12 +444,17 @@ def prepare(
         已知=[
             ctx["facts"][k]
             for k in ctx["knows"]
-            if k != "study" or ASK_STUDY.search(text)
+            if k != "study" or ASK_STUDY.search(text) or TALK_STUDY.search(text)
         ],
         只能暗示=[ctx["facts"][k] for k in ctx["may_hint"]],
         禁谈=ctx["must_not"],
-        对话=conversation_for(history, actor),
-        旁听记录=[x for x in history if x["发言人"] not in (actor, "玩家")],
+        对话=conversation_for(shared, actor),
+        旁听记录=[
+            x
+            for x in shared
+            if x["发言人"] not in (actor, "玩家")
+            and not (current.feed and x["频道"] == "public")
+        ],
         记忆=current.memory.get(actor if channel == "public" else f"{actor}/{channel}", []),
         本局行为=actions_for(current, actor),
         判定=decision or intent or "普通交谈",
@@ -387,6 +463,15 @@ def prepare(
         此刻=task,
     )
     meaning = session.script.tables["speech_decisions"]
+    if current.feed:
+        data["公屏最近"] = current.feed
+    if secret:
+        data["私下的，只有你知道"] = dict(
+            说明="这些是私聊、同桌或者匿名提问箱里的往来。公屏上的人看不到，你在公屏上不说出来，也不暗示。",
+            记录=secret,
+        )
+    if current.hour is not None:
+        data["现在"] = daypart(current.hour, current.dark)
     data["玩家这句是什么"] = understood or dict(
         意图=meaning.get(decision or intent, decision or intent or "交谈")
     )
@@ -581,6 +666,8 @@ async def speak(
                 issue = context_issue(
                     line, key, intent, decision == "throw_pen"
                 ) or speaker_issue(actor, channel, text, line)
+                if channel == "public" and not issue:
+                    issue = public_issue(current, actor, line)
                 if reference and reference not in line:
                     issue = "请完整引用原话，不要改写。"
                 if (
@@ -620,3 +707,40 @@ async def speak(
     return dict(
         line="", react="none", action=action, memory="", silent=True, failure=reason
     )
+
+
+TICK = (DATA / "tick.md").read_text()
+# 夜航 and 27 almost never start talking on the public feed; 芝士焗饭 and 小满 sometimes do.
+VOLUNTEERS = ("芝士焗饭", "小满")
+
+
+async def volunteer(current, alive, rows, asked=False):
+    """Between turns a resident may pick up a fresh line on the public feed. Mostly
+    nobody does. One call decides who from the feed and the residents' public
+    habits only; the chosen one then speaks with what he alone may know. The
+    player's own lines already had their turn, which may have chosen silence;
+    they count again only when the page held them back during a performance."""
+    s = current.session
+    act = s.stage()["act"]
+    who = [a for a in VOLUNTEERS if a in alive]
+    rows = [dict(r, new=bool(r.get("new")) and (asked or not r.get("self"))) for r in rows]
+    if act not in ("I", "II", "III") or not who or not any(r["new"] for r in rows):
+        return None
+    lines = [
+        dict(发言人=x["发言人"], 内容=x["内容"], 新=r["new"])
+        for r in rows
+        for x in heard([r])
+    ][-12:]
+    cast = s.script.tables["cast"]
+    out = await ask(TICK, dict(幕=act, 公屏最近=lines, 常驻={a: cast[a] for a in who}))
+    actor, target = out.get("who"), out.get("reply_to")
+    if actor not in who or not any(
+        x["新"] and x["内容"] == target and x["发言人"] != actor for x in lines
+    ):
+        return None
+    current.draft = None
+    result = await speak(
+        current, actor, "public", message=target,
+        task="公屏上刚有人说了这句。没人找你，你按自己的习惯接一句。",
+    )
+    return dict(name=actor, text=result["line"]) if result["line"] else None

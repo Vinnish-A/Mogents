@@ -78,6 +78,9 @@ class Room:
         self.last_react = "none"
         self.replies = {}
         self.recent = deque()
+        self.feed = []  # the public feed as the page last showed it, see dialogue.heard
+        self.hour = None  # the player's local hour; the room runs on the player's clock
+        self.dark = None  # whether the page lights the room for night
         self.cues = {}
         self.landed = None
         self.comforted27 = False
