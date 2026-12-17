@@ -11,7 +11,7 @@ import tomllib
 class LLMConfig:
     base_url: str
     api_key: str
-    model: str = "deepseek-v4.1-flash-1214"
+    model: str = "deepseek-flash"
     timeout_sec: float = 12.0
 
 
@@ -27,6 +27,6 @@ def load_llm_config(secrets_path: str | os.PathLike[str] | None = None) -> LLMCo
     key = os.environ.get("MOMO_LLM_API_KEY")
     model = os.environ.get("MOMO_LLM_MODEL")
     if base and key:
-        return LLMConfig(base.rstrip("/"), key, model or "deepseek-v4.1-flash-1214")
+        return LLMConfig(base.rstrip("/"), key, model or "deepseek-flash")
     llm = load_secrets(secrets_path)["llm"]
     return LLMConfig(llm["base_url"].rstrip("/"), llm["api_key"], model or llm["model"])
