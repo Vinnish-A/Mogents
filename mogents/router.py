@@ -137,7 +137,6 @@ async def turn(req: Turn):
         task = "对方想要一份小礼物，你准备递给他。" if req.kind == "gift" else ""
         result = await play(current, step, target=target, task=task)
         meme = result["decision"] == "meme"
-        pending = ""
         if (
             req.search
             and not meme
@@ -156,7 +155,7 @@ async def turn(req: Turn):
             elif text.endswith("是什么梗") and storage.memes.learnable(
                 text[:-4], req.name
             ):
-                pending = storage.memes.start_deep(
+                storage.memes.start_deep(
                     req.sid, text, text[:-4], "", True, req.name
                 )
         beat = dict(
@@ -187,6 +186,5 @@ async def turn(req: Turn):
             meme=meme,
             meme_conf=1 if meme else 0,
             meme_span=text if meme else "",
-            meme_pending=pending,
             silent=result.get("silent", False),
         )

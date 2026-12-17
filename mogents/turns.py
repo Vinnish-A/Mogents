@@ -543,12 +543,7 @@ async def handle(current, req, *, target="", task="", post_events):
                 )
         if active == ("insert", "kick"):
             return outcome(current, [], event, kick_player=True)
-        return await answer(
-            event,
-            "对刚才的嘲弄表示不适，不跟着起哄。"
-            if event == "offence"
-            else "轻轻接一下这个梗，不照抄。",
-        )
+        return await answer(event, d.SOFT[event])
     if event == "expose40":
         intent = event
     if event in ("ask_hidden", "ask_hidden_late"):

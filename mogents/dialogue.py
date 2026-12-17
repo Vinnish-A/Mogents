@@ -590,7 +590,7 @@ def tidy(line, actor):
 
 
 # Decisions whose task only describes the tone the merged answer already took.
-SOFT = {"meme": "轻轻接一下这个梗，不照抄。", "offence": "对刚才的嘲弄表示不适，不跟着起哄。"}
+SOFT = {"meme": "他在刷梗或拿这里的事开玩笑。照你对这种人的态度回，也可以不回。", "offence": "对刚才的嘲弄表示不适，不跟着起哄。"}
 
 
 async def speak(
