@@ -378,9 +378,10 @@ def test_quota_receipts(room):
         ).json()["qbox_quota"]
 
     assert game("cooldown", "a") == 0
-    assert game("lose", "b") == 1
-    assert game("lose", "b") == 1
-    assert game("win", "c") == 4
+    # 输了不给额度，要再玩一局；同一局回执重发不重复记
+    assert game("lose", "b") == 0
+    assert game("lose", "b") == 0
+    assert game("win", "c") == 3
     assert game("win", "d") == 5
     for _ in range(2):
         assert submit(client, "你好吗", "qbox", message_id="repeat")["qbox_quota"] == 4

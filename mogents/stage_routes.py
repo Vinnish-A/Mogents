@@ -253,6 +253,16 @@ async def timer(sid: str, op: str, body: dict | None = None):
             current.reset_clock()
             current.advance()
             return current.view()
+        if op == "asked":
+            # 笔掉出来以后她先托腮、伸手、爬过来要笔，演完玩家才看得懂；拿笔的 30 秒从这里起算
+            if (
+                current.session.state.node == "pen"
+                and not current.pen_asked
+                and current.drag_started is None
+            ):
+                current.pen_asked = True
+                current.reset_clock()
+            return current.view()
         if op == "touch":
             view = current.view()
             if "cross" not in view["choices"]:
@@ -322,12 +332,6 @@ async def reopen(req: Game):
         if not event:
             raise HTTPException(400, "无效的游戏结果")
         ok = report(current, event, req.game_id or secrets.token_hex(10))
-        if (
-            ok
-            and current.session.stage()["active"] == ("insert", "dark_room")
-            and event != "box_cooldown"
-        ):
-            current.apply(dict(op="finish", name="dark_room"))
         await current.finish_messages()
         view = current.view()
         out = dict(ok=ok, stage=view, qbox_quota=view["qbox_quota"])

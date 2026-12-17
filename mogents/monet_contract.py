@@ -90,6 +90,7 @@ class Room:
         self.answered = {}
         self.early_questions = {}
         self.followups = []
+        self.pen_asked = False  # pen 的 30 秒从她伸手要笔、演完的那一刻起算，只算一次
         self.pending_speech=[]
         self.reaction=None
         self.last_words={}
@@ -98,6 +99,7 @@ class Room:
         self.signals = {}
         self.called = []
         self.stall_at = self.progress_key = None
+        self.jump_grace = False  # 断点直接跳进第四幕 empty 以后的节点时，补上 empty 那 2 分钟宽限
         self.left_at = None
         self.probe = ""
         self.tainted = self.store.meta.with_name("asked-room").exists()
@@ -132,6 +134,7 @@ class Room:
         fresh.store.write(fresh.store.meta, {"started": time.time_ns() - seconds * 10**9})
         fresh.lock = self.lock
         fresh.reset_clock()
+        fresh.jump_grace = session.script.beats[w.node].act == "IV"
         self.__dict__.update(vars(fresh))
 
     def rewind(self, at):
@@ -239,7 +242,7 @@ class Room:
             return
         key = timing.progress(s), dict(self.signals)
         if self.stall_at is None:
-            grace = timing.GRACE if s.state.node == "empty" else 0
+            grace = timing.GRACE if s.state.node == "empty" or self.jump_grace else 0
             self.stall_at = self.elapsed() + grace + timing.STALL
         elif self.progress_key is not None and key != self.progress_key:
             self.stall_at = max(self.stall_at, self.elapsed() + timing.STALL)
@@ -378,6 +381,7 @@ class Room:
         w = self.session.state
         stage["qbox_closed"] = w.values.get("box") == "locked"
         stage["qbox_quota"] = w.values.get("quota", 0)
+        stage["qbox_reveal"] = rules.qbox_reveal(self.session)
         stage["comforted27"] = self.comforted27
         stage["unlocked"] = [
             d
@@ -451,7 +455,6 @@ class Room:
             self.ticket = secrets.token_hex(12)
         elif (previous, self.session.state.node) in {
             ("called", "ready"),
-            ("pen", "lit"),
             ("ritual", "slip1"),
             ("slip1", "slip2"),
         }:
