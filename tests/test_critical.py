@@ -324,4 +324,4 @@ def test_commitment_needs_the_focused_reader(room, monkeypatch):
     r.draft = None
     out = send(r, "好啊，我当然愿意永远陪你写作业呢，呵呵")
     assert out["decision"] != "accept" and not r.session.state.values["signed"]
-    assert ask.call_args_list[0].kwargs and not ask.call_args_list[1].kwargs
+    assert ask.call_args_list[0].kwargs["room"] and "room" not in ask.call_args_list[1].kwargs

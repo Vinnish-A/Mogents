@@ -35,10 +35,10 @@ def test_dms_stay_apart_on_the_public_feed(room):
     s = game.session
     s.dialogue.append(dict(at=0, line=dict(channel="dm:27", actor="27", text="我这边她没喝水，坐着没动")))
     data = dialogue.prepare(game, "27", "public", message="27在吗")["data"]
-    secret = data["私下的，只有你知道"]["记录"]
-    assert any("没喝水" in x["内容"] for x in secret)
-    assert not any("没喝水" in x["内容"] for x in data["对话"] + data["旁听记录"])
-    assert "私下的，只有你知道" not in dialogue.prepare(game, "27", "dm:27", message="在吗")["data"]
+    assert "没喝水" not in json.dumps(data, ensure_ascii=False)
+    assert "私下" in data
+    private = dialogue.prepare(game, "27", "dm:27", message="在吗")["data"]
+    assert "私下" not in private and "没喝水" in json.dumps(private, ensure_ascii=False)
 
 
 def test_copies_and_private_lines_are_rejected_on_public(room):

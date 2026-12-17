@@ -359,7 +359,8 @@ async def handle(current, req, *, target="", task="", post_events):
             choice = "paid_action"
         report(current, "", req.message_id, line)
         current.apply(dict(op="choice", name=choice))
-        await reaction_lines(current, choice, text)
+        # The feed shows the redemption, not the perk key.
+        await reaction_lines(current, choice, "兑换了 让寞寞喝口热可可" if text == "sip" else text)
         plan = (
             action_plan(req, stage["act"], "stretch") if result.get("stretch") else None
         )

@@ -55,7 +55,7 @@ def literal(text, words):
     return next((w for w in words if token and trim(w) == token), "")
 
 
-async def classify(data, *, room=None, speaker=""):
+async def classify(data, *, room=None, speaker="", timeout=2.4):
     """Read the player's line. With a room, the speaker also answers it in the same call."""
     system = PROMPTS["stay" if "accept_high" in data["选项"] else "system"]
     if "open_door" in data["选项"]:
@@ -81,7 +81,7 @@ async def classify(data, *, room=None, speaker=""):
             room, speaker, channel, data["玩家的话"], system, data,
             [h for k, h in HINTS.items() if k in options], "low" if weighty else None,
         )
-    return await dialogue.ask(system, data, timeout=2.4)
+    return await dialogue.ask(system, data, timeout=timeout)
 
 
 def present(room):
@@ -228,10 +228,11 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         if answer and result["choice"] == "accept_high":
             # Staying for good ends the run. The focused reader, without the
             # speaker's own knowledge, must read it the same way.
-            async with asyncio.timeout(4.8):
-                second = await classify(data)
-            if not isinstance(second, dict) or second.get("choice") != result["choice"]:
-                room.draft = None
+            draft, room.draft = room.draft, None
+            second = await classify(data, timeout=4)
+            if isinstance(second, dict) and second.get("choice") == result["choice"]:
+                room.draft = draft
+            else:
                 result = second if isinstance(second, dict) and second.get("choice") in (*options, "none") else {"choice": "none"}
     except Exception as exc:
         dialogue.log.warning(

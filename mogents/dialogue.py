@@ -115,7 +115,7 @@ ASK_STUDY = re.compile(
 # The player brought up the paper himself: 第17题, 卷子, a 题 that is not 问题.
 TALK_STUDY = re.compile(r"(?<!问)题|卷")
 # Unasked care: go to bed, eat, drink water. Answering "I'm off to bed" with 去睡吧 is not this.
-NAG = re.compile(r"先睡|早点睡|早点休息|去休息|记得吃|吃点东西|别熬|少熬|多喝水|注意身体|别着凉|多穿点|早点回")
+NAG = re.compile(r"先睡|早点睡|早点休息|去休息|记得吃|吃点东西|别熬|少熬|多喝水|注意身体|别着凉|多穿点|早点回|往前看|想开点|别想太多")
 EXCUSE = re.compile(
     r"(?:等我|先把|还得|忙着|正忙|写完|做完|没空).{0,10}(?:题|卷|作业)|(?:题|卷|作业).{0,10}(?:再说|再聊|再回|没空|忙着|写完再)"
 )
@@ -392,9 +392,9 @@ def prepare(
     ctx = context(session, actor, channel, history_limit=0)
     history = history_for(session, actor, channel)
     # On the public feed everyone is reading. What was said in a DM, at the
-    # tablemate seat or through the anonymous box stays apart, marked as private.
-    secret = [x for x in history if x["频道"] != "public"] if channel == "public" else []
-    shared = [x for x in history if x not in secret]
+    # tablemate seat or through the anonymous box is left out of that context.
+    shared = [x for x in history if x["频道"] == "public"] if channel == "public" else history
+    private = len(shared) < len(history)
     text = message
     if text is None:
         text = (
@@ -405,7 +405,10 @@ def prepare(
         if leaks_solution(text):
             text = "玩家在问门牌或门禁，不透露数字。"
     prior = [
-        r["line"]["text"] for r in session.dialogue if r["line"].get("actor") == actor
+        r["line"]["text"]
+        for r in session.dialogue
+        if r["line"].get("actor") == actor
+        and (channel != "public" or r["line"]["channel"] == "public")
     ]
     index = next(
         (i for i, x in enumerate(ctx["examples"]) if intent and x["intent"] == intent),
@@ -465,11 +468,8 @@ def prepare(
     meaning = session.script.tables["speech_decisions"]
     if current.feed:
         data["公屏最近"] = current.feed
-    if secret:
-        data["私下的，只有你知道"] = dict(
-            说明="这些是私聊、同桌或者匿名提问箱里的往来。公屏上的人看不到，你在公屏上不说出来，也不暗示。",
-            记录=secret,
-        )
+    if private:
+        data["私下"] = "你跟他私下也说过话。那些话公屏上的人看不到，你在公屏不提、不暗示，也不否认有过。"
     if current.hour is not None:
         data["现在"] = daypart(current.hour, current.dark)
     data["玩家这句是什么"] = understood or dict(
