@@ -73,9 +73,12 @@ async def classify(data, *, room=None, speaker="", timeout=2.4):
     if room is not None:
         options = data["选项"]
         channel = data["频道"]
-        # Thinking pays where one reading moves the plot: the seat, the box, evidence and persuasion in DMs.
+        # Thinking pays where one reading moves the plot: the seat, the box, evidence in DMs.
+        # Act IV persuasion reads as well without it (bench, 12-17) and thinking there ran past the time limit.
         weighty = channel in ("tablemate", "qbox") or (
-            channel.startswith("dm:") and any(WEIGHTY.match(k) for k in options)
+            channel.startswith("dm:")
+            and room.session.stage()["act"] != "IV"
+            and any(WEIGHTY.match(k) for k in options)
         )
         return await dialogue.understand(
             room, speaker, channel, data["玩家的话"], system, data,
