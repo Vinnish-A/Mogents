@@ -526,6 +526,10 @@ async def understand(current, actor, channel, text, rules_prompt, material, hint
     data["玩家的话"] = p["text"]
     out = await ask(p["system"] + "\n\n" + UNDERSTAND, data, 10, speech=True, effort=effort)
     line = out.get("line")
+    if isinstance(line, str) and out.get("next") == "新问" and out.get("asks") in (0, 1):
+        # He asked one thing; a second message that turns the question back on him
+        # or opens a new topic is padding.
+        line = line.strip().split("\n")[0]
     who = out.get("who", actor) if "谁接" in data else actor
     if who != actor:
         line = ""
@@ -541,7 +545,7 @@ async def understand(current, actor, channel, text, rules_prompt, material, hint
             extra="",
         ),
     )
-    return {k: v for k, v in out.items() if k not in ("line", "react", "memory", "extra", "who")}
+    return {k: v for k, v in out.items() if k not in ("line", "react", "memory", "extra", "who", "asks", "next")}
 
 
 def pass_on(current, actor, channel, text):
