@@ -406,7 +406,7 @@ class Room:
         if node == "dead":
             stage["death"] = self.outcome()
         stage["revision"] = len(self.session.records)
-        stage["advances"] = sum(advanced(r["command"]) for r in self.session.records)
+        stage["advances"] = sum(timing.advanced(r["command"]) for r in self.session.records)
         return stage
 
     def catch_up(self):
@@ -568,21 +568,6 @@ async def forget(sid):
         rooms.pop(sid, None)
         shutil.rmtree(current.store.root)
     return True
-
-
-# 玩家这一局主动推进的次数：提问、小游戏、回放、私聊取证和说服、公屏试探、约暗号。
-# 计时、断线、退网，以及玩家自己的情绪事件都不算。
-def advanced(command):
-    if command["op"] == "choice":
-        return command["name"].startswith("bind_")
-    if command["op"] != "report":
-        return False
-    source, kind = command["event"]["source"], command["event"]["type"]
-    if source == "session":
-        return kind in ("replay_open", "game_start")
-    if source == "game":
-        return kind != "box_cooldown"
-    return source in ("qbox", "replay", "public") or source.startswith("dm:")
 
 
 def speaker(session, channel, target=""):

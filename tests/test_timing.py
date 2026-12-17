@@ -109,10 +109,11 @@ def test_27_walkout_once_others_can_still_talk(room, monkeypatch):
     assert r.session.state.counts["walkout"] == 1
     assert send(r, "我发救我，你就断网", "dm:夜航")["decision"] == "no_proof"
     assert send(r, "还在吗", "dm:27")["decision"] == "offline"
-    assert r.view()["remaining"] == 100
+    # Writing to 夜航 restarts the stall clock; the message 27 never receives does not.
+    assert r.view()["remaining"] == 180
 
 
-def test_fourth_stall_survives_chat_and_restore(room, monkeypatch):
+def test_fourth_stall_survives_public_chat_and_restore(room, monkeypatch):
     r = before("empty")
     now = 1300
     monkeypatch.setattr(r, "elapsed", lambda: now)
@@ -122,7 +123,6 @@ def test_fourth_stall_survives_chat_and_restore(room, monkeypatch):
     r.apply(dict(op="action_settled", name="back"))
     now += 30
     r.session.report(None, dict(channel="public", text="晚上好"))
-    r.session.report(None, dict(channel="dm:小满", text="晚上好"))
     assert r.view()["stall_in"] == 90
     r.save(1)
     now += 89
@@ -133,6 +133,22 @@ def test_fourth_stall_survives_chat_and_restore(room, monkeypatch):
     assert r.session.state.node == "clear"
     assert r.session.records[-1]["command"]["name"] == "stall"
     assert r.session.state.summaries["IV"]["fields"]["小满"] == "idle"
+
+
+def test_writing_to_residents_restarts_stall_without_replies(room, monkeypatch):
+    r = before("negotiate")
+    now = 1500
+    monkeypatch.setattr(r, "elapsed", lambda: now)
+    assert r.view()["remaining"] == 180
+    for channel in ("dm:27", "qbox", "replay:868", "dm:小满"):
+        now += 120
+        r.advance()
+        assert r.view()["remaining"] == 60
+        r.session.report(None, dict(channel=channel, text="你去看第0天4分39秒"))
+        assert r.view()["remaining"] == 180
+    now += 120
+    r.advance()
+    assert r.session.state.node == "negotiate"
 
 
 def test_only_story_progress_restarts_stall(room, monkeypatch):
