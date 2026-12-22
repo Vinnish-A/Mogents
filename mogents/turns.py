@@ -240,7 +240,7 @@ async def handle(current, req, *, target="", task="", post_events):
             current,
             source,
             channel,
-            task="简短表示你还在，接住这句话，不提供额外线索。",
+            task=s.script.tables["replay_self"][day] + "他问到那晚就照这个说，没写的就说记不清。别的只简短接住这句话，不提供额外线索。",
             message=req.text,
             decision="replay",
         )
