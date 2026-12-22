@@ -258,7 +258,7 @@ REQUEST_CUE_RE = re.compile(
 
 # Narrative lore / puzzle / meme queries that must NEVER be intercepted by the action matcher
 LORE_OR_MEME_GUARD_RE = re.compile(
-    r"(868|密码|铁门|17题|第十七题|芝士|夜航|小满|小林|V我50|v\s*me\s*50|crazy\s*thursday|前方高能|弹幕护体)",
+    r"(868|密码|铁门|17题|第十七题|V我50|v\s*me\s*50|crazy\s*thursday|前方高能|弹幕护体)",
     re.IGNORECASE,
 )
 

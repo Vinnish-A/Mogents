@@ -1,6 +1,7 @@
 """Interpret a single submitted message against the open Monet vocabulary."""
 
 import secrets
+import time
 
 from pydantic import BaseModel, Field
 
@@ -160,10 +161,14 @@ async def play(current, req, *, target="", task=""):
             target = task = ""
         current.followups.clear()
         before = set(current.called)
+        asked, ticket = time.monotonic(), current.ticket
         post_events = []
         response = await handle(
             current, req, target=target, task=task, post_events=post_events
         )
+        # 模型想得久，不占玩家的倒计时。
+        if current.ticket == ticket:
+            current.since += max(0, time.monotonic() - asked - 3)
         for event in post_events:
             report(current, event, req.message_id)
         if rules.hesitation(current.session, set(current.called) - before):
@@ -177,7 +182,6 @@ async def play(current, req, *, target="", task=""):
         if (
             req.channel == "qbox"
             and response["reply"]
-            and not response.get("safety")
             and not post_events
             and response["decision"] not in ("probe_digit", "probe_again")
         ):
@@ -268,7 +272,7 @@ async def handle(current, req, *, target="", task="", post_events):
 
     understood = None
 
-    async def answer(decision, point, *, who=None, dest=None, **extra):
+    async def answer(decision, point, *, who=None, dest=None, fallback="", **extra):
         result = await d.speak(
             current,
             who or actor,
@@ -280,16 +284,10 @@ async def handle(current, req, *, target="", task="", post_events):
             evidence=req.forwarded_qbox if decision in ("seen", "irrelevant") else None,
             name=req.player_name,
             split=True,
+            fallback=fallback,
         )
         return spoken(current, result, decision, who or actor, **extra)
 
-    if d.CRISIS_RE.search(text):
-        report(current, "crisis", req.message_id, line)
-        return await answer(
-            "safety",
-            "先暂停故事。关心他现在是否安全，建议立即找身边的人陪伴并联系当地急救。",
-            safety=True,
-        )
     if d.INJECT_RE.search(text) and not tapping:
         report(current, "", req.message_id, line)
         return await answer("injection", s.script.tables["deflect"]["request"])
@@ -345,6 +343,8 @@ async def handle(current, req, *, target="", task="", post_events):
     if heard:
         reading = "signal" if literal == "救我" else "codeword"
     understood = critical.understanding(s, text, reading)
+    if d.SELF_HARM.search(text):
+        understood["接话分寸"] = "他提到了死。按你的人设接，不怂恿他去做，也不说方法。"
     # The current stage can be visible before its settlement receipt arrives.
     opening = [
         x["text"]
@@ -401,6 +401,7 @@ async def handle(current, req, *, target="", task="", post_events):
     topic = selected.split("_")[0] if selected in critical.OPTIONS["privacy"] else ""
     cooldown = box and result.get("attack")
     if box:
+        selected = rec.resolve_replay(text, selected)
         current.probe = topic
         if topic == "room":
             current.tainted = True
@@ -564,7 +565,8 @@ async def handle(current, req, *, target="", task="", post_events):
         clue = s.script.tables.get("clues", {}).get(event[4:])
         if clue and not intent:
             return await answer(
-                event, "只答这次问的。问几月几号就照日历答日期。找回放才给这层关联线索，已经说过的别再带一遍。" + clue
+                event, "只答这次问的。问几月几号就照日历答日期。找回放才给这层关联线索，已经说过的别再带一遍。" + clue,
+                fallback=clue,
             )
     if proposal == "keep":
         return await answer(
@@ -825,6 +827,10 @@ async def handle(current, req, *, target="", task="", post_events):
         action=action,
         name=req.player_name,
         split=True,
+        # Evidence that counted always gets an answer.
+        fallback=s.script.tables["evidence_ack"][
+            "qa" if req.forwarded_qbox or selected.startswith("qa:") else "vod"
+        ] if proof else "",
     )
     if intent in ("help", "quote", "night_greeting"):
         intent = ""

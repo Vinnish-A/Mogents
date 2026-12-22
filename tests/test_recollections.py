@@ -88,7 +88,7 @@ def test_length_alone_does_not_silence_a_reviewed_answer(room, monkeypatch):
     line = "我和两个朋友一起找自习直播，之前那间一到整点就响铃，吓得我把耳机都摘了，换到这边等过整点也没响，我们三个就留下了。"
     room[1].chat.return_value = speech(line)
     assert send(r, q, "dm:小满")["reply"] == [line]
-    assert room[1].chat.call_count == 3
+    assert room[1].chat.call_count == 2
     dialogue.review.assert_awaited_once()
 
 

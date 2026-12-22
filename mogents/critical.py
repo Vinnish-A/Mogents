@@ -52,7 +52,7 @@ def literal(text, words):
     return next((w for w in words if token and trim(w) == token), "")
 
 
-async def classify(data, *, room=None, speaker="", timeout=2.4):
+async def classify(data, *, room=None, speaker="", timeout=10):
     """Read the player's line. With a room, the speaker also answers it in the same call."""
     system = PROMPTS["stay" if "accept_high" in data["选项"] else "system"]
     if any(k.startswith("recall:") for k in data["选项"]):
@@ -74,7 +74,7 @@ async def classify(data, *, room=None, speaker="", timeout=2.4):
         channel = data["频道"]
         if speaker in rules.RESIDENTS or grounding.requires_plan(channel, data["玩家的话"]):
             # A fact-bearing turn must be decided before any prose is drafted.
-            return await dialogue.ask(system, data, timeout=8)
+            return await dialogue.ask(system, data, timeout=14)
         weighty = channel in ("tablemate", "qbox")
         return await dialogue.understand(
             room, speaker, channel, data["玩家的话"], system, data,
@@ -233,7 +233,7 @@ async def decide(room, actor, channel, text, events, *, paid=False):
     # Paid orders have their own route. Evidence questions are classified before speech.
     answer = {} if paid else dict(room=room, speaker=actor)
     try:
-        async with asyncio.timeout(2.4 if paid else 10):
+        async with asyncio.timeout(10 if paid else 16):
             result = await classify(data, **answer)
         if not isinstance(result, dict) or result.get("choice") not in (
             *options,
@@ -244,7 +244,7 @@ async def decide(room, actor, channel, text, events, *, paid=False):
             # Staying for good ends the run. The focused reader, without the
             # speaker's own knowledge, must read it the same way.
             draft, room.draft = room.draft, None
-            second = await classify(data, timeout=4)
+            second = await classify(data, timeout=8)
             if isinstance(second, dict) and second.get("choice") == result["choice"]:
                 room.draft = draft
             else:
@@ -298,14 +298,9 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         return {}
     if choice == "pact":
         word = result.get("word")
-        instruction = result.get("instruction")
         if (
-            result.get("confidence") != "high"
+            result.get("confidence") == "low"
             or result.get("action") != "exit"
-            or not isinstance(instruction, str)
-            or not instruction.strip()
-            or instruction not in text
-            or instruction == word
             or not isinstance(word, str)
             or not word.strip()
             or word not in text

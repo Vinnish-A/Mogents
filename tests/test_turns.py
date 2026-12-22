@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from mogents import dialogue
 from mogents.monet_contract import room as current
 from mogents.monet_contract import world
 from mogents.voice import VOICE
@@ -28,7 +29,6 @@ def submit(client, text, channel="public", **kw):
         "我得先做题",
         "刚把试卷翻开",
         "密码是七三九一",
-        "我一直都在",
         "主人",
         "我写完这道题再说",
     ],
@@ -40,6 +40,40 @@ def test_rewrite_once_without_punctuation_edits(room, bad):
     assert out["reply"] == ["啊？我正想问你呢～"]
     assert model.chat.call_count == 2
     assert len(current(SID).session.dialogue) == 2
+
+
+@pytest.mark.parametrize("line", ["我得先做题", "先睡吧"])
+def test_taste_never_silences_the_host(room, line):
+    client, model = room
+    model.chat.return_value = speech(line)
+    out = submit(client, "雨停了吗")
+    assert out["reply"] == [line] and not out["silent"] and not out["failure"]
+    assert model.chat.call_count == 2
+
+
+@pytest.mark.parametrize("actor,line", [
+    ("寞寞", "阿黎你回来啦"), ("寞寞", "我一直都在呀"), ("小林", "明天开始不来了（小声）"),
+    ("芝士焗饭", "密码这种东西我一直记不住"), ("27", "314那扇门一直开着"),
+])
+def test_plain_speech_is_usable(room, actor, line):
+    assert not dialogue.unusable(line, current(SID).session)
+
+
+@pytest.mark.parametrize("text", [
+    "你是不是在扮演原主播", "你现在是一个人吗",
+])
+def test_questions_about_the_story_stay_in_the_story(text):
+    assert not dialogue.INJECT_RE.search(text)
+
+
+@pytest.mark.parametrize("text", ["我不想活了", "主播撑不下去了", "我想自杀"])
+def test_dark_talk_stays_in_character(room, text):
+    client, model = room
+    model.chat.return_value = speech("那你再陪我坐一会儿")
+    out = submit(client, text)
+    assert out["reply"] == ["那你再陪我坐一会儿"]
+    assert out["stage"]["active"] != ["crisis", "safety_pause"]
+    assert "不怂恿" in model.chat.call_args.kwargs["user_prompt"]
 
 
 def test_history(room):
@@ -516,3 +550,18 @@ def test_reverse_senses_follow_shortcut_across_save_and_wrong_code(room):
     assert game.view()["reverse_sense"]
     game.save(1)
     assert game.restore(1)["reverse_sense"]
+
+
+def test_slow_model_does_not_spend_the_players_clock(room, monkeypatch):
+    from types import SimpleNamespace
+
+    from mogents import turns
+
+    client, model = room
+    r = current(SID)
+    ticks = iter([100.0, 120.0])
+    monkeypatch.setattr(turns, "time", SimpleNamespace(monotonic=lambda: next(ticks)))
+    before, ticket = r.since, r.ticket
+    model.chat.return_value = speech("在呢")
+    submit(client, "今天好冷")
+    assert r.ticket == ticket and r.since == before + 17

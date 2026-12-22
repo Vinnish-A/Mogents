@@ -194,7 +194,8 @@ def test_intended_silence_and_review_failure_are_different(room, monkeypatch):
         dialogue, "review", AsyncMock(side_effect=ValueError("bad verdict"))
     )
     out = send(r, "第868天回放能看了吗", "dm:小满")
-    assert out["failure"] == "ValueError" and not out["reply"]
+    # A broken reviewer is our fault, not a reason for her to say nothing.
+    assert out["reply"] and not out["failure"]
 
 
 def test_promise_and_first_act_cannot_be_reversed():
@@ -327,3 +328,57 @@ def test_asking_who_is_next_is_not_evidence_or_a_forecast(room, monkeypatch):
     assert out["reply"] == ["我不敢出声"]
     assert out["decision"] == "chat" and not r.pending
     assert r.session.state.values["trust夜航"] == old
+
+
+def test_clue_survives_a_broken_reviewer(room, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    r = before("ask_655")
+    monkeypatch.setattr(dialogue, "review", AsyncMock(side_effect=TimeoutError()))
+    room[1].chat.return_value = speech("阿柚那天的回放我没有收起来")
+    out = send(r, "阿柚的回放在哪？", "qbox")
+    assert out["decision"] == "ask_655"
+    assert out["reply"] == [r.session.script.tables["clues"]["655"]]
+
+
+def test_exact_recording_quote_counts_even_if_misread():
+    from types import SimpleNamespace
+
+    from mogents import recognition
+    from mogents.monet_contract import script
+
+    session = SimpleNamespace(script=script())
+    for selected in ("", "chat", "quote"):
+        assert recognition.resolve_clip(session, "27", "868那场他说明天开始不来了", selected) == "868:chat"
+
+
+def test_named_person_decides_which_replay():
+    from mogents.recognition import resolve_replay
+
+    assert resolve_replay("阿柚的回放在哪？", "ask_412") == "ask_655"
+    assert resolve_replay("阿柚和小林是同一天吗", "ask_412") == "ask_412"
+    assert resolve_replay("阿柚是谁", "chat") == "chat"
+
+
+def test_counted_evidence_is_never_met_with_silence(room):
+    from mogents import turns
+
+    r = before("negotiate")
+    for event in ("dark_done", "ask_868"):
+        turns.report(r, event, "q" + event)
+    vod = r.session.script.tables["vod"]
+    room[1].chat.side_effect = TimeoutError()
+    out = send(r, "868那场他说" + vod["868:chat"], "dm:27")
+    assert out["decision"] == "habit_27"
+    assert out["reply"] == [r.session.script.tables["evidence_ack"]["vod"]]
+
+
+def test_catchphrase_question_asks_for_the_quote():
+    from types import SimpleNamespace
+
+    from mogents import recognition
+    from mogents.monet_contract import script
+
+    s = SimpleNamespace(script=script())
+    assert recognition.resolve_clip(s, "27", "小林的口头禅是什么？", "") == "quote"
+    assert recognition.resolve_clip(s, "27", "你口头禅真多", "") == ""

@@ -40,7 +40,8 @@ def test_replay_separate_and_number_not_echoed(room):
     prepare(r, "empty")
     model.chat.return_value = speech("我不知道")
     submit(client, "你知道314是哪吗", "dm:27")
-    assert "314" not in model.chat.call_args.kwargs["user_prompt"]
+    prompt = json.loads(model.chat.call_args.kwargs["user_prompt"])
+    assert "314" in prompt["新消息"] and "不能确认" in prompt["本轮依据"]["私信"]
     assert submit(client, "人呢")["react"] == "none"
 
 

@@ -48,11 +48,8 @@ def test_copies_and_private_lines_are_rejected_on_public(room):
     assert dialogue.public_issue(game, "小满", "挥得挺标准，比我自己试的时候自然多了")
     assert not dialogue.public_issue(game, "小满", "我这页还没写完")
     game.session.dialogue.append(dict(at=0, line=dict(channel="dm:27", actor="27", text="有脸的白影往镜头挪")))
-    assert dialogue.public_issue(game, "27", "那个有脸的白影往镜头挪了")
-    assert dialogue.invalid_line(
-        dict(line="我不下播的，你要是困了就先睡", react="none", memory="", action=""),
-        game.session, "", "你几点下播", "",
-    )
+    assert dialogue.private_issue(game, "27", "那个有脸的白影往镜头挪了")
+    assert dialogue.invalid_line("寞寞", "我不下播的，你要是困了就先睡", "你几点下播", "")
 
 
 def test_residents_stay_quiet_unless_someone_picks_up(room):

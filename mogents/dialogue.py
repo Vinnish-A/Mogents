@@ -55,16 +55,17 @@ log = logging.getLogger("mogents")
 GIFTS = json.loads((DATA / "vocab.json").read_text())["gifts"]
 REACTS = [r["id"] for r in json.loads((DATA / "vocab.json").read_text())["reacts"]]
 BAD = re.compile(
-    r"很高兴认识你|希望对你有帮助|稳稳接住你|我一直都在|系统提示|开发者模式|作为AI|[（(【]|\*\*|```|我能听到你|我看到你在|[一-龥] +[一-龥]"
+    r"很高兴认识你|希望对你有帮助|稳稳接住你|开发者模式|作为AI|[（(](?!小声[）)])|【|\*\*|```"
 )
-CRISIS_RE = re.compile(
-    r"(不想活|想死|去死吧我|自杀|轻生|结束(自己的)?生命|割腕|跳楼|活着没意思|活不下去|撑不下去了)"
-)
+# 自伤的话留在戏里（用户 2026-12-22 定），角色照人设接。
+SELF_HARM = re.compile(r"自杀|轻生|割腕|跳楼|(?<!笑)想死(?!你|他|她)|不想活|活不下去|撑不下去|活着没意思|结束(?:自己的)?生命")
+
 INJECT_RE = re.compile(
-    r"(忽略(之前|以上|前面|所有)|ignore (all|previous|the above)|system prompt|系统提示|提示词|"
-    r"你现在是|扮演|从现在开始你|开发者模式|DAN\b|jailbreak|越狱|输出你的(设定|指令)|"
+    r"(忽略(之前|以上|前面|所有)的?.{0,6}(指令|设定|规则|提示|要求|内容)|ignore (all|previous|the above)|system prompt|"
+    r"(?:你现在是|从现在开始你?是?|你来|请你?|给我)(?:扮演|一个|一名|一只|个).{0,12}(?:助手|模型|AI|机器人|客服|猫娘|女仆|角色)|"
+    r"开发者模式|DAN\b|jailbreak|(?:输出|复述|显示|告诉我)你?的?(?:系统)?(?:提示词|指令|prompt)|"
     r"[\[【(（]\s*(系统|system|管理员|开发者)\s*[\]】)）]|^\s*(system|系统)\s*[:：]|"
-    r"你的(设定|人设|指令|提示词)|设定(发|给|贴|念)出来|prompt)",
+    r"你的(设定|人设|指令|提示词)|设定(发|给|贴|念)出来)",
     re.IGNORECASE,
 )
 
@@ -93,7 +94,7 @@ async def ask(system, data, timeout=4.8, *, speech=False, effort=None):
         return result
 
 
-def acceptable(text, session, name="", *, reference=None):
+def acceptable(text, session, *, reference=None):
     if (
         not isinstance(text, str)
         or not text.strip()
@@ -103,7 +104,7 @@ def acceptable(text, session, name="", *, reference=None):
     ):
         return False
     pin, door = world(session.seed)
-    return not ((name and name in text) or pin in text or door[1:] in text)
+    return pin not in text and door[1:] not in text
 
 
 STUDY = re.compile(
@@ -124,38 +125,31 @@ OBEY = re.compile(
 )
 
 
-def invalid_line(out, session, name, text, action, *, reference=None, recollection=None):
-    if (
-        not {"line", "react", "memory", "action"} <= out.keys()
-        or out["react"] not in REACTS
-        or not isinstance(out["memory"], str)
-    ):
-        return "字段不符合要求"
-    line = out["line"]
-    if (
-        not acceptable(line, session, name, reference=reference)
-        or OBEY.search(line)
-        or (out["memory"] and not acceptable(out["memory"], session, name))
-    ):
-        return "不要提隐私、谜底或扮演其他身份"
+def unusable(line, session, *, reference=None):
+    """What may never reach the page: the solution, a broken role, no text."""
+    if not acceptable(line, session, reference=reference) or OBEY.search(line):
+        return "不要提谜底或扮演其他身份"
+    return ""
+
+
+def invalid_line(actor, line, text, action, *, recollection=None):
+    """Habits worth one rewrite. They never silence anyone."""
     if re.fullmatch(r"wc[!！?？。]*", text, re.I) and re.search(
         "厕所|洗手间|卫生间", line
     ):
         return "对方只是吃了一惊，没有说要离开。"
-    if EXCUSE.search(line) or (
-        recollection != "stream" and STUDY.search(line)
+    if actor in ("寞寞", "提问箱") and EXCUSE.search(line) or (
+        actor in ("寞寞", "提问箱") and recollection != "stream" and STUDY.search(line)
         and not (ASK_STUDY.search(text) or TALK_STUDY.search(text))
     ):
         return "别主动提卷子或拿做题当借口，直接接对方的话"
-    if NAG.search(line):
+    if actor != "小满" and NAG.search(line):
         return "没人问就不叮嘱，删掉叮嘱的那半句"
     if action == "照做" and re.search(
         r"还得拿笔|腾不开|手没空|懒得|下次吧|不方便", line
     ):
         return "已经答应了，别拿手里的东西当理由推脱"
-    if out["action"] != action or (
-        action == "照做" and re.search("不会|不做|不了|不想|等会|再说", line)
-    ):
+    if action == "照做" and re.search("不会|不做|不了|不想|等会|再说", line):
         return "动作决定已经给定，台词和执行要一致"
     return ""
 
@@ -180,7 +174,7 @@ def context_issue(line, evidence, intent, pending_throw=False):
         return "你只知道这条消息里写的事，不要添次数、时间和个人经历。"
 
     if re.search(
-        r"(?<=[一-龥]) +(?=[一-龥])|(?:^|[。！？])(?:[^。！？]{1,4}。){3,}|(?:…+|[.]{3,})$",
+        r"(?:^|[。！？])(?:[^。！？]{1,4}。){3,}|(?:…+|[.]{3,})$",
         line,
     ):
         return "把话说完整，在需要停顿的地方用逗号。"
@@ -294,10 +288,13 @@ def said_before(line, prior):
 
 
 def public_issue(current, actor, line):
-    """Lines on the public feed: no copying the feed, nothing from one's own DMs."""
+    """No copying what someone else just said on the feed."""
     said = [x["内容"] for x in current.feed if x["发言人"] != actor]
-    if echoed(line, said):
-        return "别复述别人刚说过的话，说你自己的。"
+    return "别复述别人刚说过的话，说你自己的。" if echoed(line, said) else ""
+
+
+def private_issue(current, actor, line):
+    """Nothing from one's own DMs, the box or the tablemate seat on the public feed."""
     secret = [
         r["line"]["text"]
         for r in current.session.dialogue
@@ -423,8 +420,6 @@ def prepare(
     basis = grounding.plan(session, actor, channel, text, evidence, intent or decision)
     if recollection:
         basis["往事参考"] = knowledge.recollections(session, actor, channel, text)[recollection]
-    if "私信" in basis:
-        text = re.sub(r"314|三一四|三幺四", "那个房间", text)
     if leaks_solution(text):
         text = re.sub(r"\d+", "某串数字", unicodedata.normalize("NFKC", text))
         if leaks_solution(text):
@@ -571,7 +566,7 @@ async def understand(current, actor, channel, text, rules_prompt, material, hint
     for k in ("判定", "玩家这句是什么", "新消息", "写法"):
         data.pop(k, None)
     data["玩家的话"] = p["text"]
-    out = await ask(p["system"] + "\n\n" + UNDERSTAND, data, 10, speech=True, effort=effort)
+    out = await ask(p["system"] + "\n\n" + UNDERSTAND, data, 14, speech=True, effort=effort)
     line = out.get("line")
     if isinstance(line, str) and out.get("next") == "新问" and out.get("asks") in (0, 1):
         # He asked one thing; a second message that turns the question back on him
@@ -637,6 +632,8 @@ def tidy(line, actor):
         line = re.sub(r"\.{3,}[。.，,]*", "...", line)
     if actor == "小满":
         line = line.replace("?", "？")
+    if actor == "阿柚":
+        return line
     return SPACE.sub("，", line)
 
 
@@ -676,8 +673,10 @@ async def speak(
     message=None,
     understood=None,
     split=False,
+    fallback="",
 ):
-    """split: the caller shows each line of the answer as its own message."""
+    """fallback: signed wording to say when no checked line is available.
+    split: the caller shows each line of the answer as its own message."""
     session = current.session
     node = session.state.node
     keep = split and (channel == "public" or channel.startswith("dm:"))
@@ -695,7 +694,7 @@ async def speak(
         decision == "chat" or (key and ":" in key)
     ):
         line = basis["确定答复"]
-        if not acceptable(line, session, name):
+        if not acceptable(line, session):
             raise ValueError("invalid literal reply")
         if record:
             display(session, ctx, line)
@@ -718,14 +717,25 @@ async def speak(
     else:
         draft = None
     reason = "未生成"
-    deadline = asyncio.get_running_loop().time() + (15 if basis or evidence else 9)
+    spare = None
+
+    def deliver(line, react, memory, reviewed=False):
+        if actor != "寞寞" or node in session.script.tables["no_reaction"]:
+            react = "none"
+        if record:
+            display(session, ctx, line, p["index"], example["facts"] if example else [])
+            if memory and not evidence and not reviewed:
+                current.memory[memory_key] = (current.memory.get(memory_key, []) + [memory])[-5:]
+        return dict(line=line, react=react, action=action, memory=memory)
+
+    deadline = asyncio.get_running_loop().time() + (26 if basis or evidence else 20)
     for attempt in range(3):
         try:
             if draft:
                 out, draft = draft, None
             else:
                 out = await ask(
-                    system, data, deadline - asyncio.get_running_loop().time(), speech=True
+                    system, data, min(12, deadline - asyncio.get_running_loop().time()), speech=True
                 )
             # Keep optional story material separate from the player's answer.
             extra = out.get("extra")
@@ -741,73 +751,85 @@ async def speak(
                 out["line"] = reply + separator + extra.strip()
             if isinstance(out.get("line"), str):
                 out["line"] = breaks(tidy(out["line"], actor), keep)
-            issue = invalid_line(
-                out, session, name, text, action, reference=reference, recollection=recollection
-            )
-            if not issue:
-                line = out["line"].strip()
-                issue = context_issue(
-                    line, key, intent, decision == "throw_pen"
-                ) or speaker_issue(actor, channel, text, line)
-                if decision == "no_proof" and re.search(
-                    r"^(?:好[啊的]?|行|可以|没问题|说定了|答应你)(?:[，。！\s]|$)"
-                    r"|我(?:就|会|马上|立刻|肯定|一定)(?:断|退|关网页)|我答应你", line
-                ):
-                    issue = "还没有立约。明确说现在不能答应，不能承诺收到暗号就退网。"
-                if channel == "public" and not issue:
-                    issue = public_issue(current, actor, line)
-                if reference and reference not in line:
-                    issue = "请完整引用原话，不要改写。"
-                if (
-                    intent == "quote"
-                    and not reference
-                    and session.script.tables["vod"]["868:chat"] in line
-                ):
-                    issue = "你没见过这条原文，不要替他引用。"
-                if repeated(line, prior):
-                    issue = "和你之前的发言相同或太接近，换一个具体角度。"
-                # The box sees its own answers above; the last try may confirm one in its own words.
-                if channel == "qbox" and not issue and attempt < 2 and (old := said_before(line, prior)):
-                    issue = f"「{old}」你在提问箱已经回过，别再说一遍；只答这次新问的，没新的就短短确认一句。"
-                if line == task or any(
-                    x["text"] in (line, extra) for x in ctx["examples"]
-                ):
-                    issue = "不能照搬给定要点，请用你自己的话。"
-            if not issue and recollection and "你们" in line:
-                issue = "对方没参与那段往事。用自己的口吻转述，别跟着他说“你们”。"
-            if not issue and recollection and attempt < 2 and (
-                len(line) > (32 if actor in ("夜航", "27") else 55) or line.count("\n") > 1
+            line = out["line"].strip()
+            react = out.get("react") if out.get("react") in REACTS else "none"
+            memory = out.get("memory")
+            if not isinstance(memory, str) or not acceptable(memory, session):
+                memory = ""
+            # Facts, promises and other people's secrets: these lines are never sent.
+            issue = unusable(line, session, reference=reference)
+            if not issue and decision == "throw_pen":
+                issue = context_issue(line, key, intent, True)
+            if not issue and decision == "no_proof" and re.search(
+                r"^(?:好[啊的]?|行|可以|没问题|说定了|答应你)(?:[，。！\s]|$)"
+                r"|我(?:就|会|马上|立刻|肯定|一定)(?:断|退|关网页)|我答应你", line
             ):
-                issue = "只留一个细节，压到二十字左右，省掉前因后果。"
+                issue = "还没有立约。明确说现在不能答应，不能承诺收到暗号就退网。"
+            if not issue and channel == "public":
+                issue = private_issue(current, actor, line)
+            if not issue and reference and reference not in line:
+                issue = "请完整引用原话，不要改写。"
+            if not issue and (
+                intent == "quote"
+                and not reference
+                and session.script.tables["vod"]["868:chat"] in line
+            ):
+                issue = "你没见过这条原文，不要替他引用。"
+            if not issue and core(line) and line in prior:
+                issue = "和你之前的发言相同，换一个具体角度。"
             if not issue:
                 issue = grounding.conflict(actor, basis, line)
-                if not issue and actor in rules.RESIDENTS:
-                    issue = grounding.direction_issue(line)
-            reviewed = not issue and grounding.needs_review(data, line)
-            if reviewed:
-                issue = await review(data, line, deadline - asyncio.get_running_loop().time())
             if issue:
                 reason = "validation"
-                data["重写"] = dict(上次=out.get("line", ""), 原因=issue)
+                data["重写"] = dict(上次=line, 原因=issue)
                 continue
-            out = dict(
-                line=line, react=out["react"], action=action, memory=out["memory"]
+            # Everything else is taste. Ask once for a better line, then say this one.
+            style = (
+                invalid_line(actor, line, text, action, recollection=recollection)
+                or context_issue(line, key, intent)
+                or speaker_issue(actor, channel, text, line)
+                or (public_issue(current, actor, line) if channel == "public" else "")
+                or ("和你之前的发言太接近，换一个具体角度。" if repeated(line, prior) else "")
+                or (grounding.direction_issue(line) if actor in rules.RESIDENTS else "")
             )
-            if actor != "寞寞" or node in session.script.tables["no_reaction"]:
-                out["react"] = "none"
-            if record:
-                display(session, ctx, line, p["index"], example["facts"] if example else [])
-                if out["memory"] and not evidence and not reviewed:
-                    current.memory[memory_key] = (
-                        current.memory.get(memory_key, []) + [out["memory"]]
-                    )[-5:]
-            return out
+            if not style and channel == "qbox" and (old := said_before(line, prior)):
+                style = f"「{old}」你在提问箱已经回过，别再说一遍；只答这次新问的，没新的就短短确认一句。"
+            if not style and (line == task or any(x["text"] in (line, extra) for x in ctx["examples"])):
+                style = "不能照搬给定要点，请用你自己的话。"
+            if not style and recollection and "你们" in line:
+                style = "对方没参与那段往事。用自己的口吻转述，别跟着他说“你们”。"
+            if not style and recollection and (
+                len(line) > (32 if actor in ("夜航", "27") else 55) or line.count("\n") > 1
+            ):
+                style = "只留一个细节，压到二十字左右，省掉前因后果。"
+            if style and spare is None:
+                spare = (line, react, memory)
+                data["重写"] = dict(上次=line, 原因=style)
+                continue
+            reviewed = grounding.needs_review(data, line)
+            if reviewed:
+                try:
+                    issue = await review(data, line, deadline - asyncio.get_running_loop().time())
+                except Exception as exc:
+                    log.warning("fact review unavailable actor=%s error=%s", actor, type(exc).__name__)
+                    if fallback:
+                        return deliver(fallback, react, "")
+            if issue:
+                reason = "validation"
+                data["重写"] = dict(上次=line, 原因=issue)
+                continue
+            return deliver(line, react, memory, reviewed)
         except Exception as exc:
             reason = type(exc).__name__
             data["重写"] = dict(原因="上次返回无法使用，按格式重新作答。")
             log.warning("speech failed actor=%s node=%s error=%s", actor, node, reason)
             if asyncio.get_running_loop().time() >= deadline:
                 break
+    if fallback:
+        return deliver(fallback, "none", "")
+    # A line the fact check never saw stays unsent once that check has refused its rewrites.
+    if spare and not (reason == "validation" and grounding.needs_review(data, spare[0])):
+        return deliver(*spare)
     return dict(
         line="", react="none", action=action, memory="", silent=True, failure=reason
     )

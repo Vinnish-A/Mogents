@@ -189,7 +189,6 @@ async def turn(req: Turn):
             at=at,
             stage_outcome=result,
             intent=result["decision"],
-            safety=result.get("safety", False),
             meme=meme,
             meme_conf=1 if meme else 0,
             meme_span=text if meme else "",

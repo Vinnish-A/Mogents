@@ -10,6 +10,8 @@ _PUBLIC_FACT = re.compile(
     r"第.{1,4}题|算式|数学|怎么算|小数点|方程|数列|分数|几点|分钟|小时|年级|验证码|手机号",
 )
 _DIGIT = r"[\d零〇一二两三四五六七八九幺]"
+# 「试了三次」「我一直」里的数字不是密码。
+_COUNTED = "[直次位下样定起点个些遍回边层楼天道条会切共旦向般扇张句]"
 _CODE = re.compile(rf"{_DIGIT}(?:[\s,，。:：、.\-]*{_DIGIT}){{2,}}")
 _DIGITS = str.maketrans("一二两三四幺零〇五六七八九", "1223410056789")
 _ROOM_NUMBER = re.compile(r"[3-6](?:0[1-9]|1[0-6])")
@@ -19,7 +21,7 @@ def leaks_solution(text: str) -> bool:
     """Prevent replies from naming a code, including separated or Chinese numerals."""
     text = unicodedata.normalize("NFKC", text)
     if re.search(
-        rf"(?:密码|房号|门牌|门禁.{0, 5}(?:第.{1, 2}位|首位|尾号|末位)|门禁码|第[一二三四1-4]位).{{0,6}}{_DIGIT}",
+        rf"(?:密码|房号|门牌|门禁.{0, 5}(?:第.{1, 2}位|首位|尾号|末位)|门禁码|第[一二三四1-4]位).{{0,6}}{_DIGIT}(?!{_COUNTED})",
         text,
     ):
         return True
@@ -29,7 +31,7 @@ def leaks_solution(text: str) -> bool:
         return False
     for raw in _CODE.findall(text):
         code = re.sub(r"\D", "", raw.translate(_DIGITS))
-        if code in {"412", "655", "868", "1000", "1030", "1031", "2026", "2027"}:
+        if code in {"314", "412", "655", "868", "1000", "1030", "1031", "2026", "2027"}:
             continue
         if _ROOM_NUMBER.fullmatch(code) or len(code) == 4:
             return True

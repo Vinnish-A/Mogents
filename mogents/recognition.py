@@ -3,7 +3,7 @@
 import re
 
 from .grounding import PRIVATE, reference
-from .monet_contract import knowledge, rules
+from .monet_contract import knowledge, rules, timing
 
 
 def forwarded_key(session, req):
@@ -37,9 +37,23 @@ def forwarded_key(session, req):
     return None
 
 
+OWNERS = {"小林": "868", "阿柚": "655", "汽水": "412"}
+
+
+def resolve_replay(text, selected):
+    """Asking after one person by name means that person's day."""
+    days = [day for name, day in OWNERS.items() if name in text]
+    return "ask_" + days[0] if selected in timing.REPLAYS and len(days) == 1 else selected
+
+
 def resolve_clip(session, actor, text, selected):
     # The resident's own line identifies the scene, not Xiaolin's speech habit.
     day, at = reference(text)
+    # Word for word from the recording: it counts whatever the classifier thought.
+    if day == "868" and session.script.tables["vod"]["868:chat"].split("（")[0] in text:
+        return "868:chat"
+    if not selected and re.search("(?:小林|他).{0,4}口头禅", text) and re.search("什么|哪句|啥|？|\\?", text):
+        return "quote"
     if (
         day == "868"
         and at is not None
@@ -81,6 +95,12 @@ def evidence(session, req, events, ref=""):
             or {"868": "八百六十八", "412": "四百一十二", "655": "六百五十五"}[day]
             in req.text
             or day in re.findall(r"(?<![0-9])[0-9]+(?![0-9])", req.text)
+            # 「小林告别那场的最后」说的就是第 868 天。
+            or (
+                not mentioned
+                and any(name in req.text for name, d in OWNERS.items() if d == day)
+                and re.search("回放|录像|片尾|那场|那晚", req.text)
+            )
         ):
             return verified_event(session, events, "vod", ref, table[ref])
     return "", {}
