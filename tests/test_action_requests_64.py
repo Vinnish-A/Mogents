@@ -75,7 +75,6 @@ REQUESTS: dict[str, str] = {
     "M69": "表演一个奶龙喷火恶龙咆哮",
     "M70": "来个吃饱摸肚子奶龙拍肚皮",
     "M71": "来个托马斯大回旋试试",
-    "M72": "表演一个街舞大风车定格",
     "M73": "跳一段街舞摇滚步接地板六步",
     "M74": "跳一段街舞locking锁舞指人",
     "M75": "来个甩手舞接vogue画框",
@@ -123,7 +122,7 @@ def test_match(code):
 
 
 def test_catalog():
-    assert len({a.plan_id for a in ACTION_CATALOG}) == len(REQUESTS) == 109
+    assert len({a.plan_id for a in ACTION_CATALOG}) == len(REQUESTS) == 108
     assert match_player_action_request("摇花手", True).variant == "anomaly"
     assert (
         match_player_action_request("来一段我没看过的新活") is None
