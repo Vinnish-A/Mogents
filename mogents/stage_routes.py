@@ -376,6 +376,7 @@ async def sync(req: Sync):
 async def ledger(sid: str):
     async with locked(sid) as current:
         await current.finish_messages()
+        await current.aftermath()
         return state(current)
 
 

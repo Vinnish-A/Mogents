@@ -288,3 +288,16 @@ def test_game_cannot_extend_normal_curtain_or_pause_restored_slot(room, monkeypa
     r.advance()
     assert r.session.state.node == "clear"
     assert r.session.records[-1]["command"]["op"] == "timeout"
+
+
+def test_everyone_who_promised_says_one_last_thing_after_the_stream_ends(room, monkeypatch):
+    r = before("negotiate")
+    monkeypatch.setattr(type(r), "exited", property(lambda self: ["小满", "27"]))
+    r.session.state.node = "C"
+    monkeypatch.setattr(r, "outcome", lambda: dict(dead=["27"], broken={"夜航": dict(reason="not_called")}))
+    room[1].chat.return_value = speech("外面没声了")
+    asyncio.run(r.aftermath())
+    assert set(r.last_words) == {"小满", "夜航"}
+    room[1].chat.reset_mock()
+    asyncio.run(r.aftermath())
+    room[1].chat.assert_not_called()

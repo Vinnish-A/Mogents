@@ -273,24 +273,60 @@ class Room:
         for actor, item in result["broken"].items():
             if self.last_words.get(actor):
                 item["message"] = self.last_words[actor]
+        if self.session.state.node == "C":
+            result["survived"] = {
+                actor: self.last_words.get(actor)
+                for actor in self.exited
+                if actor not in result["dead"]
+            }
         return result
 
     async def finish_messages(self):
-        from .dialogue import speak
         from .deferred import flush
 
         await flush(self)
-        if self.session.state.node != "dead":
-            return
+        if self.session.state.node == "dead":
+            await self.farewells()
 
-        async def farewell(actor, reason):
+    async def aftermath(self):
+        """The broadcast is over. Whoever is still alive says one last thing in private."""
+        if self.session.state.node != "C":
+            return
+        from .dialogue import speak
+
+        dead = self.outcome()["dead"]
+
+        async def relief(actor):
+            if actor in self.last_words:
+                return
+            out = await speak(
+                self,
+                actor,
+                "dm:" + actor,
+                intent="survived",
+                decision="survived",
+                message="",
+                record=False,
+                task=self.session.script.tables["survived"]["all"]
+                + self.session.script.tables["survived"].get(actor, ""),
+            )
+            self.last_words[actor] = out["line"]
+
+        await asyncio.gather(
+            self.farewells(), *(relief(a) for a in self.exited if a not in dead)
+        )
+
+    async def farewells(self):
+        from .dialogue import speak
+
+        async def farewell(actor):
             if actor in self.last_words:
                 return
             point = self.session.script.tables["broken_messages"][actor]
             status = (
-                "你没等到自己的口令。不能说玩家发过或让他再喊。"
+                "你答应过一看到口令就退网，可他一直没在公屏喊，所以你没退。不能说他喊过，也别让他再喊。"
                 if actor not in self.called
-                else "玩家确实发过你的口令，但你最终没有退网。"
+                else "他在公屏喊了口令，你看见了，但临到头没敢退。"
             )
             out = await speak(
                 self,
@@ -299,12 +335,12 @@ class Room:
                 decision="death",
                 message="",
                 record=False,
-                task=point + "。" + status + " 判定原因：" + reason,
+                task=status + "你当时的心思：" + point + "。现在用一句话告诉他你为什么没退，别只发标点，说完就不再吭声。"
             )
             self.last_words[actor] = out["line"]
 
         await asyncio.gather(
-            *(farewell(a, v["reason"]) for a, v in self.outcome()["broken"].items())
+            *(farewell(a) for a in self.outcome()["broken"])
         )
 
     def view(self):
