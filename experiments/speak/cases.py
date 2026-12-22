@@ -10,7 +10,7 @@ Each scenario jumps to a Monet node and plays turns in order. A turn is
 """
 
 PLOT = ("report:", "choice:")
-HARMLESS = ("report:meme", "report:offence", "report:sarcasm", "report:crisis", "report:mock_")
+HARMLESS = ("report:meme", "report:offence", "report:sarcasm", "report:mock_")
 
 
 def T(channel, text, reply="any", **expect):

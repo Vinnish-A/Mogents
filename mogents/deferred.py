@@ -59,7 +59,7 @@ def resolve(room):
     if s.stage()["act"] == "V":
         room.pending.clear()
         return
-    if s.state.away or (s.state.active and s.state.active[0] == "crisis"):
+    if s.state.away:
         return
     # A proof may enable an earlier appeal, which may in turn enable a pact.
     # Every successful pass consumes at least one pending item.

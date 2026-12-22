@@ -72,7 +72,7 @@ def test_dark_talk_stays_in_character(room, text):
     model.chat.return_value = speech("那你再陪我坐一会儿")
     out = submit(client, text)
     assert out["reply"] == ["那你再陪我坐一会儿"]
-    assert out["stage"]["active"] != ["crisis", "safety_pause"]
+    assert out["stage"]["active"] is None
     assert "不怂恿" in model.chat.call_args.kwargs["user_prompt"]
 
 
