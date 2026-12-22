@@ -65,7 +65,7 @@ def jump_graph():
 
 
 BUILDING = {"gate", "hall", "mislead", "stairs", "room314", "trap",
-            "ritual", "slip1", "slip2", "unplug", "light"}
+            "ritual", "slip1", "slip2", "unplug", "light", "Ω"}
 
 
 class Room:
