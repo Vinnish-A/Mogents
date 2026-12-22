@@ -388,3 +388,11 @@ def test_plain_insult_is_not_wiped(room, monkeypatch):
     r = before("ask_868")
     monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="none", attack=True)))
     assert "wipe" not in send(r, "你真烦", "public")
+
+
+def test_every_borrowed_line_has_a_name():
+    from mogents.monet_contract import script
+
+    s = script()
+    missing = [k for k, b in s.beats.items() for x in b.examples if x.actor == "死号借用" and k not in s.tables["borrowed"]]
+    assert not missing
