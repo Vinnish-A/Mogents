@@ -177,7 +177,7 @@ async def play(current, req, *, target="", task=""):
                 current,
                 "芝士焗饭",
                 "hesitate",
-                "你听到了他的信号，但手在抖，一直没敢退。",
+                "你听到了他的信号，但手一直在抖，没敢退。你现在还挂在直播间里，没有断网。",
             )
         if current.wipe:
             response["wipe"] = True

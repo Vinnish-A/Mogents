@@ -160,14 +160,6 @@ async def choose(sid: str, choice: str, body: dict | None = None):
         ):
             raise HTTPException(400, "请通过兑换或验门接口提交")
         current.apply(dict(op="choice", name=choice))
-        if choice in ("allow", "deny"):
-            await reaction_lines(
-                current,
-                choice,
-                "玩家允许了摄像头权限。"
-                if choice == "allow"
-                else "玩家没有开启摄像头。",
-            )
         if current.session.state.node in ("catch_pen", "good"):
             await reaction_lines(current, choice, "玩家已经把笔还给你了。")
         await current.finish_messages()

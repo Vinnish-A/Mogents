@@ -815,6 +815,8 @@ async def speak(
                 issue = context_issue(line, key, intent, True)
             if not issue and decision == "no_proof" and promises(line):
                 issue = "还没有立约。明确说现在不能答应，不能承诺收到暗号就退网。"
+            if not issue and decision == "hesitate" and re.search(r"(?<![没不])(?:断网|关|退|断)了", line):
+                issue = "你没敢退，现在还在线。不能说自己已经断网。"
             if not issue and channel == "public":
                 issue = private_issue(current, actor, line, text)
             if not issue and reference and reference not in line:
