@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from mogents import dialogue
+from mogents import dialogue, grounding
 from mogents.monet_contract import display, context
 from .conftest import speech
 from .test_reasoning_player import before
@@ -92,8 +92,9 @@ def test_refusal_to_check_is_not_saved_as_fact(room):
     model = room[1]
     model.chat.return_value = speech("不是原主播的", memory="这是别人的笔")
     out = send(r, "那支旧笔是谁的？", "qbox")
-    assert out["failure"] == "validation" and not out["reply"]
-    assert not r.memory and "old_pen" not in r.session.state.qa
+    signed = [e["text"] for e in context(r.session, "提问箱", "qbox")["examples"] if e.get("qa") == "old_pen"]
+    assert out["reply"][0] in signed  # 改写不成就念正典原句，不沉默
+    assert not r.memory
     assert all(x["line"]["text"] != "不是原主播的" for x in r.session.dialogue)
 
 
@@ -382,3 +383,10 @@ def test_catchphrase_question_asks_for_the_quote():
     s = SimpleNamespace(script=script())
     assert recognition.resolve_clip(s, "27", "小林的口头禅是什么？", "") == "quote"
     assert recognition.resolve_clip(s, "27", "你口头禅真多", "") == ""
+
+
+def test_box_never_says_one_is_enough():
+    for line in ("一个人也够，你要不要来试试", "用不着两个人，你来就行", "一个人也行呀"):
+        assert grounding.conflict("提问箱", {}, line)
+    for line in ("你身边还有谁肯陪你来", "你一个人来试试不就知道了", "就我一个人呀"):
+        assert not grounding.conflict("提问箱", {}, line)

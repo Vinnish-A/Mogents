@@ -739,6 +739,8 @@ async def speak(
     )
     system, data, ctx, text, prior = p["system"], p["data"], p["ctx"], p["text"], p["prior"]
     example, reference, key, task = p["example"], p["reference"], p["key"], p["task"]
+    if channel == "qbox" and example:
+        fallback = fallback or example["text"]  # 线索问到了就一定有回话：改写不成就念原句
     memory_key = actor if channel == "public" else f"{actor}/{channel}"
     basis = data.get("本轮依据", {})
     # Direct quotes and established biography can have a literal answer.
