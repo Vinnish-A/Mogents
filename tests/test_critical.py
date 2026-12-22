@@ -341,3 +341,50 @@ def test_pending_pact_does_not_sound_signed(room):
     assert out["decision"] == "no_proof" and out["reply"] == ["我还不能答应"]
     assert not r.session.state.bound
     assert all("我就断" not in row["line"]["text"] for row in r.session.dialogue)
+
+
+@pytest.fixture
+def said_it(monkeypatch):
+    def reader(**result):
+        monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="none", truth=True, seen=True, **result)))
+    return reader
+
+
+def test_being_seen_in_the_box_is_praised_and_locks(room, said_it):
+    from .test_reasoning_player import before
+
+    r = before("ask_868")
+    said_it(attack=False)
+    out = send(r, "你就是笔仙，原主播早没了", "qbox")
+    assert out["reply"] == ["你可真聪明"] and out["decision"] == "found_out"
+    assert out["qbox_closed"]
+
+
+def test_that_answer_moves_a_resident_once(room, said_it):
+    from .test_reasoning_player import before
+
+    r = before("ask_868")
+    said_it()
+    q = "你就是笔仙"
+    out = send(r, q, "qbox")
+    trust = r.session.state.values["trust小满"]
+    send(r, "你看她回的", "dm:小满", forwarded_qbox=dict(q=q, a=out["reply"][0]))
+    assert r.session.state.counts["clever_小满"] == 1
+    assert r.session.state.values["trust小满"] == trust + 10
+
+
+def test_truth_on_the_public_feed_is_wiped(room, said_it):
+    from .test_reasoning_player import before
+
+    r = before("ask_868")
+    said_it()
+    out = send(r, "你就是笔仙", "public")
+    assert out["wipe"] and r.session.state.counts["probe"] == 1
+
+
+def test_plain_insult_is_not_wiped(room, monkeypatch):
+    from .test_reasoning_player import before
+
+    r = before("ask_868")
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="none", attack=True)))
+    assert "wipe" not in send(r, "你真烦", "public")

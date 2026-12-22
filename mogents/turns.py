@@ -160,6 +160,7 @@ async def play(current, req, *, target="", task=""):
             req = req.model_copy(update={"channel": "tablemate", "paid": False})
             target = task = ""
         current.followups.clear()
+        current.wipe = False
         before = set(current.called)
         asked, ticket = time.monotonic(), current.ticket
         post_events = []
@@ -178,6 +179,8 @@ async def play(current, req, *, target="", task=""):
                 "hesitate",
                 "你听到了他的信号，但手在抖，一直没敢退。",
             )
+        if current.wipe:
+            response["wipe"] = True
         s = current.session
         if (
             req.channel == "qbox"
@@ -396,6 +399,29 @@ async def handle(current, req, *, target="", task="", post_events):
         ):
             return outcome(current, [], "offline")
     topic = selected.split("_")[0] if selected in critical.OPTIONS["privacy"] else ""
+    truth = channel == "public" and result.get("truth") and not (ordered or literal)
+    if box and result.get("seen") and stage["act"] != "I":
+        # 他看见她了，不再当她是寞寞。箱子里她不能撒谎，也删不掉，只能夸一句然后锁上。
+        # 指责她害了谁不算：那还是把她当成一个坏人，照常拧着答。
+        said = s.script.tables["found_out"]["qbox"]
+        report(current, "", req.message_id, line)
+        current.session.apply(None, dict(actor="提问箱", channel="qbox", text=said))
+        post_events.append("box_cooldown")
+        return outcome(current, [said], "found_out")
+    if truth:
+        # 公屏上说破她：全屋都看见了，然后她删掉。
+        current.wipe = True
+        if stage["act"] != "IV":
+            report(current, "spoiler", req.message_id, line)
+            extra = []
+            if s.stage()["active"] == ("insert", "early_dm27"):
+                dm = await d.speak(current, "27", "dm:27", intent="spoiler")
+                if dm["line"]:
+                    extra.append(dict(speaker="27", channel="dm:27", text=dm["line"]))
+            return outcome(current, [], "found_out", silent=True, extra_lines=extra)
+        if selected not in ("probe", "anger"):
+            selected = "probe" if "probe" in events else ""
+        task = "他在公屏上说破了你是什么。你刚把他那句删了，别复述，也别承认。反问他，或者黏人地留他。"
     cooldown = box and result.get("attack")
     if box:
         selected = rec.resolve_replay(text, selected)
@@ -424,6 +450,13 @@ async def handle(current, req, *, target="", task="", post_events):
     elif private:
         selected = rec.resolve_clip(s, actor, text, selected)
         event, proof = rec.evidence(s, req, events, selected)
+        if (
+            req.forwarded_qbox is not None
+            and "clever_" + actor in events
+            and req.forwarded_qbox.get("a") == s.script.tables["found_out"]["qbox"]
+            and rec.forwarded_key(s, req) == ""
+        ):
+            event = "clever_" + actor
         if req.forwarded_qbox is not None and not event:
             waiting = deferred.forwarded_question(current, req.forwarded_qbox)
             if waiting:
@@ -509,6 +542,12 @@ async def handle(current, req, *, target="", task="", post_events):
         if private and not timing.private_open(s, actor):
             return outcome(current, [], decision)
         return await answer(decision, timing.RECEIVED[wait_kind or "cancel"])
+    if event.startswith("clever_"):
+        return await answer(
+            event,
+            "他当面说破了主播是什么，主播没有否认，只夸他聪明，还把提问箱锁了。他把原话转给了你，你信了几分。说说这句没否认让你怎么想。",
+            fallback=s.script.tables["evidence_ack"]["qa"],
+        )
     if event in ("late_honest", "late_honest_credit", "late_shadow"):
         kind = "honest" if event.startswith("late_honest") else "report_shadow"
         return await answer(kind, timing.FOLLOWUP[kind])
@@ -765,7 +804,7 @@ async def handle(current, req, *, target="", task="", post_events):
         if dm["line"]:
             extra.append(dict(speaker="27", channel="dm:27", text=dm["line"]))
     ctx = context(s, actor, channel, history_limit=0)
-    if event in ("probe", "anger", "slip"):
+    if event in ("probe", "anger", "slip") and not truth:
         task = {
             "probe": "他在试探你。冷静地反问，或黏人地挽留他，不编造新的往事。",
             "anger": "他逼问得太紧了。冷冷地叫他别再问，不承认或补写事情经过。",

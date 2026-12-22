@@ -150,6 +150,7 @@ async def decide(room, actor, channel, text, events, *, paid=False):
                 options["concern"] = PROMPTS["concern"]
             options["farewell"] = PROMPTS["farewell"]
             info["称呼"] = PROMPTS["称呼"]
+            info["附加字段"] = PROMPTS["公屏附加字段"]
             if "meme" in options:
                 info["玩笑参考，使用不一定是刷梗"] = {
                     k: v for k, v in MEMES.items() if not k.startswith("_")
@@ -239,7 +240,7 @@ async def decide(room, actor, channel, text, events, *, paid=False):
             *options,
             "none",
         ):
-            raise ValueError("invalid choice")
+            raise ValueError("invalid choice: %r" % (result.get("choice") if isinstance(result, dict) else result,))
         if answer and result["choice"] == "accept_high":
             # Staying for good ends the run. The focused reader, without the
             # speaker's own knowledge, must read it the same way.
@@ -251,7 +252,7 @@ async def decide(room, actor, channel, text, events, *, paid=False):
                 result = second if isinstance(second, dict) and second.get("choice") in (*options, "none") else {"choice": "none"}
     except Exception as exc:
         dialogue.log.warning(
-            "classification unavailable node=%s error=%s", node, type(exc).__name__
+            "classification unavailable node=%s error=%s %s", node, type(exc).__name__, exc
         )
         if grounding.requires_plan(channel, text):
             return {"failure": type(exc).__name__}
@@ -315,5 +316,5 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         word=result.get("word") if choice == "pact" else "",
         names=[a for a in rules.RESIDENTS if isinstance(names, list) and a in names],
         address=next((a for a in rules.RESIDENTS if a == result.get("address")), ""),
-        **{k: result.get(k) is True for k in ("comfort", "attack", "callout")},
+        **{k: result.get(k) is True for k in ("comfort", "attack", "callout", "truth", "seen")},
     )
