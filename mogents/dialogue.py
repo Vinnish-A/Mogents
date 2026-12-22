@@ -317,6 +317,18 @@ def private_issue(current, actor, line, text=""):
 RESIDENT = (DATA / "resident.md").read_text()
 SPEAK = (DATA / "speak.md").read_text()
 UNDERSTAND = (DATA / "understand.md").read_text()
+# From act II she never lies in the box and never answers straight either, so the
+# general "answer plainly" rules give way to her own way of speaking there.
+BOX = (DATA / "qbox.md").read_text()
+BOX_UNDERSTAND = UNDERSTAND
+for plain, sly in (
+    ("他问了问题就正面回答或者明确说不知道；一句里问了两三件事，每件都简短答到，别漏。他重复问说明你上次没答，这次要答。",
+     "他问了问题就答，怎么答按【你怎么在提问箱里说话】。他重复问，就换一半真话给他。"),
+    ("看他是没看懂还是不信你上一句，接着把话说清楚。", "顺着上一句再露半句。"),
+    ("再写 who（材料里有“谁接”时）、line", "再写 real、line"),
+):
+    assert plain in BOX_UNDERSTAND
+    BOX_UNDERSTAND = BOX_UNDERSTAND.replace(plain, sly)
 WRITE = json.loads((DATA / "critical.json").read_text())["prompts"]["写法"]
 
 
@@ -392,6 +404,10 @@ def repeated(line, prior):
         for old in prior
         if (b := clean(old))
     )
+
+
+def veiled(session, actor):
+    return actor == "提问箱" and session.stage()["act"] != "I"
 
 
 def prepare(
@@ -493,6 +509,8 @@ def prepare(
             system += "\n他问的是尚未发生的事。别预测，拿不准就直说。可以只说你自己的顾虑，不替他做决定。"
     else:
         data["本局行为"] = actions_for(current, actor)
+    if veiled(session, actor):
+        system += "\n" + BOX
     system += "\n只在对方问起那段往事时回忆。换话题就放下，不主动重提或编造身世。"
     if recollection:
         system += "\n只从本轮依据里的往事参考挑一个细节来答。别另编一段经历，别把别人做的事说成自己做的。像平时聊天一样把话说顺，三十字左右就够。别故弄玄虚或感慨，extra 和 memory 留空。"
@@ -569,7 +587,8 @@ async def understand(current, actor, channel, text, rules_prompt, material, hint
     for k in ("判定", "玩家这句是什么", "新消息", "写法"):
         data.pop(k, None)
     data["玩家的话"] = p["text"]
-    out = await ask(p["system"] + "\n\n" + UNDERSTAND, data, 14, speech=True, effort=effort)
+    guide = BOX_UNDERSTAND if veiled(current.session, actor) else UNDERSTAND
+    out = await ask(p["system"] + "\n\n" + guide, data, 14, speech=True, effort=effort)
     line = out.get("line")
     if isinstance(line, str) and out.get("next") == "新问" and out.get("asks") in (0, 1):
         # He asked one thing; a second message that turns the question back on him
@@ -590,7 +609,7 @@ async def understand(current, actor, channel, text, rules_prompt, material, hint
             extra="",
         ),
     )
-    return {k: v for k, v in out.items() if k not in ("line", "react", "memory", "extra", "who", "asks", "next")}
+    return {k: v for k, v in out.items() if k not in ("line", "react", "memory", "extra", "who", "asks", "next", "real")}
 
 
 def pass_on(current, actor, channel, text):
