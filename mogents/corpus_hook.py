@@ -380,20 +380,3 @@ class CorpusPrechecker:
                 )
 
         return candidates[:8]
-
-    def format_hint_for_judge(self, text: str, *, hits: list[LexicalCandidate] | None = None, live_web_note: str = "") -> str:
-        if hits is None:
-            hits = self.scan(text)
-        py_seq = self.to_pinyin_string(text)
-        parts: list[str] = []
-        if py_seq:
-            parts.append(f"无调拼音序列：{py_seq}")
-        if hits:
-            parts.append("本地词库预检候选（需结合语境消歧）：")
-            for h in hits:
-                parts.append(f"- 「{h.matched_span}」[{h.category}]: {h.note}")
-        else:
-            parts.append("本地静态词库：未命中已知旧梗。")
-        if live_web_note:
-            parts.append(live_web_note)
-        return "\n".join(parts)

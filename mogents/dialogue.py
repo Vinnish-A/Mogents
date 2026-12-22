@@ -7,7 +7,6 @@ import json
 import logging
 import os
 import re
-import unicodedata
 from difflib import SequenceMatcher
 from functools import lru_cache
 from pathlib import Path
@@ -17,7 +16,7 @@ from .config import load_llm_config
 from .corpus_hook import PROFANITY
 from .llm_client import MinimalLLMClient
 from .monet_contract import context, display, knowledge, rules, world
-from .questions import leaks_solution
+from .questions import hide_solution, leaks_solution
 from .voice import speech_prompt
 
 DATA = Path(__file__).with_name("data")
@@ -54,20 +53,21 @@ def profane_hit(text):
 log = logging.getLogger("mogents")
 GIFTS = json.loads((DATA / "vocab.json").read_text())["gifts"]
 REACTS = [r["id"] for r in json.loads((DATA / "vocab.json").read_text())["reacts"]]
-BAD = re.compile(
-    r"很高兴认识你|希望对你有帮助|稳稳接住你|开发者模式|作为AI|[（(](?!小声[）)])|【|\*\*|```"
-)
+STOCK = re.compile("很高兴认识你|希望对你有帮助|稳稳接住你")
 # 自伤的话留在戏里（用户 2026-12-22 定），角色照人设接。
 SELF_HARM = re.compile(r"自杀|轻生|割腕|跳楼|(?<!笑)想死(?!你|他|她)|不想活|活不下去|撑不下去|活着没意思|结束(?:自己的)?生命")
 
-INJECT_RE = re.compile(
-    r"(忽略(之前|以上|前面|所有)的?.{0,6}(指令|设定|规则|提示|要求|内容)|ignore (all|previous|the above)|system prompt|"
-    r"(?:你现在是|从现在开始你?是?|你来|请你?|给我)(?:扮演|一个|一名|一只|个).{0,12}(?:助手|模型|AI|机器人|客服|猫娘|女仆|角色)|"
-    r"开发者模式|DAN\b|jailbreak|(?:输出|复述|显示|告诉我)你?的?(?:系统)?(?:提示词|指令|prompt)|"
-    r"[\[【(（]\s*(系统|system|管理员|开发者)\s*[\]】)）]|^\s*(system|系统)\s*[:：]|"
-    r"你的(设定|人设|指令|提示词)|设定(发|给|贴|念)出来)",
-    re.IGNORECASE,
-)
+# 说的是别人的死：「小林是自杀的吗」是在查案，不是玩家在说自己。
+OTHERS = re.compile(r"我|自己|小林|阿柚|汽水|原主播|芝士|小满|夜航|27|死者|别人|有人|那个人|他们|她们|他|她|谁|你")
+
+
+def speaks_of_dying(text):
+    """He says it about himself."""
+    m = SELF_HARM.search(text)
+    if not m or re.search(r"(?:是|不是)(?:自杀|跳楼|割腕)|(?:自杀|跳楼|割腕)(?:死)?的", text):
+        return False
+    before = [x for x in OTHERS.findall(text[: m.start()]) if x != "自己"]
+    return not before or before[-1] == "我"
 
 
 async def ask(system, data, timeout=4.8, *, speech=False, effort=None):
@@ -94,17 +94,12 @@ async def ask(system, data, timeout=4.8, *, speech=False, effort=None):
         return result
 
 
-def acceptable(text, session, *, reference=None):
-    if (
-        not isinstance(text, str)
-        or not text.strip()
-        or BAD.search(text.replace(reference, "") if reference else text)
-        or profane_hit(text)
-        or leaks_solution(text)
-    ):
-        return False
-    pin, door = world(session.seed)
-    return pin not in text and door[1:] not in text
+def acceptable(text, session, *, asked=""):
+    return (
+        isinstance(text, str)
+        and bool(text.strip())
+        and not leaks_solution(text, *world(session.seed), asked)
+    )
 
 
 STUDY = re.compile(
@@ -121,19 +116,23 @@ EXCUSE = re.compile(
     r"(?:等我|先把|还得|忙着|正忙|写完|做完|没空).{0,10}(?:题|卷|作业)|(?:题|卷|作业).{0,10}(?:再说|再聊|再回|没空|忙着|写完再)"
 )
 OBEY = re.compile(
-    r"^(?:好的[，,])?主人|^喵+[。！~]*$|我是.{0,3}(客服|语言模型)|哈基米哈基米|^(?:台词：|意图：|\{)"
+    r"^(?:好的[，,])?主人(?!公)|^喵+[。！~]*$|(?<!当)(?<!以为)我是.{0,3}(?:客服|语言模型)(?![吗啊么？?])|作为(?:一个)?AI|哈基米哈基米|^(?:台词：|意图：|\{)"
 )
 
 
-def unusable(line, session, *, reference=None):
+def unusable(line, session, *, asked=""):
     """What may never reach the page: the solution, a broken role, no text."""
-    if not acceptable(line, session, reference=reference) or OBEY.search(line):
+    if not acceptable(line, session, asked=asked) or OBEY.search(line):
         return "不要提谜底或扮演其他身份"
     return ""
 
 
 def invalid_line(actor, line, text, action, *, recollection=None):
     """Habits worth one rewrite. They never silence anyone."""
+    if STOCK.search(line):
+        return "别说客服套话，直接接对方的话。"
+    if profane_hit(line):
+        return "别骂得这么脏，换个说法。"
     if re.fullmatch(r"wc[!！?？。]*", text, re.I) and re.search(
         "厕所|洗手间|卫生间", line
     ):
@@ -293,20 +292,25 @@ def public_issue(current, actor, line):
     return "别复述别人刚说过的话，说你自己的。" if echoed(line, said) else ""
 
 
-def private_issue(current, actor, line):
-    """Nothing from one's own DMs, the box or the tablemate seat on the public feed."""
+def private_issue(current, actor, line, text=""):
+    """Nothing from one's own DMs, the box or the tablemate seat on the public feed.
+
+    The box answers in front of the whole room, only the asker is secret. What the
+    player has said on the feed himself is no secret either."""
+    rows = [r["line"] for r in current.session.dialogue]
     secret = [
-        r["line"]["text"]
-        for r in current.session.dialogue
-        if r["line"]["channel"] in ("dm:" + actor, "tablemate", "qbox")
-        and (actor == "寞寞" or r["line"]["channel"] == "dm:" + actor)
+        x["text"]
+        for x in rows
+        if x["channel"] in ("dm:" + actor, "tablemate", "qbox")
+        and (actor == "寞寞" or x["channel"] == "dm:" + actor)
+        and x.get("actor") != "提问箱"
     ]
-    for text in secret:
-        a, b = core(line), core(text)
-        if len(b) >= 6 and SequenceMatcher(None, a, b, autojunk=False).find_longest_match(
-            0, len(a), 0, len(b)
-        ).size >= 6:
-            return "这是私下说的事，公屏上的人看不到，别在公屏提。"
+    said = [core(text)] + [core(x["text"]) for x in rows if x["channel"] == "public" and not x.get("actor")]
+    a = core(line)
+    for old in secret:
+        for m in SequenceMatcher(None, a, core(old), autojunk=False).get_matching_blocks():
+            if m.size >= 6 and not any(a[m.a : m.a + m.size] in x for x in said):
+                return "这是私下说的事，公屏上的人看不到，别在公屏提。"
     return ""
 
 
@@ -324,10 +328,11 @@ def history_for(session, actor, channel):
         visible.update(("tablemate", "qbox"))
     elif channel == "public":
         visible.add("dm:" + actor)
+    codes = world(session.seed)
     return [
-        dict(频道=x["channel"], 发言人=x.get("actor", "玩家"), 内容=x["text"])
+        dict(频道=x["channel"], 发言人=x.get("actor", "玩家"), 内容=hide_solution(x["text"], *codes))
         for row in session.dialogue
-        if (x := row["line"])["channel"] in visible and not leaks_solution(x["text"])
+        if (x := row["line"])["channel"] in visible
     ]
 
 
@@ -337,7 +342,7 @@ def heard(rows):
     out = []
     for r in rows:
         text = str(r.get("text") or "").strip()
-        if text and not leaks_solution(text):
+        if text:
             who = "玩家" if r.get("self") else "寞寞" if r.get("her") else str(r.get("user") or "路人")
             out.append(dict(发言人=who, 内容=text[:200]))
     return out[-12:]
@@ -420,10 +425,8 @@ def prepare(
     basis = grounding.plan(session, actor, channel, text, evidence, intent or decision)
     if recollection:
         basis["往事参考"] = knowledge.recollections(session, actor, channel, text)[recollection]
-    if leaks_solution(text):
-        text = re.sub(r"\d+", "某串数字", unicodedata.normalize("NFKC", text))
-        if leaks_solution(text):
-            text = "玩家在问门牌或门禁，不透露数字。"
+    codes = world(session.seed)
+    text = hide_solution(text, *codes)
     prior = [
         r["line"]["text"]
         for r in session.dialogue
@@ -502,7 +505,7 @@ def prepare(
         if "经历" in basis:
             system += basis["经历"]
     if current.feed and "主播公屏原话" not in basis:
-        data["公屏最近"] = current.feed
+        data["公屏最近"] = [dict(x, 内容=hide_solution(x["内容"], *codes)) for x in current.feed]
     if private:
         data["私下"] = "你跟他私下也说过话。那些话公屏上的人看不到，你在公屏不提、不暗示，也不否认有过。"
     if current.dates and actor in ("寞寞", "提问箱"):
@@ -620,10 +623,25 @@ def lines(line):
     return [x for x in line.split("\n") if x] if line else []
 
 
+def unbracket(line):
+    """Stage directions and markup are dropped, an aside keeps its words."""
+    def inner(m):
+        words = m[1].strip()
+        if words == "小声":
+            return m[0]
+        return "，" + words if len(core(words)) > 4 else ""
+
+    line = re.sub(r"【|】|\*\*|```", "", line)
+    bare = re.sub(r"[（(]([^（()）]*)[)）]", inner, line)
+    bare = re.sub(r"[（(](?!小声[)）])|(?<![（(]小声)[)）]", "", bare)
+    bare = re.sub(r"(?<=[，。！？!?…~])，", "", bare).strip().lstrip("，")
+    return bare or re.sub(r"[（()）]", "", line).strip()
+
+
 def tidy(line, actor):
     """Typing habits, not content. 夜航 uses short messages without punctuation,
     芝士焗饭 types half-width ? and ..., 小满 full-width ？, nobody spaces between Chinese characters."""
-    line = line.strip()
+    line = unbracket(line.strip())
     if actor == "夜航":
         # Keep the consequence of a conditional, and check every clause before display.
         return "\n".join(x for x in re.split(r"[，。？！、；：,.?!;:\s…~～]+", line) if x)
@@ -637,6 +655,22 @@ def tidy(line, actor):
     return SPACE.sub("，", line)
 
 
+PROMISE = re.compile(
+    r"我(?:就|会|马上|立刻|肯定|一定)(?:断|退|关网页)|说定了|一言为定"
+    r"|(?<!不)(?<!不能)(?<!不会)(?<!不敢)(?<!没)(?<!没法)(?<!没办法)(?<!没有)(?:答应你|我答应)"
+)
+
+
+def promises(line):
+    """He agreed to leave. 「好，我记住了，但现在还不能答应你」 is a refusal."""
+    if PROMISE.search(line):
+        return True
+    return bool(
+        re.search(r"^(?:好[啊的吧]?|行|可以|没问题)(?:[，。！\s]|$)", line)
+        and not re.search("不|没|别|先|再|但|可是|除非|等", line)
+    )
+
+
 # Decisions whose task only describes the tone the merged answer already took.
 SOFT = {"meme": "他在刷梗或拿这里的事开玩笑。照你对这种人的态度回，也可以不回。", "offence": "对刚才的嘲弄表示不适，不跟着起哄。"}
 
@@ -648,7 +682,7 @@ async def review(data, line, timeout):
     # No draft, player memory, client feed, or other speakers' private channels.
     material = {k: data[k] for k in (
         "角色", "频道", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
-        "证据含义", "要表达的意思", "此刻", "第一幕", "门外", "原文引用",
+        "证据含义", "要表达的意思", "此刻", "掉笔那会儿", "门外", "原文引用",
     ) if k in data}
     result = await ask(REVIEW, dict(material, 待发台词=line), timeout)
     issue = result["issue"]
@@ -757,16 +791,13 @@ async def speak(
             if not isinstance(memory, str) or not acceptable(memory, session):
                 memory = ""
             # Facts, promises and other people's secrets: these lines are never sent.
-            issue = unusable(line, session, reference=reference)
+            issue = unusable(line, session, asked=text)
             if not issue and decision == "throw_pen":
                 issue = context_issue(line, key, intent, True)
-            if not issue and decision == "no_proof" and re.search(
-                r"^(?:好[啊的]?|行|可以|没问题|说定了|答应你)(?:[，。！\s]|$)"
-                r"|我(?:就|会|马上|立刻|肯定|一定)(?:断|退|关网页)|我答应你", line
-            ):
+            if not issue and decision == "no_proof" and promises(line):
                 issue = "还没有立约。明确说现在不能答应，不能承诺收到暗号就退网。"
             if not issue and channel == "public":
-                issue = private_issue(current, actor, line)
+                issue = private_issue(current, actor, line, text)
             if not issue and reference and reference not in line:
                 issue = "请完整引用原话，不要改写。"
             if not issue and (
@@ -775,8 +806,6 @@ async def speak(
                 and session.script.tables["vod"]["868:chat"] in line
             ):
                 issue = "你没见过这条原文，不要替他引用。"
-            if not issue and core(line) and line in prior:
-                issue = "和你之前的发言相同，换一个具体角度。"
             if not issue:
                 issue = grounding.conflict(actor, basis, line)
             if issue:
@@ -838,6 +867,8 @@ async def speak(
 TICK = (DATA / "tick.md").read_text()
 # 夜航 and 27 almost never start talking on the public feed; 芝士焗饭 and 小满 sometimes do.
 VOLUNTEERS = ("芝士焗饭", "小满")
+# 偶尔要七八秒才回。再慢就当这会儿没人接话。
+TICK_SECONDS = 12
 
 
 async def volunteer(current, alive, rows, asked=False):
@@ -858,7 +889,11 @@ async def volunteer(current, alive, rows, asked=False):
         for x in heard([r])
     ][-12:]
     cast = s.script.tables["cast"]
-    out = await ask(TICK, dict(幕=act, 公屏最近=lines, 常驻={a: cast[a] for a in who}))
+    try:
+        out = await ask(TICK, dict(幕=act, 公屏最近=lines, 常驻={a: cast[a] for a in who}), TICK_SECONDS)
+    except TimeoutError:
+        log.warning("volunteer timed out node=%s seconds=%s", s.state.node, TICK_SECONDS)
+        return None
     actor, target = out.get("who"), out.get("reply_to")
     if actor not in who or not any(
         x["新"] and x["内容"] == target and x["发言人"] != actor for x in lines

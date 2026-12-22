@@ -363,15 +363,6 @@ def _extract_extra_args(spec: RequestedActionSpec, norm_text: str, raw_text: str
     return args
 
 
-def is_unmapped_action_demand(player_text: str) -> bool:
-    raw = (player_text or "").strip()
-    if not raw or len(raw) > 72 or LORE_OR_MEME_GUARD_RE.search(raw):
-        return False
-    if GENERIC_UNMAPPED_ACTION_DEMAND_RE.search(raw):
-        return True
-    return bool(REQUEST_CUE_RE.search(raw) and re.search(r"(一边.+一边|同时|左手.+右手|右手.+左手|先.+再)", raw))
-
-
 def match_player_action_request(
     player_text: str,
     anomaly: bool = False,

@@ -260,8 +260,11 @@ async def decide(room, actor, channel, text, events, *, paid=False):
     if choice.startswith("recall:"):
         room.draft = None
         return {"choice": "", "recollection": choice.removeprefix("recall:")}
-    if choice == "next_夜航" and not re.search(
-        r"(?:下一个|下个|轮到|盯上|找|敲|去|该|是|到|盯着|冲着).{0,6}(?:你|夜航)|(?:你|夜航).{0,6}(?:下一个|下个|被盯|轮到了)", text
+    # 问她下一个去找谁，或者说不是他，都不等于告诉他下一个就是他。
+    if choice == "next_夜航" and (
+        re.search(r"(?:去|找|轮到|下一个).{0,4}(?:哪|谁)", text)
+        and not re.search(r"(?:是|轮|收|找|抓|到|剩)你", text)
+        or re.search(r"(?<!是)(?:不是|不会是|轮不到|不会找|不找)(?:你|夜航)(?!吗|么|？|\?)", text)
     ):
         return {}
     if choice == "propose_signal":

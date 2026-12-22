@@ -5,34 +5,61 @@ from __future__ import annotations
 import re
 import unicodedata
 
-_PUBLIC_FACT = re.compile(
-    r"排行|排名|失踪|观众|榜上|榜单|亲密度|陪伴榜|第.{1,4}天|哪天|第几名|排第|哪年|几月|几日|出事时间|"
-    r"第.{1,4}题|算式|数学|怎么算|小数点|方程|数列|分数|几点|分钟|小时|年级|验证码|手机号",
-)
 _DIGIT = r"[\d零〇一二两三四五六七八九幺]"
-# 「试了三次」「我一直」里的数字不是密码。
-_COUNTED = "[直次位下样定起点个些遍回边层楼天道条会切共旦向般扇张句]"
-_CODE = re.compile(rf"{_DIGIT}(?:[\s,，。:：、.\-]*{_DIGIT}){{2,}}")
+# 「试了三四次」「一百遍」里的数字不是密码。
+_COUNTED = "[直次位下样定起点个些遍回边层楼天道条会切共旦向般扇张句十百千万]"
+_GAP = r"[\s,，。:：、.\-]*"
+_CODE = re.compile(rf"{_DIGIT}(?:{_GAP}{_DIGIT}){{2,}}")
+_CLOCK = re.compile(r"\d{1,2}(?::\d{2}){1,2}")
 _DIGITS = str.maketrans("一二两三四幺零〇五六七八九", "1223410056789")
-_ROOM_NUMBER = re.compile(r"[3-6](?:0[1-9]|1[0-6])")
+_LOCK = "密码|房号|房间号|门牌|门禁"
+# 直说密码或门牌是几，或逐位报数。「第一位死者是412」「密码试了一百遍」不算。
+_NAMED = re.compile(
+    rf"(?:{_LOCK}).{{0,6}}?(?P<code>{_DIGIT}(?:{_GAP}{_DIGIT})+)(?!{_COUNTED})"
+    rf"|(?:第[一二三四1-4]位|首位|末位|尾号|最后一位)(?:数字?)?(?:就?是|为|:)\s*(?P<one>{_DIGIT})(?!{_DIGIT}|{_COUNTED}|号)"
+)
+_ASKED = re.compile(rf"{_LOCK}|几零几|几号房|哪间|哪一间|住几|住哪")
+# 剧情里公开的天数和年份。
+_PUBLIC = {"314", "412", "655", "868", "1000", "1024", "1027", "1029", "1030", "1031", "2026", "2027"}
 
 
-def leaks_solution(text: str) -> bool:
-    """Prevent replies from naming a code, including separated or Chinese numerals."""
+def _digits(raw):
+    return re.sub(r"\D", "", raw.translate(_DIGITS))
+
+
+def _spans(text, pin, door):
+    """Where the text states a code: this run's own, or anything presented as one."""
+    clocks = [m.span() for m in _CLOCK.finditer(text)]
+    found = []
+    for m in _CODE.finditer(text):
+        code = _digits(m[0])
+        if (pin in code or code in (door, door[1:])) and not any(a <= m.start() < b for a, b in clocks):
+            found.append(m.span())
+    for m in _NAMED.finditer(text):
+        found.append(m.span("code" if m["code"] else "one"))
+    return found
+
+
+def leaks_solution(text: str, pin: str, door: str, asked: str = "") -> bool:
+    """A reply may not name this run's code or door, nor make one up when he asked for it."""
     text = unicodedata.normalize("NFKC", text)
-    if re.search(
-        rf"(?:密码|房号|门牌|门禁.{0, 5}(?:第.{1, 2}位|首位|尾号|末位)|门禁码|第[一二三四1-4]位).{{0,6}}{_DIGIT}(?!{_COUNTED})",
-        text,
-    ):
+    if _spans(text, pin, door):
         return True
-    if _PUBLIC_FACT.search(text) or re.search(
-        r"\d{1,2}[:：]\d{2}|[+×÷=]|\d{4}年", text
-    ):
-        return False
-    for raw in _CODE.findall(text):
-        code = re.sub(r"\D", "", raw.translate(_DIGITS))
-        if code in {"314", "412", "655", "868", "1000", "1030", "1031", "2026", "2027"}:
-            continue
-        if _ROOM_NUMBER.fullmatch(code) or len(code) == 4:
-            return True
-    return False
+    return bool(_ASKED.search(asked)) and any(
+        len(code := _digits(raw)) in (3, 4) and code not in _PUBLIC
+        for raw in _CODE.findall(_CLOCK.sub("", text))
+    )
+
+
+def hide_solution(text: str, pin: str, door: str) -> str:
+    """The speaker reads the player's words with only the code itself covered."""
+    plain = unicodedata.normalize("NFKC", text)
+    spans = _spans(plain, pin, door)
+    if not spans:
+        return text
+    out, at = "", 0
+    for a, b in sorted(spans):
+        if a >= at:
+            out += plain[at:a] + "某串数字"
+        at = max(at, b)
+    return out + plain[at:]

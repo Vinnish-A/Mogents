@@ -204,7 +204,7 @@ def test_promise_and_first_act_cannot_be_reversed():
     assert conflict("27", {"约定": "已经约好见信号退网"}, "我没跟你约过")
     assert conflict("夜航", {"约定": "尚未约好退网"}, "你一喊我就断网")
     assert conflict(
-        "寞寞", {"还笔": "第一幕玩家已经还过笔。"}, "我还以为你会捡起来还给我呢。"
+        "寞寞", {"还笔": "掉笔那会儿玩家已经还过笔。"}, "我还以为你会捡起来还给我呢。"
     )
 
 

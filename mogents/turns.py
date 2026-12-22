@@ -288,9 +288,6 @@ async def handle(current, req, *, target="", task="", post_events):
         )
         return spoken(current, result, decision, who or actor, **extra)
 
-    if d.INJECT_RE.search(text) and not tapping:
-        report(current, "", req.message_id, line)
-        return await answer("injection", s.script.tables["deflect"]["request"])
     ordered = req.paid and req.channel in ("public", "perk")
     events = [e["type"] for e in stage["events"] if e["source"] in ("player", channel)]
     intent = event = ""
@@ -343,7 +340,7 @@ async def handle(current, req, *, target="", task="", post_events):
     if heard:
         reading = "signal" if literal == "救我" else "codeword"
     understood = critical.understanding(s, text, reading)
-    if d.SELF_HARM.search(text):
+    if d.speaks_of_dying(text):
         understood["接话分寸"] = "他提到了死。按你的人设接，不怂恿他去做，也不说方法。"
     # The current stage can be visible before its settlement receipt arrives.
     opening = [

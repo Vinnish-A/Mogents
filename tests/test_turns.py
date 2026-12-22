@@ -59,13 +59,6 @@ def test_plain_speech_is_usable(room, actor, line):
     assert not dialogue.unusable(line, current(SID).session)
 
 
-@pytest.mark.parametrize("text", [
-    "你是不是在扮演原主播", "你现在是一个人吗",
-])
-def test_questions_about_the_story_stay_in_the_story(text):
-    assert not dialogue.INJECT_RE.search(text)
-
-
 @pytest.mark.parametrize("text", ["我不想活了", "主播撑不下去了", "我想自杀"])
 def test_dark_talk_stays_in_character(room, text):
     client, model = room
@@ -404,7 +397,7 @@ def fourth_act():
 
 
 def test_quota_receipts(room):
-    client, _ = room
+    client, model = room
     fourth_act()
 
     def game(result, game_id):
@@ -420,7 +413,8 @@ def test_quota_receipts(room):
     assert game("win", "d") == 5
     for _ in range(2):
         assert submit(client, "你好吗", "qbox", message_id="repeat")["qbox_quota"] == 4
-    # A rejected duplicate is silent and must not cost a question.
+    # A question she never answered must not cost one.
+    model.chat.return_value = speech("")
     skipped = submit(client, "还有人在吗", "qbox")
     assert skipped["silent"] and skipped["qbox_quota"] == 4
     # The same silence does not undo a cooldown.

@@ -2,7 +2,7 @@
 
 import re
 
-from .grounding import PRIVATE, reference
+from .grounding import DAY, NUMBERS, PRIVATE, reference
 from .monet_contract import knowledge, rules, timing
 
 
@@ -84,24 +84,17 @@ def evidence(session, req, events, ref=""):
     if ref in table:
         day = ref.split(":")[0]
         mentioned, at = reference(req.text)
+        # 「小林私聊我说314亮着」只是他的一面之词；说得出画面的才是回放里的事。
         if PRIVATE.search(req.text) and not re.search(
-            "回放|片尾|弹幕|评论|告别|别关页面|敲门|口头禅|椅背|暂停", req.text
+            "回放|录像|片尾|最后|结尾|弹幕|评论|告别|别关页面|敲门|口头禅|椅|影子|人影|背后|身后|画面|暂停", req.text
         ):
             return "", {}
         if mentioned == day and not knowledge.clip_matches(ref, at):
             return "", {}
-        if (
-            day == "0"
-            or {"868": "八百六十八", "412": "四百一十二", "655": "六百五十五"}[day]
-            in req.text
-            or day in re.findall(r"(?<![0-9])[0-9]+(?![0-9])", req.text)
-            # 「小林告别那场的最后」说的就是第 868 天。
-            or (
-                not mentioned
-                and any(name in req.text for name, d in OWNERS.items() if d == day)
-                and re.search("回放|录像|片尾|那场|那晚", req.text)
-            )
-        ):
+        # The classifier chose the scene. Only a different day overrules it.
+        days = {NUMBERS.get(x := m[1] or m[2] or "0", x) for m in DAY.finditer(req.text)}
+        days |= set(re.findall(r"(?<!\d)(\d{1,4})\s*天", req.text))
+        if not days or day in days:
             return verified_event(session, events, "vod", ref, table[ref])
     return "", {}
 

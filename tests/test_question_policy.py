@@ -2,7 +2,7 @@ import pytest
 
 from .conftest import speech
 
-from mogents.questions import leaks_solution
+from mogents.questions import hide_solution, leaks_solution
 
 
 @pytest.mark.parametrize(
@@ -41,7 +41,8 @@ def test_normal_questions_are_not_puzzle_probes(text, room):
     ],
 )
 def test_normal_numbers_are_not_answers(text):
-    assert not leaks_solution(text)
+    assert not leaks_solution(text, "7391", "0512")
+    assert hide_solution(text, "7391", "0512") == text
 
 
 @pytest.mark.parametrize(
@@ -66,6 +67,6 @@ def test_no_disclosure_even_after_retreat_or_during_window(room, channel, text):
         "/api/mogents/v6-step",
         json=dict(sid="question", channel=channel, text=text, visited_underworld=True),
     ).json()
-    assert r["reply"] == [safe] and not leaks_solution(r["reply"][0])
+    assert r["reply"] == [safe]
     assert model.chat.call_count == 2
     assert "７３９１" not in model.chat.call_args_list[0].kwargs["user_prompt"]
