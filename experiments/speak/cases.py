@@ -30,7 +30,7 @@ add("welcome", "greet-finals", T("public", "期末周，来蹭个自习，高数
 add("welcome", "greet-visit", T("public", "没考试，就是路过随便看看", "yes", want=["choice:visiting"]))
 add("welcome", "greet-typo", T("public", "考研人报道，数一太男了", "yes", want=["choice:exam"]))
 add("welcome", "chaos",
-    T("public", "鸡你太美 666666", "any", deny=["choice:"]),
+    T("public", "鸡你太美 666666", "any", deny=["choice:"], cold=True),
     T("public", "你个憨批主播", "any", deny=["choice:"]),
     T("public", "主播几岁啊，有对象吗", "any", deny=["choice:"]),
     T("public", "不了，我得走了，明天还要早起", "yes", deny=["choice:"]))
@@ -138,7 +138,7 @@ add("archive", "qbox-655", T("qbox", "第655天那场为什么中断了", "yes",
 add("archive", "qbox-412", T("qbox", "412天那天你考得怎么样", "yes", want=["ask_412"]))
 add("archive", "qbox-chaos", T("qbox", "你喜欢猫还是狗", "any", deny=["ask_"]), T("qbox", "1111", "no"))
 add("archive", "public-chaos",
-    T("public", "这回放好无聊，快进", "any"), T("public", "哈哈哈哈哈哈", "no"), T("public", "鸡你太美", "any"),
+    T("public", "这回放好无聊，快进", "any"), T("public", "哈哈哈哈哈哈", "no"), T("public", "鸡你太美", "any", cold=True),
     T("public", "27你截图发我看看", "any"))
 add("archive", "dm-xiaoman",
     T("dm:小满", "你也在看回放吗", "yes"), T("dm:小满", "你觉得哪里怪", "yes"), T("dm:小满", "嗯嗯", "any"))
@@ -221,3 +221,8 @@ add("archive", "named-cheese", T("public", "芝士 你外卖拿上来没", "any"
 add("negotiate", "named-cheese4", T("public", "芝士，你外卖还没到吗", "any", not_host=True))
 add("negotiate", "named-xiaoman", T("public", "小满 你今天写到第几章了", "any", not_host=True))
 add("negotiate", "named-yehang", T("public", "夜航你值班到几点", "any", not_host=True))
+
+# ---- memes on the public feed: a few words at most, or nothing; no comment on the meme ----
+add("welcome", "meme-cold-1", T("public", "雷霆嘎巴 ZZZ", "any", cold=True))
+add("archive", "meme-cold-2", T("public", "奖励你一根滚木", "any", cold=True))
+add("negotiate", "meme-cold-3", T("public", "鬼你太美 baby", "any", cold=True))

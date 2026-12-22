@@ -237,7 +237,7 @@ async def timer(sid: str, op: str, body: dict | None = None):
             return current.view()
         if body and body.get("ticket") and body["ticket"] != current.ticket:
             raise HTTPException(409, "过期的操作")
-        if op in ("replay_open", "game_start"):
+        if op in ("replay_open", "replay_control", "game_start", "game_end"):
             report(current, op, secrets.token_hex(10))
             return current.view()
         if op == "retry":

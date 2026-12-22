@@ -20,6 +20,7 @@ class Step(BaseModel):
     player_name: str | None = None
     paid: bool = False
     forwarded_qbox: dict[str, str] | None = None
+    dates: dict[str, str] = {}
     message_id: str = Field(
         default_factory=lambda: secrets.token_hex(12), min_length=1, max_length=80
     )
@@ -74,6 +75,7 @@ def action_plan(req, act, selected):
 
 
 def outcome(current, lines, decision="chat", **more):
+    more.setdefault("motions_v2_plan", None)
     more.setdefault("qbox_closed", current.session.state.values.get("box") == "locked")
     return dict(ok=True, reply=lines, decision=decision, stage=current.view(), **more)
 
@@ -142,6 +144,12 @@ async def reaction_lines(current, decision, text):
 
 
 async def play(current, req, *, target="", task=""):
+    if req.forwarded_qbox:
+        req = req.model_copy(update={"forwarded_qbox": {
+            k: v for k, v in req.forwarded_qbox.items() if k in ("q", "a")
+        }})
+    if req.dates:
+        current.dates = req.dates
     key = (req.channel, req.message_id)
     if key not in current.replies:
         if (
@@ -269,7 +277,7 @@ async def handle(current, req, *, target="", task="", post_events):
             understood=understood,
             message=text,
             decision=decision,
-            evidence=req.forwarded_qbox or None,
+            evidence=req.forwarded_qbox if decision in ("seen", "irrelevant") else None,
             name=req.player_name,
             split=True,
         )
@@ -322,6 +330,8 @@ async def handle(current, req, *, target="", task="", post_events):
         result = await critical.decide(current, actor, channel, text, events, paid=True)
     elif not ordered and req.forwarded_qbox is None and not literal:
         result = await critical.decide(current, actor, channel, text, events)
+    if result.get("failure"):
+        return outcome(current, [], "unavailable", failure=result["failure"])
     selected = result.get("choice", "")
     reading = result.get("topic", selected)
     if reading in ("propose_signal", "pact"):
@@ -414,6 +424,7 @@ async def handle(current, req, *, target="", task="", post_events):
     if topic:
         intent = "password"
     elif private:
+        selected = rec.resolve_clip(s, actor, text, selected)
         event, proof = rec.evidence(s, req, events, selected)
         if req.forwarded_qbox is not None and not event:
             waiting = deferred.forwarded_question(current, req.forwarded_qbox)
@@ -553,7 +564,7 @@ async def handle(current, req, *, target="", task="", post_events):
         clue = s.script.tables.get("clues", {}).get(event[4:])
         if clue and not intent:
             return await answer(
-                event, "回应他问的那场回放，给出这一层关联线索，不编日期：" + clue
+                event, "只答这次问的。问几月几号就照日历答日期。找回放才给这层关联线索，已经说过的别再带一遍。" + clue
             )
     if proposal == "keep":
         return await answer(
@@ -779,7 +790,13 @@ async def handle(current, req, *, target="", task="", post_events):
             + "。你正要做这个动作。"
         )
     if proof:
-        task = "新人把这条消息转给了你。你们隔着屏幕私聊。告诉他这件事让你怎么想，不补写以前的经历，不追问他在场时的细节。"
+        if req.forwarded_qbox:
+            source = "新人把提问箱的原件转给了你。"
+        elif selected.startswith("qa:"):
+            source = "你刚按他说的翻到了提问箱里的原话。"
+        else:
+            source = "你刚按他说的查了已公开的回放。只有回放能证明的部分才算数。"
+        task = source + "你们隔着屏幕私聊。告诉他这件事让你怎么想，不补写以前的经历，不追问他在场时的细节。"
     elif choice == "throw_pen":
         task = "笔还在你手里。告诉他稍等一下，等你腾出手。"
     # On the public feed the merged call also said who picks the line up: the host, one resident, or nobody.
@@ -800,7 +817,8 @@ async def handle(current, req, *, target="", task="", post_events):
         channel,
         intent=intent,
         task=task,
-        evidence=({**proof, **(req.forwarded_qbox or {})} if proof else None),
+        evidence=({**(req.forwarded_qbox or {}), **proof} if proof else None),
+        recollection=result.get("recollection") if not (choice or event or intent or task or proof) else None,
         decision=choice or event or intent or "chat",
         message=text,
         understood=understood,

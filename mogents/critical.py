@@ -5,16 +5,13 @@ import json
 import re
 import unicodedata
 
-from . import dialogue
-from .monet_contract import context, rules, timing
+from . import dialogue, grounding
+from .monet_contract import context, knowledge, rules, timing
 
 OPTIONS = json.loads((dialogue.DATA / "critical.json").read_text())
 MEMES = json.loads((dialogue.DATA / "memes.json").read_text())
 PROMPTS = OPTIONS["prompts"]
 HINTS = OPTIONS["hints"]
-WEIGHTY = re.compile(
-    r"^(honest|report_shadow|remember_|lie_|appeal_|warm_|cold_|together_|panic|open_door|next_|callout_|thousand_)"
-)
 # Laughter, digits, a lone interjection or question marks on the public feed: nobody owes that an answer.
 NOISE = re.compile(r"[\s\d6６哈呵嘿嘻草?？!！。.…~～]+")
 
@@ -58,6 +55,8 @@ def literal(text, words):
 async def classify(data, *, room=None, speaker="", timeout=2.4):
     """Read the player's line. With a room, the speaker also answers it in the same call."""
     system = PROMPTS["stay" if "accept_high" in data["选项"] else "system"]
+    if any(k.startswith("recall:") for k in data["选项"]):
+        system += PROMPTS["recall"]
     if "open_door" in data["选项"]:
         system += PROMPTS["door"]
     if "pact" in data["选项"]:
@@ -73,13 +72,10 @@ async def classify(data, *, room=None, speaker="", timeout=2.4):
     if room is not None:
         options = data["选项"]
         channel = data["频道"]
-        # Thinking pays where one reading moves the plot: the seat, the box, evidence in DMs.
-        # Act IV persuasion reads as well without it (bench, 12-17) and thinking there ran past the time limit.
-        weighty = channel in ("tablemate", "qbox") or (
-            channel.startswith("dm:")
-            and room.session.stage()["act"] != "IV"
-            and any(WEIGHTY.match(k) for k in options)
-        )
+        if speaker in rules.RESIDENTS or grounding.requires_plan(channel, data["玩家的话"]):
+            # A fact-bearing turn must be decided before any prose is drafted.
+            return await dialogue.ask(system, data, timeout=8)
+        weighty = channel in ("tablemate", "qbox")
         return await dialogue.understand(
             room, speaker, channel, data["玩家的话"], system, data,
             [h for k, h in HINTS.items() if k in options], "low" if weighty else None,
@@ -161,6 +157,13 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         if node == "welcome" and channel in ("public", "dm:芝士焗饭"):
             add("greet")
             info["寒暄背景"] = PROMPTS["rules_greet"]
+        for topic in knowledge.recollections(s, actor, channel, text):
+            # Asking what is in the cup does not ask for the origin of a habit.
+            if topic == "cocoa" and not re.search(
+                r"以前|小时候|从小|当年|过去|原来|当初|怎么|为啥|为什么|为何|原因|来历|习惯|谁|妈妈|你妈|从哪|什么时候开始|啥时候开始", text
+            ):
+                continue
+            options["recall:" + topic] = OPTIONS["recollections"][topic]
         if channel.startswith("dm:"):
             add("pact")
             add(
@@ -180,6 +183,15 @@ async def decide(room, actor, channel, text, events, *, paid=False):
                     options[key] = OPTIONS["clips"][key]
                 info["回放核对"] = PROMPTS["clip"]
             if stage["act"] == "IV":
+                # 只给本局已公开、当前收信人能核对的主题。原文由证据核验取回。
+                lookups = {
+                    "qa:" + e.record: OPTIONS["box_lookup"][e.record]
+                    for name in events
+                    if (e := s.script.events[name]).verify == "qa" and e.source == channel
+                }
+                if lookups:
+                    options.update(lookups)
+                    info["提问箱核对"] = PROMPTS["lookup"]
                 info["私聊附加字段"] = PROMPTS["私聊附加字段"]
         if channel in ("public", "qbox") and stage["act"] == "IV":
             info["附加人物"] = True
@@ -218,7 +230,7 @@ async def decide(room, actor, channel, text, events, *, paid=False):
     if not paid and channel == "public" and NOISE.fullmatch(text.strip()):
         dialogue.pass_on(room, actor, channel, text)
         return {}
-    # A paid order gets a performance, not a line; everything else is answered in the same call.
+    # Paid orders have their own route. Evidence questions are classified before speech.
     answer = {} if paid else dict(room=room, speaker=actor)
     try:
         async with asyncio.timeout(2.4 if paid else 10):
@@ -241,8 +253,17 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         dialogue.log.warning(
             "classification unavailable node=%s error=%s", node, type(exc).__name__
         )
+        if grounding.requires_plan(channel, text):
+            return {"failure": type(exc).__name__}
         return {"choice": "clarify" if stay else "signal" if signal else ""}
     choice = result["choice"]
+    if choice.startswith("recall:"):
+        room.draft = None
+        return {"choice": "", "recollection": choice.removeprefix("recall:")}
+    if choice == "next_夜航" and not re.search(
+        r"(?:下一个|下个|轮到|盯上|找|敲|去|该|是|到|盯着|冲着).{0,6}(?:你|夜航)|(?:你|夜航).{0,6}(?:下一个|下个|被盯|轮到了)", text
+    ):
+        return {}
     if choice == "propose_signal":
         word = result.get("word")
         return {

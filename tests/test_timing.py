@@ -158,7 +158,7 @@ def test_only_story_progress_restarts_stall(room, monkeypatch):
     now = 1500
     monkeypatch.setattr(r, "elapsed", lambda: now)
     assert r.view()["remaining"] == 180
-    for i, event in enumerate(("replay_open", "game_start", "dark_done", "replay_open")):
+    for i, event in enumerate(("replay_open", "dark_done", "replay_open", "replay_control")):
         now += 120
         r.advance()
         assert r.view()["remaining"] == 60
@@ -228,3 +228,63 @@ def test_archive_expiry_during_shadow_response(room, monkeypatch):
     monkeypatch.setattr(r, "elapsed", lambda: 901)
     r.advance()
     assert r.session.state.node == "anonymous"
+
+
+def test_archive_question_budget_and_dates(room):
+    r = before("archive")
+    model = room[1]
+    assert r.view()["qbox_quota"] == 3
+    for i, line in enumerate(("十一月十六号", "在桌上呢", "已经喝过了")):
+        model.chat.return_value = speech(line)
+        result = send(r, ("一千天几号", "笔呢", "喝水了吗")[i], "qbox",
+                      dates={"1000": "11月16日"}, message_id=str(i))
+        assert result["reply"] == [line]
+        assert result["qbox_quota"] == 2 - i
+        assert result["qbox_closed"] == (i == 2)
+        assert "11月16日" in model.chat.call_args.kwargs["user_prompt"]
+    assert send(r, "在吗", "qbox")["decision"] == "locked"
+    assert model.chat.call_count == 3
+
+@pytest.mark.parametrize("end", ["game_end", "dark_lost", "dark_done"])
+def test_long_game_stops_inactivity_until_exit(room, monkeypatch, end):
+    from mogents.turns import report
+
+    r = before("negotiate")
+    now = 1500
+    monkeypatch.setattr(r, "elapsed", lambda: now)
+    assert r.view()["stall_in"] == 180
+    now += 150
+    assert report(r, "game_start", "begin")
+    assert r.view()["stall_in"] is None
+    now += 195
+    r.advance()
+    assert r.session.state.node == "negotiate"
+    assert r.view()["stall_in"] is None
+    assert report(r, end, "end")
+    assert r.view()["stall_in"] == 180
+    now += 179
+    r.advance()
+    assert r.session.state.node == "negotiate"
+    now += 1
+    r.advance()
+    assert r.session.state.node == "clear"
+
+
+def test_game_cannot_extend_normal_curtain_or_pause_restored_slot(room, monkeypatch):
+    from mogents.turns import report
+
+    r = before("negotiate")
+    now = 2400
+    monkeypatch.setattr(r, "elapsed", lambda: now)
+    assert r.view()["remaining"] == 180
+    assert report(r, "game_start", "first")
+    assert r.view()["remaining"] == 420
+    r.save(1)
+    now += 60
+    r.restore(1)
+    assert r.view()["stall_in"] == 120
+    assert report(r, "game_start", "second")
+    now = 2820
+    r.advance()
+    assert r.session.state.node == "clear"
+    assert r.session.records[-1]["command"]["op"] == "timeout"

@@ -91,3 +91,11 @@ def test_a_named_resident_answers_under_his_own_name(room, monkeypatch):
     out = client.post("/api/mogents/turn", json=dict(sid="named", msgs=[dict(text="芝士，你外卖还没到吗")])).json()
     assert out["beat"]["reply"] == []
     assert out["beat"]["viewers"] == [dict(name="芝士焗饭", text="到了到了，刚拿上来")]
+
+
+def test_the_page_calendar_reaches_the_host_and_the_box(room):
+    game = Room("dates")
+    prepare(game, "archive")
+    game.dates = {"1000": "11月16日", "1030": "12月16日"}
+    assert dialogue.prepare(game, "提问箱", "qbox", message="第1000天是几号")["data"]["哪天是几号"]["第1000天"] == "11月16日"
+    assert "哪天是几号" not in dialogue.prepare(game, "27", "dm:27", message="几号")["data"]

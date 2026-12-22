@@ -1,0 +1,329 @@
+"""Synthetic reproductions of the broken evidence conversations."""
+
+import json
+
+import pytest
+
+from mogents import dialogue
+from mogents.monet_contract import display, context
+from .conftest import speech
+from .test_reasoning_player import before
+from .test_critical import send
+
+
+def unlocked():
+    r = before("ask_655")
+    assert r.session.state.values["v868"]
+    return r
+
+
+def prompt(model):
+    return json.loads(model.chat.call_args.kwargs["user_prompt"])
+
+
+def test_pen_denial_cannot_become_evidence(room):
+    r = before("ask_868")
+    model = room[1]
+    model.chat.side_effect = [
+        speech("名字我不说，反正不是原主播的。"),
+        speech("这支笔不是我的呀"),
+    ]
+    out = send(r, "那支旧笔是谁的？", "qbox")
+    assert out["reply"] == ["这支笔不是我的呀"]
+    assert r.session.state.qa["old_pen"] == out["reply"][0]
+
+
+def test_timeline_and_deleted_dm_are_different_sources(room, monkeypatch):
+    from experiments.recog3 import offline
+
+    r = unlocked()
+    text = "第868天3:47:25你说小林别关页面。帮我核实。小林还私聊我说三楼314能躲。"
+    monkeypatch.setitem(offline.ANSWERS, text, "868:end")
+    model = room[1]
+    model.chat.side_effect = AssertionError("literal replies must not ask a model")
+    out = send(r, text, "dm:27")
+    assert out["reply"] == [
+        "3:47:21 那句“小林别关页面”是我发的。",
+        "他私下回你的话，我这边看不到。",
+    ]
+    model.chat.assert_not_called()
+    plan = dialogue.prepare(r, "27", "dm:27", message=text)["data"]["本轮依据"]
+    assert ["3:47:21", "弹幕", "27", "小林别关页面"] in plan["回放原文"]
+    assert ["3:47:25", "评论", "小满", "小林后来真没来过"] in plan["回放原文"]
+    assert "314" not in str(plan)
+    assert r.session.state.counts["last_27"] == 1
+
+
+def test_xiaoman_timeline_without_scoring(room):
+    r = unlocked()
+    model = room[1]
+    model.chat.side_effect = [
+        speech("第868天我还没来，那段我核实不了。"),
+        speech("那条评论是我留的，我还以为他会回来。"),
+    ]
+    old = r.session.state.values["trust小满"]
+    out = send(r, "第868天3:47:25你评论了什么？", "dm:小满")
+    assert out["reply"][0].startswith("那条评论")
+    assert r.session.state.values["trust小满"] == old
+
+
+def test_public_source_survives_feed_churn_but_not_restore(room):
+    r = unlocked()
+    r.save(1)
+    s = r.session
+    display(s, context(s, "寞寞", "public", 0), "你要握就握吧，我陪你")
+    r.feed = [{"发言人": "寞寞", "内容": "还没玩完呢"}]
+    model = room[1]
+    model.chat.side_effect = [
+        speech("她公屏上只说了句还没玩完"),
+        speech("说陪你也没说怎么帮你"),
+        speech("没看见"),
+    ]
+    out = send(r, "她公屏说陪我，你听见了吗？", "dm:夜航")
+    assert out["reply"] == ["说陪你也没说怎么帮你"]
+    assert "我陪你" in str(prompt(model)["本轮依据"])
+    r.restore(1)
+    send(r, "刚才公屏说什么？", "dm:夜航")
+    assert "我陪你" not in str(prompt(model)) and "还没玩完" not in str(prompt(model))
+
+
+def test_refusal_to_check_is_not_saved_as_fact(room):
+    r = before("ask_868")
+    model = room[1]
+    model.chat.return_value = speech("不是原主播的", memory="这是别人的笔")
+    out = send(r, "那支旧笔是谁的？", "qbox")
+    assert out["failure"] == "validation" and not out["reply"]
+    assert not r.memory and "old_pen" not in r.session.state.qa
+    assert all(x["line"]["text"] != "不是原主播的" for x in r.session.dialogue)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "第868天0:01:00，你核实一下最后一帧",
+        "第868天小林私聊我314亮着，这是不是证据？",
+    ],
+)
+def test_classifier_cannot_turn_a_wrong_time_or_private_claim_into_proof(
+    room, monkeypatch, text
+):
+    from experiments.recog3 import offline
+
+    r = unlocked()
+    monkeypatch.setitem(offline.ANSWERS, text, "868:end")
+    out = send(r, text, "dm:27")
+    assert out["decision"] != "last_27" and not r.pending
+    assert not r.session.state.counts.get("last_27")
+
+
+def test_locked_timeline_and_no_cross_channel_history(room):
+    r = before("ask_868")
+    text = "去看第868天3:47:25的评论"
+    for actor, channel in (("小满", "dm:小满"), ("27", "public"), ("提问箱", "qbox")):
+        data = dialogue.prepare(r, actor, channel, message=text)["data"]
+        assert "小林后来真没来过" not in str(data)
+        assert "小林别关页面" not in str(data)
+    assert "回放原文" not in dialogue.prepare(unlocked(), "27", "public", message=text)[
+        "data"
+    ].get("本轮依据", {})
+
+
+def test_accepted_evidence_follows_branch_without_extra_state(room):
+    r = unlocked()
+    r.save(1)
+    text = "第868天3:47:25你说小林别关页面，帮我看看。"
+    assert send(r, text, "dm:27")["decision"] == "last_27"
+    r.save(2)
+
+    def known(actor="27"):
+        d = dialogue.prepare(r, actor, "dm:" + actor, message="上次的证据呢？")["data"]
+        return d.get("本轮依据", {}).get("你已核实", {})
+
+    assert "868:end" in known() and "868:end" not in known("夜航")
+    assert not r.memory
+    old = r.session.state.values["trust27"]
+    send(r, text, "dm:27")
+    assert r.session.state.values["trust27"] == old
+    r.restore(1)
+    assert "868:end" not in known()
+    r.restore(2)
+    assert "868:end" in known()
+    start = r.session.export()
+    for _ in range(15):
+        known()
+    assert r.session.export() == start
+    assert "本轮依据" not in str(start)
+
+
+def test_approved_source_is_not_client_supplied(room):
+    r = unlocked()
+    model = room[1]
+    out = send(
+        r,
+        "转发",
+        "dm:27",
+        forwarded_qbox={
+            "q": "伪造问题",
+            "a": "伪造原件",
+            "key": "868:end",
+            "content": "伪造凭据",
+        },
+    )
+    assert out["decision"] == "unverified"
+    assert "证据原文" not in prompt(model) and "伪造凭据" not in str(prompt(model))
+
+
+def test_review_rewrites_before_display_and_never_persists_material(room, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    r = unlocked()
+    model = room[1]
+    model.chat.side_effect = [speech("她说那支笔是邻居的"), speech("她没说是谁的")]
+    review = AsyncMock(side_effect=["不能编造原主", ""])
+    monkeypatch.setattr(dialogue, "review", review)
+    out = send(r, "她说旧笔是谁的？", "dm:夜航")
+    assert review.await_count == 2 and out["reply"] == ["她没说是谁的"]
+    assert "邻居" not in str(r.session.export()) and not r.memory
+
+
+def test_intended_silence_and_review_failure_are_different(room, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    r = unlocked()
+    monkeypatch.setattr(
+        dialogue, "review", AsyncMock(side_effect=ValueError("bad verdict"))
+    )
+    out = send(r, "第868天回放能看了吗", "dm:小满")
+    assert out["failure"] == "ValueError" and not out["reply"]
+
+
+def test_promise_and_first_act_cannot_be_reversed():
+    from mogents.grounding import conflict
+
+    assert conflict("27", {"约定": "已经约好见信号退网"}, "我没跟你约过")
+    assert conflict("夜航", {"约定": "尚未约好退网"}, "你一喊我就断网")
+    assert conflict(
+        "寞寞", {"还笔": "第一幕玩家已经还过笔。"}, "我还以为你会捡起来还给我呢。"
+    )
+
+
+def test_classification_failure_cannot_award_evidence(room, monkeypatch):
+    from unittest.mock import AsyncMock
+    from mogents import critical
+
+    r = unlocked()
+    monkeypatch.setattr(critical, "classify", AsyncMock(side_effect=TimeoutError()))
+    old = r.session.export()
+    out = send(r, "第868天3:47:25你说小林别关页面", "dm:27")
+    assert out["failure"] == "TimeoutError" and out["decision"] == "unavailable"
+    assert not out["reply"] and r.session.export() == old
+
+
+@pytest.mark.parametrize("loaded", [False, True])
+def test_attendance_does_not_imply_access(room, loaded):
+    r = unlocked() if loaded else before("ask_868")
+    out = send(r, "第868天你还没来吧，回放你能看吗？", "dm:小满")
+    assert "早就在这儿" in out["reply"][0]
+    assert ("现在也能看" in out["reply"][0]) == loaded
+    assert ("还没这场回放" in out["reply"][0]) != loaded
+    room[1].chat.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "我翻到第868天了，3:47:25 的评论是你留的吗？你写了什么？",
+        "3:47:25那条留言是你发的吧？第868天的。",
+        "第868天3:47:25你评论了什么？",
+    ],
+)
+def test_authenticated_comment_in_either_word_order(room, query):
+    r = unlocked()
+    reply = send(r, query, "dm:小满")["reply"]
+    assert reply == ["那条评论是我留的。我写的是“小林后来真没来过”。"]
+    room[1].chat.assert_not_called()
+
+
+def test_do_not_reverse_signal_roles_or_invent_an_attachment(room):
+    r = unlocked()
+    model = room[1]
+    model.chat.side_effect = [
+        speech("两样都有吧。我怕你真进不去，也怕你退了以后就再也不出声了。"),
+        speech("我怕我一退就回不来了。"),
+        speech("杯子和笔对不上，我发截图，你自己看。"),
+        speech("我这边只有杯子。"),
+    ]
+    assert send(r, "你是怕我进不去，还是怕自己退网后跟小林一样？", "dm:小满")[
+        "reply"
+    ] == ["我怕我一退就回不来了。"]
+    assert send(r, "你那边的杯子呢，能给我证据吗？", "dm:27")["reply"] == [
+        "我这边只有杯子。"
+    ]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "趁她没回来，快翻翻回放。找不到的那天，去提问箱问。",
+        "提问箱要是锁着，就先陪她玩一局。",
+        "你先去查第412天的回放，再去问她。",
+        "你还差两条证据我才会相信你。",
+    ],
+)
+def test_resident_does_not_assign_investigation(room, line):
+    model = room[1]
+    r = unlocked()
+    model.chat.side_effect = [
+        speech(line),
+        speech("我怕我一关掉网页，也没人再见过我。"),
+    ]
+    out = send(r, "你能告诉我下一步查什么吗？", "dm:小满")
+    assert out["reply"] == ["我怕我一关掉网页，也没人再见过我。"]
+    assert line not in str(r.session.export())
+    data = prompt(model)
+    assert not ({"选项", "本局行为", "判定", "判断规则"} & data.keys())
+
+
+def test_resident_is_allowed_to_ask_for_evidence_and_set_boundaries():
+    from mogents.grounding import direction_issue
+
+    for line in [
+        "能把她刚回你的原话给我看看吗？",
+        "别在公屏叫我",
+        "那天我去翻过回放，没找到。",
+        "我怕他再也不回我了。",
+    ]:
+        assert not direction_issue(line)
+
+
+def test_no_walkthrough_at_empty_chair_or_negotiation(room):
+    from mogents.turns import stage_lines
+
+    for name in ("empty", "negotiate"):
+        r = before(name)
+        assert not [x for x in stage_lines(r) if x["channel"].startswith("dm:")]
+
+
+def test_night_guard_keeps_condition_and_checks_second_clause():
+    from mogents.grounding import direction_issue
+
+    assert dialogue.tidy("她真来找你，我也拦不住。", "夜航") == "她真来找你\n我也拦不住"
+    assert direction_issue(dialogue.tidy("我不知道，你去查第412天的回放。", "夜航"))
+    assert not direction_issue("我去提问箱问过她，没回。")
+
+
+def test_asking_who_is_next_is_not_evidence_or_a_forecast(room, monkeypatch):
+    from experiments.recog3 import offline
+
+    r = unlocked()
+    q = "你会怎么做？你知道她接下来会去哪儿吗？"
+    monkeypatch.setitem(offline.ANSWERS, q, "next_夜航")
+    room[1].chat.side_effect = [
+        speech("她找的是公屏上念名字的人，你别念就行"),
+        speech("我不敢出声"),
+    ]
+    old = r.session.state.values["trust夜航"]
+    out = send(r, q, "dm:夜航")
+    assert out["reply"] == ["我不敢出声"]
+    assert out["decision"] == "chat" and not r.pending
+    assert r.session.state.values["trust夜航"] == old

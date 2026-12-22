@@ -2,7 +2,7 @@
 
 Writes <dir>/result.json: {"arm", "summary", "rows": [...]}. One row per player turn.
 """
-import argparse, asyncio, importlib, json, statistics, time
+import argparse, asyncio, importlib, json, re, statistics, time
 from pathlib import Path
 
 import bench
@@ -21,12 +21,15 @@ def ops_since(session, n):
     return out
 
 
-def check(turn, ops, replied, decision, speaker=None):
+def check(turn, ops, replied, decision, speaker=None, replied_lines=()):
     plot = [o for o in ops if o.startswith(cases.PLOT) and not o.startswith(cases.HARMLESS)]
     ok = True
     if "want" in turn:
         ok = any(w in o for w in turn["want"] for o in ops + ["decision:" + str(decision)])
     if "deny" in turn and any(d in o for d in turn["deny"] for o in plot):
+        ok = False
+    # A meme gets a few words at most, or nothing.
+    if turn.get("cold") and replied and len(re.sub(r"[^\u4e00-\u9fff]", "", "".join(replied_lines))) > 6:
         ok = False
     # Someone else was named: the host may stay quiet but never answers in his place.
     if turn.get("not_host") and replied and speaker == "寞寞":
@@ -69,7 +72,7 @@ async def scenario(sc, i, room, sem):
             s = room.session
             ops = ops_since(s, n)
             reply = [x for x in out.get("reply", []) if x]
-            ok, rok = check(t, ops, bool(reply), out.get("decision"), out.get("speaker"))
+            ok, rok = check(t, ops, bool(reply), out.get("decision"), out.get("speaker"), reply)
             rows.append(dict(
                 case=sc["name"], node=sc["node"], k=k, channel=t["channel"], text=t["text"], expect=t,
                 decision=out.get("decision"), ops=ops, reply=reply, speaker=out.get("speaker"),

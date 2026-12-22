@@ -65,7 +65,10 @@ def test_unavailable_model(monkeypatch, room):
     assert send(setup("stay"), "我想留下又舍不得走")["decision"] == "clarify"
     assert send(setup("signal"), "拉一把")["decision"] == "signal"
     assert send(Room("chat"), "今天脖子有点酸")["decision"] == "chat"
-    assert send(setup("pact"), "我发雨你断网", "dm:27")["decision"] == "chat"
+    pact = setup("pact")
+    result = send(pact, "我发雨你断网", "dm:27")
+    assert result["decision"] == "unavailable" and result["failure"] == "TimeoutError"
+    assert not pact.session.state.bound and not result["reply"]
 
 
 def test_unrelated_and_forged_are_distinct(room):
@@ -325,3 +328,16 @@ def test_commitment_needs_the_focused_reader(room, monkeypatch):
     out = send(r, "好啊，我当然愿意永远陪你写作业呢，呵呵")
     assert out["decision"] != "accept" and not r.session.state.values["signed"]
     assert ask.call_args_list[0].kwargs["room"] and "room" not in ask.call_args_list[1].kwargs
+
+
+
+def test_pending_pact_does_not_sound_signed(room):
+    from .conftest import speech
+
+    r = Room("unbound")
+    prepare(r, "negotiate")
+    room[1].chat.side_effect = [speech("行。你发救我，我就断。"), speech("我还不能答应。")]
+    out = send(r, "我发救我，你就断网", "dm:夜航")
+    assert out["decision"] == "no_proof" and out["reply"] == ["我还不能答应"]
+    assert not r.session.state.bound
+    assert all("我就断" not in row["line"]["text"] for row in r.session.dialogue)

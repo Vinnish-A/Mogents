@@ -14,7 +14,7 @@ from pathlib import Path
 from random import Random
 
 from monet import Session, Store, check, context, jump, load, ring, validate_line
-from scripts.momo import rules, timing
+from scripts.momo import knowledge, rules, timing
 from scripts.momo.rules import world
 
 __all__ = [
@@ -22,6 +22,7 @@ __all__ = [
     "Store",
     "context",
     "ring",
+    "knowledge",
     "rules",
     "timing",
     "validate_line",
@@ -79,6 +80,7 @@ class Room:
         self.replies = {}
         self.recent = deque()
         self.feed = []  # the public feed as the page last showed it, see dialogue.heard
+        self.dates = {}  # day number -> date, as the page's calendar shows it
         self.hour = None  # the player's local hour; the room runs on the player's clock
         self.dark = None  # whether the page lights the room for night
         self.cues = {}
@@ -99,6 +101,7 @@ class Room:
         self.signals = {}
         self.called = []
         self.stall_at = self.progress_key = None
+        self.playing_game = False
         self.jump_grace = False  # 断点直接跳进第四幕 empty 以后的节点时，补上 empty 那 2 分钟宽限
         self.left_at = None
         self.probe = ""
@@ -241,19 +244,24 @@ class Room:
         if s.script.beats[s.state.node].act != "IV":
             return
         key = timing.progress(s), dict(self.signals)
-        if self.stall_at is None:
-            grace = timing.GRACE if s.state.node == "empty" or self.jump_grace else 0
-            self.stall_at = self.elapsed() + grace + timing.STALL
-        elif self.progress_key is not None and key != self.progress_key:
-            self.stall_at = max(self.stall_at, self.elapsed() + timing.STALL)
+        deadline = timing.stall_deadline(
+            self.stall_at, self.elapsed(),
+            grace=s.state.node == "empty" or self.jump_grace,
+            progressed=self.progress_key is not None and key != self.progress_key,
+            playing=self.playing_game,
+        )
+        # Keep the existing deadline for saves. An in-flight browser game isn't restored.
+        if deadline is not None:
+            self.stall_at = deadline
         self.progress_key = key
+        return deadline
 
     def advance(self):
         s = self.session
         old = (s.state.node, s.state.active)
-        self.fourth_clock()
-        if timing.deadline(s, self.stall_at) is not None:
-            timing.tick(s, self.elapsed(), self.stall_at)
+        stall = self.fourth_clock()
+        if timing.deadline(s, stall) is not None:
+            timing.tick(s, self.elapsed(), stall)
         if old != (s.state.node, s.state.active):
             self.reset_clock()
             self.reconcile()
@@ -312,6 +320,8 @@ class Room:
                 stage["motion"] = dict(name="tablemate_evasion_3tier", tier=count)
         node = stage["node"]
         tables = self.session.script.tables
+        if node in BUILDING:
+            stage["reverse_sense"] = "mislead" in self.session.state.visited
         if node in tables["scene_notes"]:
             stage["scene_note"] = tables["scene_notes"][node]
         if stage["act"] in ("II", "III", "IV"):
@@ -360,11 +370,11 @@ class Room:
             if stage["timeout"]
             else None
         )
-        self.fourth_clock()
+        stall = self.fourth_clock()
         if stage["act"] == "IV":
-            stage["stall_in"] = max(0, self.stall_at - self.elapsed())
+            stage["stall_in"] = None if stall is None else max(0, stall - self.elapsed())
             stage["choices"] = [k for k in stage["choices"] if k != "stall"]
-        deadline = timing.deadline(self.session, self.stall_at)
+        deadline = timing.deadline(self.session, stall)
         if deadline is not None:
             elapsed = self.elapsed()
             remaining = max(0, deadline - elapsed)
@@ -439,6 +449,7 @@ class Room:
         self.followups.clear()
         self.session.apply(command)
         if command["op"] == "leave":
+            self.playing_game = False
             self.left_at = time.monotonic()
         elif command["op"] == "return":
             self.left_at = None
@@ -476,6 +487,8 @@ class Room:
     def report(self, event, line):
         before = self.session.stage()
         self.session.report(event, line)
+        if event and event["type"] in ("game_start", "game_end", "dark_done", "dark_lost"):
+            self.playing_game = event["type"] == "game_start"
         self.reconcile()
         after = self.session.stage()
         if before["node"] != after["node"]:
@@ -517,6 +530,7 @@ class Room:
         if sha256(store.slot(slot).read_bytes()).hexdigest() != meta["digest"]:
             raise ValueError("memory mismatch")
         self.session = session
+        self.playing_game = False
         self.stall_at = meta.get("stall_at")
         self.progress_key = None
         self.comforted27 = meta["comforted27"]
@@ -543,6 +557,8 @@ class Room:
         )
         self.last_react = "none"
         self.cues.clear()
+        self.feed.clear()
+        self.draft = None
         self.replies.clear()
         self.reset_clock()
         self.since -= meta["elapsed"]

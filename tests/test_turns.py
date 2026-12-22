@@ -247,6 +247,7 @@ def test_normal_ending_requires_time_and_a_bound_receipt(room):
     choose("caught")
     assert game.view()["node"] == "dead"
     assert client.post(story + "/retry").json()["node"] == "stairs"
+    assert not game.view()["reverse_sense"]
     assert game.store.started == started
     # Simulate a long game in this test's private temporary Store.
     game.store.write(game.store.meta, dict(started=time.time_ns() - 1801 * 10**9))
@@ -451,3 +452,67 @@ def test_drag_signal_changes_ticket_without_extending_clock(room):
     ).raise_for_status()
     settle()
     assert game.view()["node"] == "Ω"
+
+
+def test_lookup_reads_current_box_and_respects_recipient(room, monkeypatch):
+    from experiments.recog3 import offline
+
+    client, model = room
+    s = fourth_act()
+    text = "你自己翻一下提问箱里旧笔是谁的那条"
+    monkeypatch.setitem(offline.ANSWERS, text, "qa:old_pen")
+    assert submit(client, text, "dm:27")["decision"] == "chat"
+    assert not s.state.counts.get("old_pen_27")
+    client.post(BASE + "qbox/reopen", json=dict(sid=SID, result="win", game_id="a"))
+    model.chat.return_value = speech("那支不是我的呀")
+    answer = submit(client, "那支旧笔是谁的？", "qbox")["reply"][0]
+    assert answer == s.state.qa["old_pen"]
+    model.chat.return_value = speech("那笔是她留下的？")
+    assert submit(client, text, "dm:27")["decision"] == "old_pen_27"
+    assert json.loads(model.chat.call_args.kwargs["user_prompt"])["证据原文"] == {
+        "key": "old_pen", "content": answer,
+    }
+    assert not s.state.counts.get("old_pen_小满")
+    score = s.state.values["trust27"]
+    submit(client, text, "dm:27")
+    assert s.state.values["trust27"] == score
+    assert "bind_27" not in s.stage()["choices"]
+    model.chat.return_value = speech("她说那笔不是她的？")
+    assert submit(client, text, "dm:小满")["decision"] == "old_pen_小满"
+
+
+def test_reverse_senses_follow_shortcut_across_save_and_wrong_code(room):
+    from .test_reasoning_player import before
+    from mogents.turns import report
+
+    game = before("visitor")
+    s = game.session
+
+    def settle():
+        s.apply(dict(op="action_settled", name=s.stage()["active"][1]))
+
+    def choose(name):
+        s.apply(dict(op="choice", name=name))
+
+    for event in ("ask_412", "ask_868", "ask_655", "ask_hidden"):
+        assert report(game, event, event)
+    for _ in range(4):
+        settle()
+    choose("honest")
+    settle()
+    choose("continue")
+    for _ in range(4):
+        settle()
+    choose("throw_pen")
+    settle()
+    choose("drag")
+    settle()
+    settle()
+    choose("wrong")
+    choose("code")
+    settle()
+    assert s.state.node == "mislead"
+    settle()
+    assert game.view()["reverse_sense"]
+    game.save(1)
+    assert game.restore(1)["reverse_sense"]

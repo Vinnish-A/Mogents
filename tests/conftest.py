@@ -52,3 +52,5 @@ def scripted_classifier(monkeypatch):
     from mogents import critical
 
     monkeypatch.setattr(critical, "classify", offline.classify)
+    from unittest.mock import AsyncMock
+    monkeypatch.setattr(dialogue, "review", AsyncMock(return_value=""))

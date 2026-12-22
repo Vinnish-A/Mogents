@@ -80,6 +80,7 @@ class Turn(BaseModel):
     search: bool = False
     recent: list[dict] = []
     clock: dict = {}
+    dates: dict[str, str] = {}
 
 
 async def side_turn(current, req):
@@ -131,6 +132,7 @@ async def turn(req: Turn):
         step = Step(
             sid=req.sid,
             text=text,
+            dates=req.dates,
             player_name=req.name,
             message_id=req.message_id,
         )

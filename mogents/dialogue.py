@@ -12,11 +12,11 @@ from difflib import SequenceMatcher
 from functools import lru_cache
 from pathlib import Path
 
-from . import usage
+from . import grounding, usage
 from .config import load_llm_config
 from .corpus_hook import PROFANITY
 from .llm_client import MinimalLLMClient
-from .monet_contract import context, display, rules, world
+from .monet_contract import context, display, knowledge, rules, world
 from .questions import leaks_solution
 from .voice import speech_prompt
 
@@ -124,7 +124,7 @@ OBEY = re.compile(
 )
 
 
-def invalid_line(out, session, name, text, action, *, reference=None):
+def invalid_line(out, session, name, text, action, *, reference=None, recollection=None):
     if (
         not {"line", "react", "memory", "action"} <= out.keys()
         or out["react"] not in REACTS
@@ -143,7 +143,8 @@ def invalid_line(out, session, name, text, action, *, reference=None):
     ):
         return "对方只是吃了一惊，没有说要离开。"
     if EXCUSE.search(line) or (
-        STUDY.search(line) and not (ASK_STUDY.search(text) or TALK_STUDY.search(text))
+        recollection != "stream" and STUDY.search(line)
+        and not (ASK_STUDY.search(text) or TALK_STUDY.search(text))
     ):
         return "别主动提卷子或拿做题当借口，直接接对方的话"
     if NAG.search(line):
@@ -215,6 +216,12 @@ def context_issue(line, evidence, intent, pending_throw=False):
 
 
 def speaker_issue(actor, channel, text, line):
+    if actor == "夜航" and len(line) > 32:
+        return "只说一句简短完整的话，不打标点。"
+    if actor in ("寞寞", "提问箱") and re.search(
+        r"(?:我(?:也|以前|当年|那次|有次|曾经|曾){0,3}考(?:砸|挂|得不好|上了|过了)|^考砸过)", line
+    ):
+        return "别编自己的考试结果，接着聊他刚才说的事。"
     if actor == "芝士焗饭" and re.search(
         r"(?:第?868天|那时|那会).{0,6}(?:还没来|还没进|还不在)|正好868天", line
     ):
@@ -275,6 +282,17 @@ def echoed(line, others):
     return ""
 
 
+def said_before(line, prior):
+    """A clause the box already answered with, word for word."""
+    a = core(line)
+    for old in prior:
+        b = core(old)
+        m = SequenceMatcher(None, a, b, autojunk=False).find_longest_match(0, len(a), 0, len(b))
+        if m.size >= 6:
+            return b[m.b : m.b + m.size]
+    return ""
+
+
 def public_issue(current, actor, line):
     """Lines on the public feed: no copying the feed, nothing from one's own DMs."""
     said = [x["内容"] for x in current.feed if x["发言人"] != actor]
@@ -295,6 +313,7 @@ def public_issue(current, actor, line):
     return ""
 
 
+RESIDENT = (DATA / "resident.md").read_text()
 SPEAK = (DATA / "speak.md").read_text()
 UNDERSTAND = (DATA / "understand.md").read_text()
 WRITE = json.loads((DATA / "critical.json").read_text())["prompts"]["写法"]
@@ -382,6 +401,7 @@ def prepare(
     task="",
     action="",
     evidence=None,
+    recollection=None,
     decision="",
     message=None,
     understood=None,
@@ -400,6 +420,11 @@ def prepare(
         text = (
             history[-1]["内容"] if history and history[-1]["发言人"] == "玩家" else ""
         )
+    basis = grounding.plan(session, actor, channel, text, evidence, intent or decision)
+    if recollection:
+        basis["往事参考"] = knowledge.recollections(session, actor, channel, text)[recollection]
+    if "私信" in basis:
+        text = re.sub(r"314|三一四|三幺四", "那个房间", text)
     if leaks_solution(text):
         text = re.sub(r"\d+", "某串数字", unicodedata.normalize("NFKC", text))
         if leaks_solution(text):
@@ -459,17 +484,34 @@ def prepare(
             and not (current.feed and x["频道"] == "public")
         ],
         记忆=current.memory.get(actor if channel == "public" else f"{actor}/{channel}", []),
-        本局行为=actions_for(current, actor),
         判定=decision or intent or "普通交谈",
         可选反应=REACTS,
         动作决定=action,
         此刻=task,
     )
+    if actor in rules.RESIDENTS:
+        system += "\n" + RESIDENT
+        if grounding.PROSPECT.search(text):
+            system += "\n他问的是尚未发生的事。别预测，拿不准就直说。可以只说你自己的顾虑，不替他做决定。"
+    else:
+        data["本局行为"] = actions_for(current, actor)
+    system += "\n只在对方问起那段往事时回忆。换话题就放下，不主动重提或编造身世。"
+    if recollection:
+        system += "\n只从本轮依据里的往事参考挑一个细节来答。别另编一段经历，别把别人做的事说成自己做的。像平时聊天一样把话说顺，三十字左右就够。别故弄玄虚或感慨，extra 和 memory 留空。"
+        if actor in ("夜航", "27"):
+            system += "你惜字如金，一口气能说完就停，尽量不超过二十个字。"
     meaning = session.script.tables["speech_decisions"]
-    if current.feed:
+    if basis:
+        data["本轮依据"] = basis
+        system += "\n以本轮依据为准。玩家可能说反了，不能附和。"
+        if "经历" in basis:
+            system += basis["经历"]
+    if current.feed and "主播公屏原话" not in basis:
         data["公屏最近"] = current.feed
     if private:
         data["私下"] = "你跟他私下也说过话。那些话公屏上的人看不到，你在公屏不提、不暗示，也不否认有过。"
+    if current.dates and actor in ("寞寞", "提问箱"):
+        data["哪天是几号"] = {f"第{n}天": d for n, d in current.dates.items()}
     if current.hour is not None:
         data["现在"] = daypart(current.hour, current.dark)
     data["玩家这句是什么"] = understood or dict(
@@ -477,6 +519,11 @@ def prepare(
     )
     data["判定"] = meaning.get(decision, data["判定"])
     data.update(rules.speech_context(session, actor, channel))
+    if actor in rules.RESIDENTS:
+        # Classification IDs and unlock conditions are for the engine alone.
+        data.pop("判定")
+        if data["玩家这句是什么"].get("意图") in (decision, intent):
+            data["玩家这句是什么"] = {k: v for k, v in data["玩家这句是什么"].items() if k != "意图"}
     if reference:
         data["原文引用"] = reference
     if actor in current.signals:
@@ -579,12 +626,12 @@ def lines(line):
 
 
 def tidy(line, actor):
-    """Typing habits, not content. 夜航 says half a sentence and never punctuates,
+    """Typing habits, not content. 夜航 uses short messages without punctuation,
     芝士焗饭 types half-width ? and ..., 小满 full-width ？, nobody spaces between Chinese characters."""
     line = line.strip()
     if actor == "夜航":
-        first = next((x for x in re.split(r"[，。？！、；：,.?!;:\s…~～]+", line) if x), "")
-        return first
+        # Keep the consequence of a conditional, and check every clause before display.
+        return "\n".join(x for x in re.split(r"[，。？！、；：,.?!;:\s…~～]+", line) if x)
     if actor == "芝士焗饭":
         line = re.sub(r"…+|。。。+", "...", line).replace("？", "?")
         line = re.sub(r"\.{3,}[。.，,]*", "...", line)
@@ -595,6 +642,22 @@ def tidy(line, actor):
 
 # Decisions whose task only describes the tone the merged answer already took.
 SOFT = {"meme": "他在刷梗或拿这里的事开玩笑。照你对这种人的态度回，也可以不回。", "offence": "对刚才的嘲弄表示不适，不跟着起哄。"}
+
+
+REVIEW = (DATA / "fact_review.md").read_text()
+
+
+async def review(data, line, timeout):
+    # No draft, player memory, client feed, or other speakers' private channels.
+    material = {k: data[k] for k in (
+        "角色", "频道", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
+        "证据含义", "要表达的意思", "此刻", "第一幕", "门外", "原文引用",
+    ) if k in data}
+    result = await ask(REVIEW, dict(material, 待发台词=line), timeout)
+    issue = result["issue"]
+    if not isinstance(issue, str):
+        raise ValueError("invalid fact review")
+    return issue.strip()
 
 
 async def speak(
@@ -608,6 +671,7 @@ async def speak(
     name="",
     record=True,
     evidence=None,
+    recollection=None,
     decision="",
     message=None,
     understood=None,
@@ -619,11 +683,23 @@ async def speak(
     keep = split and (channel == "public" or channel.startswith("dm:"))
     p = prepare(
         current, actor, channel, intent=intent, task=task, action=action,
-        evidence=evidence, decision=decision, message=message, understood=understood,
+        evidence=evidence, recollection=recollection, decision=decision, message=message, understood=understood,
     )
     system, data, ctx, text, prior = p["system"], p["data"], p["ctx"], p["text"], p["prior"]
     example, reference, key, task = p["example"], p["reference"], p["key"], p["task"]
     memory_key = actor if channel == "public" else f"{actor}/{channel}"
+    basis = data.get("本轮依据", {})
+    # Direct quotes and established biography can have a literal answer.
+    # Do not let a draft, rewrite or critic paraphrase a signed source.
+    if basis.get("确定答复") and not action and not example and not intent and (
+        decision == "chat" or (key and ":" in key)
+    ):
+        line = basis["确定答复"]
+        if not acceptable(line, session, name):
+            raise ValueError("invalid literal reply")
+        if record:
+            display(session, ctx, line)
+        return dict(line=line, react="none", action="", memory="")
     draft = current.draft
     if (
         draft
@@ -633,6 +709,7 @@ async def speak(
         and not example
         and not reference
         and not evidence
+        and not (basis.keys() - {"你已核实", "还笔", "截图"})
     ):
         current.draft = None
         draft = dict(draft["out"], action=action)
@@ -641,7 +718,7 @@ async def speak(
     else:
         draft = None
     reason = "未生成"
-    deadline = asyncio.get_running_loop().time() + 9
+    deadline = asyncio.get_running_loop().time() + (15 if basis or evidence else 9)
     for attempt in range(3):
         try:
             if draft:
@@ -664,12 +741,19 @@ async def speak(
                 out["line"] = reply + separator + extra.strip()
             if isinstance(out.get("line"), str):
                 out["line"] = breaks(tidy(out["line"], actor), keep)
-            issue = invalid_line(out, session, name, text, action, reference=reference)
+            issue = invalid_line(
+                out, session, name, text, action, reference=reference, recollection=recollection
+            )
             if not issue:
                 line = out["line"].strip()
                 issue = context_issue(
                     line, key, intent, decision == "throw_pen"
                 ) or speaker_issue(actor, channel, text, line)
+                if decision == "no_proof" and re.search(
+                    r"^(?:好[啊的]?|行|可以|没问题|说定了|答应你)(?:[，。！\s]|$)"
+                    r"|我(?:就|会|马上|立刻|肯定|一定)(?:断|退|关网页)|我答应你", line
+                ):
+                    issue = "还没有立约。明确说现在不能答应，不能承诺收到暗号就退网。"
                 if channel == "public" and not issue:
                     issue = public_issue(current, actor, line)
                 if reference and reference not in line:
@@ -682,10 +766,26 @@ async def speak(
                     issue = "你没见过这条原文，不要替他引用。"
                 if repeated(line, prior):
                     issue = "和你之前的发言相同或太接近，换一个具体角度。"
+                # The box sees its own answers above; the last try may confirm one in its own words.
+                if channel == "qbox" and not issue and attempt < 2 and (old := said_before(line, prior)):
+                    issue = f"「{old}」你在提问箱已经回过，别再说一遍；只答这次新问的，没新的就短短确认一句。"
                 if line == task or any(
                     x["text"] in (line, extra) for x in ctx["examples"]
                 ):
                     issue = "不能照搬给定要点，请用你自己的话。"
+            if not issue and recollection and "你们" in line:
+                issue = "对方没参与那段往事。用自己的口吻转述，别跟着他说“你们”。"
+            if not issue and recollection and attempt < 2 and (
+                len(line) > (32 if actor in ("夜航", "27") else 55) or line.count("\n") > 1
+            ):
+                issue = "只留一个细节，压到二十字左右，省掉前因后果。"
+            if not issue:
+                issue = grounding.conflict(actor, basis, line)
+                if not issue and actor in rules.RESIDENTS:
+                    issue = grounding.direction_issue(line)
+            reviewed = not issue and grounding.needs_review(data, line)
+            if reviewed:
+                issue = await review(data, line, deadline - asyncio.get_running_loop().time())
             if issue:
                 reason = "validation"
                 data["重写"] = dict(上次=out.get("line", ""), 原因=issue)
@@ -697,7 +797,7 @@ async def speak(
                 out["react"] = "none"
             if record:
                 display(session, ctx, line, p["index"], example["facts"] if example else [])
-                if out["memory"] and not evidence:
+                if out["memory"] and not evidence and not reviewed:
                     current.memory[memory_key] = (
                         current.memory.get(memory_key, []) + [out["memory"]]
                     )[-5:]
