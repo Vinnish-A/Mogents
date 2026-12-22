@@ -186,3 +186,10 @@ def test_a_slow_volunteer_means_nobody_spoke(room, monkeypatch, caplog):
 ])
 def test_asking_about_a_death_is_not_wishing_for_one(text, own):
     assert dialogue.speaks_of_dying(text) is own
+
+
+def test_day_412_stays_sayable_when_the_door_is_0412():
+    for text in ("第412天她停笔喝水", "第一位死者是412吧"):
+        assert hide_solution(text, PIN, "0412") == text and not leaks_solution(text, PIN, "0412")
+    for text in ("去0412", "门牌是412"):
+        assert leaks_solution(text, PIN, "0412") and "412" not in hide_solution(text, PIN, "0412")

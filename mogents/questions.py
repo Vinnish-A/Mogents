@@ -30,10 +30,12 @@ def _digits(raw):
 def _spans(text, pin, door):
     """Where the text states a code: this run's own, or anything presented as one."""
     clocks = [m.span() for m in _CLOCK.finditer(text)]
+    # 真门正好是 412 时，三位的「412」还是那一天；写全 0412 或说「门牌412」才算。
+    own = {door, door[1:]} - _PUBLIC
     found = []
     for m in _CODE.finditer(text):
         code = _digits(m[0])
-        if (pin in code or code in (door, door[1:])) and not any(a <= m.start() < b for a, b in clocks):
+        if (pin in code or code in own) and not any(a <= m.start() < b for a, b in clocks):
             found.append(m.span())
     for m in _NAMED.finditer(text):
         found.append(m.span("code" if m["code"] else "one"))
