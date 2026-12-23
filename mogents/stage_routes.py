@@ -246,13 +246,11 @@ async def timer(sid: str, op: str, body: dict | None = None):
             current.advance()
             return current.view()
         if op == "asked":
-            # 笔掉出来以后她先托腮、伸手、爬过来要笔，演完玩家才看得懂；拿笔的 30 秒从这里起算
-            if (
-                current.session.state.node == "pen"
-                and not current.pen_asked
-                and current.drag_started is None
-            ):
-                current.pen_asked = True
+            # pen：她托腮、伸手、爬过来要笔，演完玩家才看得懂。called、ready：她探出来的半路上喊「救我」，
+            # 要等她探到最后一刻才算数。拿笔的 30 秒都从那一刻重新算
+            what = {"pen": "pen", "called": "plea", "ready": "plea"}.get(current.session.state.node)
+            if what and what not in current.asked and current.drag_started is None:
+                current.asked.add(what)
                 current.reset_clock()
             return current.view()
         if op == "touch":

@@ -96,7 +96,7 @@ class Room:
         self.answered = {}
         self.early_questions = {}
         self.followups = []
-        self.pen_asked = False  # pen 的 30 秒从她伸手要笔、演完的那一刻起算，只算一次
+        self.asked = set()  # 30 秒从她要完笔、或者「救我」落到她身上的那一刻起算，各算一次
         self.pending_speech=[]
         self.reaction=None
         self.last_words={}

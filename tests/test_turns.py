@@ -461,6 +461,14 @@ def test_drag_signal_changes_ticket_without_extending_clock(room):
     game.signals["27"] = "救我"
     called = submit(client, "救我")["stage"]
     assert called["departures"] == ["27"]
+    # 她探出来的半路上喊的，探到最后一刻才算数：30 秒从那时重新算，只算一次
+    game.since -= 12
+    assert client.get(url).json()["remaining"] < 19
+    called = client.post(url + "/asked", json=dict(ticket=game.ticket)).json()
+    assert called["remaining"] > 29
+    game.since -= 12
+    called = client.post(url + "/asked", json=dict(ticket=game.ticket)).json()
+    assert called["remaining"] < 19
     ready = client.post(url + "/choose/drag", json=dict(ticket=called["ticket"])).json()
     assert "enter" in ready["choices"] and ready["ticket"] != called["ticket"]
     assert ready["remaining"] <= called["remaining"]
