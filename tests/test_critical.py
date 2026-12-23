@@ -426,3 +426,19 @@ def test_gray_line_shields_27_until_he_is_told(room):
     assert r.view()["warn27"] == "算了，他好不容易才缓过来"
     w.counts["last_27"] = 1
     assert r.view()["warn27"] == ""
+
+
+def test_wavering_names_who_is_about_to_give_in(room):
+    from .test_reasoning_player import before
+
+    r = before("negotiate")
+    w = r.session.state
+    for name in ("夜航", "芝士焗饭", "小满", "27"):
+        w.values["trust" + name] = 39
+    assert r.view()["wavering"] == []
+    w.values["trust小满"] = 40
+    assert r.view()["wavering"] == ["小满"]
+    w.values["trust小满"] = 70  # 一条证据直接跳过 60 也算
+    assert r.view()["wavering"] == ["小满"]
+    w.values["state小满"] = "dead"
+    assert r.view()["wavering"] == []

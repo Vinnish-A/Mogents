@@ -411,7 +411,7 @@ async def handle(current, req, *, target="", task="", post_events):
     topic = selected.split("_")[0] if selected in critical.OPTIONS["privacy"] else ""
     truth = channel == "public" and result.get("truth") and not (ordered or literal)
     if box and result.get("seen") and stage["act"] != "I":
-        # 他看见她了，不再当她是寞寞。箱子里她不能撒谎，也删不掉，只能夸一句然后锁上。
+        # 他看见她了，不再当她是寞寞。箱子里她不能撒谎，也删不掉，只能反唇相讥一句（就你聪明是吧），然后锁上。
         # 指责她害了谁不算：那还是把她当成一个坏人，照常拧着答。
         said = s.script.tables["found_out"]["qbox"]
         report(current, "", req.message_id, line)
@@ -560,7 +560,7 @@ async def handle(current, req, *, target="", task="", post_events):
     if event.startswith("clever_"):
         return await answer(
             event,
-            "他当面说破了主播是什么，主播没有否认，只夸他聪明，还把提问箱锁了。他把原话转给了你，你信了几分。说说这句没否认让你怎么想。",
+            "他当面说破了主播是什么，主播没有否认，只呛了他一句“你可真聪明”，还把提问箱锁了。他把原话转给了你，你信了几分。说说这句没否认让你怎么想。",
             fallback=s.script.tables["evidence_ack"]["qa"],
         )
     if event in ("late_honest", "late_honest_credit", "late_shadow"):

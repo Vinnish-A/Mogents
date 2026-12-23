@@ -372,6 +372,7 @@ class Room:
             shield = w.values["v868"] and w.values["state27"] == "open" and not told
             # 网页是叠着更新的，收起时也要明说
             stage["warn27"] = self.gray("warn27") if shield else ""
+            stage["wavering"] = rules.wavering(self.session)
         tables = self.session.script.tables
         if node in BUILDING:
             stage["reverse_sense"] = "mislead" in self.session.state.visited
