@@ -3,7 +3,7 @@
 import secrets
 import time
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from . import critical, deferred
 from . import dialogue as d
@@ -25,6 +25,12 @@ class Step(BaseModel):
     message_id: str = Field(
         default_factory=lambda: secrets.token_hex(12), min_length=1, max_length=80
     )
+
+    @model_validator(mode="after")
+    def box_length(self):
+        if self.channel == "qbox" and len(self.text) > 200:
+            raise ValueError("提问箱一次最多 200 字")
+        return self
 
 
 def report(current, event_type, message_id, line=None, **proof):
@@ -808,7 +814,7 @@ async def handle(current, req, *, target="", task="", post_events):
         task = {
             "probe": "他在试探你。冷静地反问，或黏人地挽留他，不编造新的往事。",
             "anger": "他逼问得太紧了。冷冷地叫他别再问，不承认或补写事情经过。",
-            "slip": "他把你逼急了。用一句冷话叫他停下，不编造新的证据。",
+            "slip": "他把你逼急了。用一句冷话叫他停下，不编造新的证据，也不撒谎否认。",
         }[event]
     if choice in ("exam", "finals", "visiting") and channel.startswith("dm:"):
         task = "你刚问他是不是也考研。他已经回答了，顺着他的回答接话。"
