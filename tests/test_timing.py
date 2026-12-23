@@ -36,7 +36,7 @@ def test_early_clip_and_recipient(room):
     r.save(1)
     r.restore(1)
     cmds = r.session.script.summaries["IV"].proofs["all_firm"].commands
-    start = next(i for i, c in enumerate(cmds) if c.get("name") == "continue")
+    start = next(i for i, c in enumerate(cmds) if c.get("elapsed") == 900)
     for c in cmds[start:]:
         if r.session.state.node == "empty":
             break
@@ -57,7 +57,7 @@ def test_early_forward_only_consumed_after_answer(room):
     send(r, "转发", "dm:27", forwarded_qbox={"q": q, "a": a})
     assert "old_pen_27" not in r.session.state.counts
     cmds = r.session.script.summaries["IV"].proofs["all_firm"].commands
-    start = next(i for i, c in enumerate(cmds) if c.get("name") == "continue")
+    start = next(i for i, c in enumerate(cmds) if c.get("elapsed") == 900)
     for c in cmds[start:]:
         r.apply(c)
         if c.get("event", {}).get("type") == "dark_done":

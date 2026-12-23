@@ -528,7 +528,7 @@ def test_reverse_senses_follow_shortcut_across_save_and_wrong_code(room):
         settle()
     choose("honest")
     settle()
-    choose("continue")
+    s.apply(dict(op="timeout", elapsed=900))
     for _ in range(4):
         settle()
     choose("throw_pen")

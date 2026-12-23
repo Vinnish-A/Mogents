@@ -77,7 +77,7 @@ def advance(r, actor, goal):
                 break
             if cmd.get("name") == s.state.node and s.state.active:
                 r.apply(cmd)
-            elif s.state.node == "archive" and cmd.get("name") == "continue":
+            elif s.state.node == "archive" and cmd.get("elapsed") == 900:
                 r.apply(cmd)
             elif (
                 s.state.node == "tapping"

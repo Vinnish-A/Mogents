@@ -242,7 +242,7 @@ def test_no_double_credit_for_shadow(room):
     assert r.session.state.node == "archive"
     cmds = r.session.script.summaries["IV"].proofs["all_firm"].commands
     for cmd in cmds[
-        next(i for i, c in enumerate(cmds) if c.get("name") == "continue") :
+        next(i for i, c in enumerate(cmds) if c.get("elapsed") == 900) :
     ]:
         r.apply(cmd)
         if r.session.state.node == "negotiate":
