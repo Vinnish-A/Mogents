@@ -21,6 +21,8 @@ class Step(BaseModel):
     player_name: str | None = None
     paid: bool = False
     forwarded_qbox: dict[str, str] | None = None
+    # An old post, or somebody else's: on the wall for everyone, never evidence.
+    forwarded_post: bool = False
     dates: dict[str, str] = {}
     message_id: str = Field(
         default_factory=lambda: secrets.token_hex(12), min_length=1, max_length=80
@@ -565,8 +567,10 @@ async def handle(current, req, *, target="", task="", post_events):
         kind = "honest" if event.startswith("late_honest") else "report_shadow"
         return await answer(kind, timing.FOLLOWUP[kind])
     if req.forwarded_qbox is not None and private and not event:
+        if not timing.private_open(s, actor):
+            return outcome(current, [], "silent")
         key = rec.forwarded_key(s, req)
-        if key is None:
+        if key is None and not req.forwarded_post:
             return await negotiate("unverified", "unverified")
         if key:
             return await answer(

@@ -69,6 +69,32 @@ def test_early_forward_only_consumed_after_answer(room):
     assert r.session.state.qa["old_pen"] == answer != a
     assert any(x.get("question") == q and x["text"] == answer for x in r.followups)
     assert r.session.state.counts["old_pen_27"] == 1
+    # The late answer sits far from its question, and forwarding it still counts.
+    room[1].chat.side_effect = None
+    out = send(r, "转发", "dm:小满", forwarded_qbox={"q": q, "a": answer})
+    assert out["decision"] == "old_pen_小满" and r.session.state.counts["old_pen_小满"] == 1
+
+
+def test_old_post_is_genuine_but_never_evidence(room):
+    r = before("negotiate")
+    post = dict(q="868天之后他还会来吗", a="一直都在")
+    points = dict(r.session.state.values)
+    assert send(r, "转发", "dm:27", forwarded_qbox=post)["decision"] == "unverified"
+    out = send(r, "转发", "dm:27", forwarded_qbox=post, forwarded_post=True)
+    assert out["decision"] == "irrelevant" and out["reply"]
+    prompt = room[1].chat.call_args.kwargs["user_prompt"]
+    assert post["q"] in prompt and post["a"] in prompt
+    assert r.session.state.values == points
+
+
+def test_27_ignores_an_old_post_until_he_is_woken(room):
+    r = Room("unanswered")
+    for c in r.session.script.summaries["IV"].proofs["another_light"].commands:
+        if r.session.state.node == "negotiate":
+            break
+        r.apply(c)
+    out = send(r, "转发", "dm:27", forwarded_qbox=dict(q="主播多高？", a="156，不高"), forwarded_post=True)
+    assert out["decision"] == "silent" and not out["reply"]
 
 
 def test_proposal_can_be_cancelled(room):

@@ -6,20 +6,23 @@ from .grounding import DAY, NUMBERS, PRIVATE, reference
 from .monet_contract import knowledge, rules, timing
 
 
+def asks(line):
+    return line["channel"] == "qbox" and not line.get("actor")
+
+
 def forwarded_key(session, req):
     """None means absent, an empty key means genuine but not registered evidence."""
     rows = session.dialogue
     if req.forwarded_qbox:
         q, a = (req.forwarded_qbox.get(k) for k in ("q", "a"))
         for i in range(len(rows) - 1, 0, -1):
-            prev, line = rows[i - 1]["line"], rows[i]["line"]
-            if (
-                prev.get("actor")
-                or prev["channel"] != "qbox"
-                or prev["text"] != q
-                or line.get("actor") != "提问箱"
-                or line["text"] != a
-            ):
+            line = rows[i]["line"]
+            if line.get("actor") != "提问箱" or line["text"] != a:
+                continue
+            # A late answer comes after other talk. Otherwise the question is the line before.
+            asked = [r["line"] for r in rows[:i]]
+            asked = asked[-1:] if asks(asked[-1]) else asked
+            if not any(asks(x) and x["text"] == q for x in asked):
                 continue
             record = session.records[rows[i]["at"] - 1]
             cmd = record["command"]
