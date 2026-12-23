@@ -68,6 +68,10 @@ BUILDING = {"gate", "hall", "mislead", "stairs", "room314", "trap",
             "ritual", "slip1", "slip2", "unplug", "light", "Ω"}
 
 
+# 已经把 868 的真相跟 27 说过了
+TOLD_27 = ("last_27", "last_vague_27", "habit_27", "habit_vague_27", "xiaolin_27")
+
+
 class Room:
     def __init__(self, sid):
         self.lock = asyncio.Lock()
@@ -343,6 +347,13 @@ class Room:
             *(farewell(a) for a in self.outcome()["broken"])
         )
 
+    def gray(self, intent):
+        return next(
+            x.text
+            for x in self.session.script.beats["negotiate"].examples
+            if x.channel == "composer" and x.intent == intent
+        )
+
     def view(self):
         stage = self.session.stage()
         if stage["node"] in ("stay1", "stay2", "stay3", "automatic"):
@@ -355,6 +366,12 @@ class Room:
             if count:
                 stage["motion"] = dict(name="tablemate_evasion_3tier", tier=count)
         node = stage["node"]
+        if stage["act"] == "IV":
+            w = self.session.state
+            told = any(w.counts.get(k) for k in TOLD_27)
+            shield = w.values["v868"] and w.values["state27"] == "open" and not told
+            # 网页是叠着更新的，收起时也要明说
+            stage["warn27"] = self.gray("warn27") if shield else ""
         tables = self.session.script.tables
         if node in BUILDING:
             stage["reverse_sense"] = "mislead" in self.session.state.visited

@@ -166,7 +166,7 @@ async def play(current, req, *, target="", task=""):
             req = req.model_copy(update={"channel": "tablemate", "paid": False})
             target = task = ""
         current.followups.clear()
-        current.wipe = False
+        current.wipe, current.pressed = False, False
         before = set(current.called)
         asked, ticket = time.monotonic(), current.ticket
         post_events = []
@@ -187,6 +187,8 @@ async def play(current, req, *, target="", task=""):
             )
         if current.wipe:
             response["wipe"] = True
+        if current.pressed:
+            response["gray"] = current.gray("pressed")
         s = current.session
         if (
             req.channel == "qbox"
@@ -428,6 +430,11 @@ async def handle(current, req, *, target="", task="", post_events):
         if selected not in ("probe", "anger"):
             selected = "probe" if "probe" in events else ""
         task = "他在公屏上说破了你是什么。你刚把他那句删了，别复述，也别承认。反问他，或者黏人地留他。"
+    if channel == "public" and stage["act"] == "IV":
+        # 逼得狠，或者问过一回还要问：灰字出来劝他停
+        current.pressed = selected == "anger" or (
+            selected == "probe" and bool(s.state.counts.get("probe"))
+        )
     cooldown = box and result.get("attack")
     if box:
         selected = rec.resolve_replay(text, selected)

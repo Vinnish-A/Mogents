@@ -396,3 +396,33 @@ def test_every_borrowed_line_has_a_name():
     s = script()
     missing = [k for k, b in s.beats.items() for x in b.examples if x.actor == "死号借用" and k not in s.tables["borrowed"]]
     assert not missing
+
+
+def test_pressing_her_brings_out_the_gray_line(room, monkeypatch):
+    from .test_reasoning_player import before
+
+    r = before("negotiate")
+
+    def heard(choice):
+        monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice=choice)))
+
+    heard("probe")
+    assert "gray" not in send(r, "原主播去哪了")
+    assert send(r, "原主播到底去哪了")["gray"] == "别再问这个了，她好像不舒服"
+    heard("none")
+    assert "gray" not in send(r, "今天写到第几题了")
+    heard("anger")
+    assert send(r, "第0天就是你占了她的位置，说啊")["gray"]
+
+
+def test_gray_line_shields_27_until_he_is_told(room):
+    from .test_reasoning_player import before
+
+    r = before("negotiate")
+    w = r.session.state
+    w.values["v868"] = 0
+    assert r.view()["warn27"] == ""
+    w.values["v868"] = 1
+    assert r.view()["warn27"] == "算了，他好不容易才缓过来"
+    w.counts["last_27"] = 1
+    assert r.view()["warn27"] == ""
