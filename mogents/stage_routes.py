@@ -338,6 +338,7 @@ class Sync(SessionRequest):
     seed: int | None = None
     exited_actors: list[str] | None = None
     qbox_solution_not_asked: bool = True
+    pen_named: bool = False
 
 
 def state(current):
@@ -360,6 +361,8 @@ async def sync(req: Sync):
     async with locked(req.sid) as current:
         if req.seed and not current.session.records:
             current.session = Session(script(), req.seed)
+        if req.pen_named:
+            report(current, "pen_named", secrets.token_hex(10))
         if req.exited_actors is not None:
             for actor in rules.departures(
                 current.session,

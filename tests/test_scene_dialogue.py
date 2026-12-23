@@ -1,6 +1,7 @@
 import json
 
-from mogents.monet_contract import room as current
+from monet import Session
+from mogents.monet_contract import jump_graph, room as current, script
 from .conftest import speech
 from .test_language_audit import prepare
 from .test_turns import BASE, SID, submit
@@ -158,3 +159,21 @@ def test_personal_cards_and_private_roles(room):
     assert speaker_issue("芝士焗饭", "dm:芝士焗饭", "你先别出门", "你先别出门")
     assert speaker_issue("芝士焗饭", "dm:芝士焗饭", "那天呢", "第868天我还没来")
     assert speaker_issue("寞寞", "public", "小林什么时候走的，哪天？", "不记得了")
+
+
+def test_pen_given_name_returns_in_the_ledger(room):
+    client, _ = room
+    line = "名字还是我帮你起的呢"
+    for named in (False, True):
+        r = current(SID)
+        r.session = Session(script(), 7)
+        sync = dict(sid=SID, seed=7)
+        assert client.post(BASE + "session-state", json=sync).json()["ok"]
+        if named:
+            client.post(BASE + "session-state", json=dict(sid=SID, pen_named=True))
+        for command in jump_graph()["witnesses"]["memory"]:
+            r.session.apply(command)
+        view = client.get(BASE + "story/" + SID).json()
+        assert view["node"] == "memory"
+        assert (view["named"] == line) == named
+        assert (line in [x["text"] for x in view["lines"]]) == named

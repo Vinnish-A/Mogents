@@ -390,6 +390,8 @@ class Room:
                 if x.intent == "forgive"
             )
             stage["post"] = [tables["posts"]["forgive"], answer]
+        if node == "memory":
+            stage["named"] = rules.pen_named(self.session)
         if node == "shadow":
             stage["clip"] = tables["vod"]["868:end"]
         if node == "screenshot":
