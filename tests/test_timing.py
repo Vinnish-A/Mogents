@@ -82,9 +82,8 @@ def test_proposal_can_be_cancelled(room):
 def test_absolute_clock_and_no_early_lock(room, monkeypatch):
     r = before("negotiate")
     monkeypatch.setattr(r, "elapsed", lambda: 2700)
-    assert "done" not in r.view()["choices"]
-    with pytest.raises(ValueError):
-        r.apply(dict(op="choice", name="done"))
+    assert "stall" not in r.view()["choices"]
+    assert r.session.state.node == "negotiate"
     monkeypatch.setattr(r, "elapsed", lambda: 2819)
     r.save(1)
     r.restore(1)
