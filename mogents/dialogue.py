@@ -164,6 +164,22 @@ def stray_pen(line):
     return "你没见过谁那儿有过旧笔，别说小林他们桌上、手里留着笔，也别猜笔是他们的。" if STRAY_PEN.search(line) else ""
 
 
+PEN_MINE = re.compile("(?<!不)(?:是|就是|当然是)我(?:自己)?的|我的笔")
+PEN_NOT_MINE = re.compile("不是我(?:自己)?的")
+
+
+def pen_claim(line, text):
+    """旧笔不是她的，这是全剧的根。当众认过又反口，玩家推对了也白推。"""
+    return "那支旧笔不是你的，你也从没说过是。" if "笔" in text + line and PEN_MINE.search(line) else ""
+
+
+def owned_up(actor, channel, ctx, text, line):
+    """她在公屏上亲口说笔不是她的：全屋都看见了，跟提问箱里的回答一样算数。"""
+    if actor != "寞寞" or channel != "public" or "笔" not in text + line or not PEN_NOT_MINE.search(line):
+        return None
+    return next((i for i, x in enumerate(ctx["examples"]) if x["qa"] == "old_pen"), None)
+
+
 def context_issue(line, evidence, intent, pending_throw=False):
     if pending_throw and re.search(
         "扔(?:出去|掉|完)?了|笔.{0,4}(?:滚|落)|接住|归谁|就是谁的", line
@@ -220,8 +236,10 @@ def context_issue(line, evidence, intent, pending_throw=False):
 
 
 def speaker_issue(actor, channel, text, line):
-    if actor == "夜航" and len(line) > 32:
-        return "只说一句简短完整的话，不打标点。"
+    if actor == "夜航" and (line.count("\n") > 3 or max(map(len, line.split("\n"))) > 16):
+        return "太长了。拆成两三个短句，中间空一格，不打标点。"
+    if actor in rules.RESIDENTS and channel.startswith("dm:") and len(core(line)) < 2 and line != "嗯" and len(text) > 10:
+        return "他跟你说了这么多，别只回一个字。"
     if actor in ("寞寞", "提问箱") and re.search(
         r"(?:我(?:也|以前|当年|那次|有次|曾经|曾){0,3}考(?:砸|挂|得不好|上了|过了)|^考砸过)", line
     ):
@@ -798,7 +816,10 @@ async def speak(
         if actor != "寞寞" or node in session.script.tables["no_reaction"]:
             react = "none"
         if record:
-            display(session, ctx, line, p["index"], example["facts"] if example else [])
+            index, facts = p["index"], example["facts"] if example else []
+            if index is None and (index := owned_up(actor, channel, ctx, text, line)) is not None:
+                facts = ctx["examples"][index]["facts"]
+            display(session, ctx, line, index, facts)
             if memory and not evidence and not reviewed:
                 current.memory[memory_key] = (current.memory.get(memory_key, []) + [memory])[-5:]
         return dict(line=line, react=react, action=action, memory=memory)
@@ -855,6 +876,8 @@ async def speak(
                 issue = grounding.conflict(actor, basis, line)
             if not issue and actor in rules.RESIDENTS and session.stage()["act"] == "IV":
                 issue = stray_pen(line)
+            if not issue and actor in ("寞寞", "提问箱") and session.stage()["act"] == "IV":
+                issue = pen_claim(line, text)
             if issue:
                 reason = "validation"
                 data["重写"] = dict(上次=line, 原因=issue)

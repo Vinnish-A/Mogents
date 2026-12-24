@@ -298,6 +298,7 @@ async def jested(current, req, kind, who, selected):
                    rung=0 if kind == "看笑话" else rung, failure=failure or None, extra_lines=extra)
 
 
+WHOSE = re.compile("笔[^，。！？?]{0,10}(?:谁|你的|哪来)|谁的?[^，。！？?]{0,4}笔")
 WHEN = re.compile("怎么.{0,8}(?:知道|通知|告诉|联系|说|约)|什么时候|啥时候|几时|何时|信号|暗号|口令|说一声|喊一声")
 EXPOSES = re.compile("27[^。！？!?]{0,12}(?:私聊|私下|小林|868|查|截图|截到|画面不|画面跟|画面和|喝水|告诉我|跟我说|对过|回放)|(?:私聊|私下|截图|小林)[^。！？!?]{0,8}27")
 MOVED = (
@@ -615,16 +616,19 @@ async def handle(current, req, *, target="", task="", post_events):
             intent = selected
         elif selected in events:
             event = selected
-    if private and stage["act"] == "IV" and req.forwarded_qbox is None and not (proposal or wait_kind or intent) and event in (
-        "", "told_pen_" + actor
+    if private and stage["act"] == "IV" and req.forwarded_qbox is None and not (proposal or intent) and (
+        wait_kind in ("", "appeal") and event in ("", "told_pen_" + actor)
     ):
         if found := rec.on_the_box(s, actor, text, events):
             event, proof = rec.evidence(s, req, events, found)
             selected = found
+            wait_kind = waiting = ""  # 证据和求他帮忙写在一句里，先认证据
     callouts = []
     if stage["act"] == "IV" and not ordered:
         if channel in ("qbox", "public"):
             for who in result.get("names", []):
+                if box and not rec.ABOUT[who].search(text):
+                    continue
                 if channel == "public":
                     callouts.append(who)
                     if who == "27" and result.get("comfort"):
@@ -950,12 +954,19 @@ async def handle(current, req, *, target="", task="", post_events):
         if req.forwarded_qbox:
             source = "新人把提问箱的原件转给了你。"
         elif selected.startswith("qa:"):
-            source = "你刚按他说的翻到了提问箱里的原话。"
+            source = (
+                "寞寞刚在公屏当众认了笔不是她的，你自己也看见了。"
+                if any(x.channel == "public" and x.text == proof["content"] for x in s.script.beats["negotiate"].examples)
+                else "你刚按他说的翻到了提问箱里的原话。"
+            )
         else:
             source = "你刚按他说的去翻了回放。只有回放能证明的部分才算数。"
         task = source + "你们隔着屏幕私聊。这一条你信了。" + MOVED
     elif private and stage["act"] == "IV" and event and (s.script.events[event].points > 0 or event.startswith("told_pen_")):
         task = ("他说旧笔在他那边。" if event.startswith("told_pen_") else "他这话说到点子上了，你信了几分。") + MOVED
+    whose = channel == "public" and s.state.node == "negotiate" and not ordered and WHOSE.search(text)
+    if whose:
+        task = "他当众问那支旧笔是不是你的。你认一句笔不是你的，别的叫他去提问箱问你。"
     if private and s.state.node == "negotiate":
         if task or intent or action or proof or event:
             current.stuck.pop(actor, None)
@@ -993,7 +1004,7 @@ async def handle(current, req, *, target="", task="", post_events):
         # Evidence that counted always gets an answer.
         fallback=s.script.tables["evidence_ack"][
             "qa" if req.forwarded_qbox or selected.startswith("qa:") else "vod"
-        ] if proof else "",
+        ] if proof else "笔不是我的\n别的你去提问箱问我" if whose else "",
     )
     if intent in ("help", "quote", "night_greeting"):
         intent = ""

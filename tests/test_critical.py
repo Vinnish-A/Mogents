@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from mogents import critical, turns
+from mogents import critical, dialogue, turns
 from mogents.monet_contract import Room
 from .test_language_audit import prepare
 
@@ -516,3 +516,31 @@ def test_the_page_is_told_when_no_one_else_is_coming(room):
     assert r.view()["soon"] > 0
     r.reached.update(critical.rules.RESIDENTS)
     assert r.view()["soon"] is None
+
+
+def test_her_public_admission_counts_like_the_box(room, monkeypatch):
+    r = Room("owned")
+    prepare(r, "negotiate")
+    monkeypatch.setattr(dialogue, "ask", AsyncMock(return_value=dict(line="不是我的呀", react="none", memory="")))
+    asyncio.run(dialogue.speak(r, "寞寞", "public", message="寞寞，你手里那支笔是谁的"))
+    assert "old_pen" in r.session.state.qa
+    text = "她自己认了笔不是她的，你愿不愿意帮我"
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="appeal_27")))
+    assert send(r, text, "dm:27")["decision"] == "old_pen_27"
+
+
+def test_she_never_takes_the_pen_back():
+    assert dialogue.pen_claim("嗯，是我的。刚才说不是，是怕你问起来没完", "在吗，这支笔是你的对不对")
+    assert not dialogue.pen_claim("不是我的，刚才说过了", "这支笔是你的吗")
+    assert not dialogue.pen_claim("是我的杯子呀", "那杯可可是谁的")
+
+
+def test_a_question_about_someone_else_blames_nobody(room, monkeypatch):
+    r = Room("blamed")
+    prepare(r, "negotiate")
+    turns.report(r, "dark_done", "g1")
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="none", names=["小满"])))
+    send(r, "第一天坐在这把椅子上的人是谁", "qbox")
+    assert not r.session.state.counts.get("asked_小满")
+    send(r, "考研的那位还好吗", "qbox")
+    assert r.session.state.counts.get("asked_小满")
