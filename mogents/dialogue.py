@@ -15,7 +15,7 @@ from . import grounding, usage
 from .config import load_llm_config
 from .corpus_hook import PROFANITY
 from .llm_client import MinimalLLMClient
-from .monet_contract import context, display, knowledge, rules, world
+from .monet_contract import context, display, knowledge, rules, timing, world
 from .questions import hide_solution, leaks_solution
 from .voice import speech_prompt
 
@@ -218,7 +218,7 @@ def speaker_issue(actor, channel, text, line):
     if actor == "芝士焗饭" and re.search(
         r"(?:从|打)?(?:开播)?第一天(?:起|开始)?就?(?:来|在)|开播(?:那天)?就在|来了?(?:两|三)年", line
     ):
-        return "你是第988天才来的，到今晚四十多天。"
+        return "你是第988天才来的，到今天四十多天。"
     if (
         actor in ("寞寞", "提问箱")
         and "小林" in text
@@ -360,12 +360,18 @@ def heard(rows):
     return out[-12:]
 
 
-def daypart(hour, dark):
-    """The room runs on the player's clock: the page shows his local time and lights
-    the room for day or night by it."""
-    names = ((5, "凌晨"), (7, "清晨"), (11, "上午"), (13, "中午"), (17, "下午"), (19, "傍晚"), (24, "晚上"))
-    name = next(n for h, n in names if hour < h)
-    return f"{name}{hour % 12 or 12}点多，" + ("天已经黑了" if dark else "天还亮着")
+def daypart(dark):
+    """What she sees outside her window. The sky follows the story (0 a dull yellow
+    afternoon, 1 night), never the player's clock, so nobody here knows the hour."""
+    if dark <= 0.1:
+        now = "傍晚，外面是夕阳，天还没黑"
+    elif dark < 0.5:
+        now = "傍晚，外面正一点点暗下来"
+    elif dark < 1:
+        now = "傍晚，天都快黑了"
+    else:
+        now = "晚上，外面已经全黑了"
+    return now + "。有人问几点，看看窗外随口答，不报数字"
 
 
 def conversation_for(history, actor):
@@ -528,8 +534,8 @@ def prepare(
         data["私下"] = "你跟他私下也说过话。那些话公屏上的人看不到，你在公屏不提、不暗示，也不否认有过。"
     if current.dates and actor in ("寞寞", "提问箱"):
         data["哪天是几号"] = {f"第{n}天": d for n, d in current.dates.items()}
-    if current.hour is not None:
-        data["现在"] = daypart(current.hour, current.dark)
+    if current.dark is not None:
+        data["现在"] = daypart(current.dark)
     data["玩家这句是什么"] = understood or dict(
         意图=meaning.get(decision or intent, decision or intent or "交谈")
     )
@@ -733,6 +739,9 @@ async def speak(
     session = current.session
     node = session.state.node
     keep = split and (channel == "public" or channel.startswith("dm:"))
+    if actor == "寞寞" and channel == "public" and node in timing.ABSENT:
+        current.draft = None  # 她人在门外，公屏上一个字不打
+        return dict(line="", react="none", action=action, memory="", silent=True)
     p = prepare(
         current, actor, channel, intent=intent, task=task, action=action,
         evidence=evidence, recollection=recollection, decision=decision, message=message, understood=understood,

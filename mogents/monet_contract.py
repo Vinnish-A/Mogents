@@ -86,8 +86,7 @@ class Room:
         self.feed = []  # the public feed as the page last showed it, see dialogue.heard
         self.paper = (3, 17)  # the set and question she is writing
         self.dates = {}  # day number -> date, as the page's calendar shows it
-        self.hour = None  # the player's local hour; the room runs on the player's clock
-        self.dark = None  # whether the page lights the room for night
+        self.dark = None  # how dark it is outside her window: 0 the opening afternoon, 1 night
         self.cues = {}
         self.landed = None
         self.comforted27 = False
@@ -116,6 +115,7 @@ class Room:
         self.left_at = None
         self.greeted = ""  # 芝士还没问，他先说了是考研、期末还是来看看
         self.probe = ""
+        self.sound = dict(public=0, qbox=0)  # 那声叫，公屏上问过几次，箱子里答到第几步
         self.tainted = self.store.meta.with_name("asked-room").exists()
         self.reset_clock()
 
@@ -643,6 +643,7 @@ class Room:
             dict(
                 memory=self.memory,
                 probe=self.probe,
+                sound=self.sound,
                 digest=sha256(store.slot(slot).read_bytes()).hexdigest(),
                 landed=self.landed,
                 stall_at=self.stall_at,
@@ -694,6 +695,7 @@ class Room:
         self.answered = meta["answered"]
         self.early_questions = meta["early_questions"]
         self.greeted = meta.get("greeted", "")
+        self.sound = meta["sound"]
         for item in meta["pending"]:
             keep(self, **item)
         self.proposed_words = meta.get("proposed_words", {})

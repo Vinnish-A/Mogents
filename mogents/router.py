@@ -79,7 +79,7 @@ class Turn(BaseModel):
     stage_step: dict = {}
     search: bool = False
     recent: list[dict] = []
-    clock: dict = {}
+    dark: float | None = None
     dates: dict[str, str] = {}
     paper: tuple[int, int] = (3, 17)
 
@@ -122,9 +122,8 @@ async def turn(req: Turn):
     async with stage_routes.locked(req.sid) as current:
         if req.recent:
             current.feed = dialogue.heard(req.recent)
-        if isinstance(req.clock.get("hour"), int) and 0 <= req.clock["hour"] < 24:
-            current.hour = req.clock["hour"]
-            current.dark = req.clock.get("light") != "day"
+        if req.dark is not None:
+            current.dark = req.dark
         if req.kind in ("crowd", "callback"):
             return await side_turn(current, req)
         target = req.to if req.to in script().actors and req.to != "寞寞" else ""

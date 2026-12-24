@@ -1,4 +1,4 @@
-"""Public speech: the page's feed and clock, private material kept apart, residents
+"""Public speech: the page's feed and sky, private material kept apart, residents
 volunteering between turns."""
 
 import asyncio
@@ -12,21 +12,21 @@ from .conftest import speech
 from .test_language_audit import prepare
 
 
-def test_feed_and_clock_reach_the_speaker(room):
+def test_feed_and_sky_reach_the_speaker(room):
     game = Room("feed")
     prepare(game, "delivery")
     game.feed = dialogue.heard(
         [
-            dict(user="芝士焗饭", text="还真到了，手机静音了...两个未接来电"),
+            dict(user="芝士焗饭", text="已经到了，手机静音了...两个未接来电"),
             dict(user="青枣", text="芝士外卖别退啊", self=True),
             dict(user="寞寞", text="可可凉了", her=True),
         ]
     )
-    game.hour, game.dark = 17, True
+    game.dark = 0.0
     data = dialogue.prepare(game, "寞寞", "public", message="芝士外卖别退啊")["data"]
-    assert data["公屏最近"][0] == dict(发言人="芝士焗饭", 内容="还真到了，手机静音了...两个未接来电")
+    assert data["公屏最近"][0] == dict(发言人="芝士焗饭", 内容="已经到了，手机静音了...两个未接来电")
     assert data["公屏最近"][1]["发言人"] == "玩家"
-    assert data["现在"] == "傍晚5点多，天已经黑了"
+    assert data["现在"].startswith("傍晚，外面是夕阳")
 
 
 def test_dms_stay_apart_on_the_public_feed(room):

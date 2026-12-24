@@ -81,6 +81,14 @@ async def classify(data, *, room=None, speaker="", timeout=10):
     return await dialogue.ask(system, data, timeout=timeout)
 
 
+def rang(room):
+    """最后变成尖叫的那个鸡叫视频放过没有。它在第一次休息铃之后才放。"""
+    s = room.session
+    if s.state.node == "rooster":
+        return room.view()["not_before"] == 0
+    return "rooster" in s.state.visited
+
+
 def present(room):
     """Residents still in the room who could pick up a line on the public feed."""
     s = room.session
@@ -134,11 +142,15 @@ async def decide(room, actor, channel, text, events, *, paid=False):
             )
             if stage["act"] == "I":
                 allowed.update(timing.REPLAYS)
+            if rang(room):
+                allowed.add("last_sound")
+                if stage["act"] == "I":
+                    allowed |= {"sound", "startled"}
             add("box", allowed | {"zero"})
             info["上次追问"] = room.probe
             info["附加字段"] = PROMPTS["附加字段"]
         if channel == "public":
-            add("public", set(events) | {"quote"})
+            add("public", set(events) | {"quote"} | ({"ask_sound", "scared"} if stage["act"] == "I" and rang(room) else set()))
             if "offence" in options:
                 options["casual"] = PROMPTS["casual"]
                 options["concern"] = PROMPTS["concern"]
@@ -191,8 +203,11 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         if channel in ("public", "qbox") and stage["act"] == "IV":
             info["附加人物"] = True
         info["常驻"] = list(rules.RESIDENTS)
-    if channel == "public" and not paid and stage["act"] == "I":
-        add("signal", {"propose_signal"})
+    if channel in ("public", "qbox") and not paid and stage["act"] == "I":
+        if channel == "public":
+            add("signal", {"propose_signal"})
+        if rang(room):
+            info["不久前"] = PROMPTS["怪叫"]
     if not options or not text:
         return {}
     history = [

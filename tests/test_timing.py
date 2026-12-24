@@ -77,7 +77,7 @@ def test_early_forward_only_consumed_after_answer(room):
 
 def test_old_post_is_genuine_but_never_evidence(room):
     r = before("negotiate")
-    post = dict(q="868天之后他还会来吗", a="一直都在")
+    post = dict(q="第868天以后他还来吗", a="一直都在")
     points = dict(r.session.state.values)
     assert send(r, "转发", "dm:27", forwarded_qbox=post)["decision"] == "unverified"
     out = send(r, "转发", "dm:27", forwarded_qbox=post, forwarded_post=True)

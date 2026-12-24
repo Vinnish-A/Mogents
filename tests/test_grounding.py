@@ -49,7 +49,7 @@ def test_timeline_and_deleted_dm_are_different_sources(room, monkeypatch):
     model.chat.assert_not_called()
     plan = dialogue.prepare(r, "27", "dm:27", message=text)["data"]["本轮依据"]
     assert ["3:47:21", "弹幕", "27", "小林别关页面"] in plan["回放原文"]
-    assert ["3:47:25", "评论", "小满", "小林后来真没来过"] in plan["回放原文"]
+    assert ["3:47:25", "评论", "小满", "小林后来真的没再来过"] in plan["回放原文"]
     assert "314" not in str(plan)
     assert r.session.state.counts["last_27"] == 1
 
@@ -122,7 +122,7 @@ def test_locked_timeline_and_no_cross_channel_history(room):
     text = "去看第868天3:47:25的评论"
     for actor, channel in (("小满", "dm:小满"), ("27", "public"), ("提问箱", "qbox")):
         data = dialogue.prepare(r, actor, channel, message=text)["data"]
-        assert "小林后来真没来过" not in str(data)
+        assert "小林后来真的没再来过" not in str(data)
         assert "小林别关页面" not in str(data)
     assert "回放原文" not in dialogue.prepare(unlocked(), "27", "public", message=text)[
         "data"
@@ -242,7 +242,7 @@ def test_attendance_does_not_imply_access(room, loaded):
 def test_authenticated_comment_in_either_word_order(room, query):
     r = unlocked()
     reply = send(r, query, "dm:小满")["reply"]
-    assert reply == ["那条评论是我留的。我写的是“小林后来真没来过”。"]
+    assert reply == ["那条评论是我留的。我写的是“小林后来真的没再来过”。"]
     room[1].chat.assert_not_called()
 
 

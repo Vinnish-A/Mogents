@@ -222,6 +222,32 @@ async def play(current, req, *, target="", task=""):
     return current.replies[key]
 
 
+async def about_the_sound(current, req, selected, line, text, understood, answer):
+    """鸡叫视频最后那声尖叫。公屏上她和别人都不接，只有芝士叫他去投提问箱；
+    他投了，她才含糊地答：哪一声 → 你也听见啦 → 已经没有了。"""
+    said, asked = current.session.script.tables["sound"], current.sound
+    report(current, "", req.message_id, line)
+    if selected == "ask_sound":
+        who, first = "芝士焗饭", not asked["public"]
+        asked["public"] += 1
+        if first:
+            words = said["public"]
+            current.session.apply(None, dict(actor=who, channel="public", text=words))
+        else:
+            words = (await d.speak(current, who, "public", message=text, understood=understood,
+                                   task=said["again"], decision="chat", fallback=said["public"]))["line"]
+        return outcome(current, [], selected, speaker=who, viewers=[dict(name=who, text=words)])
+    if selected == "startled":
+        return await answer(selected, said["startled"])
+    step = max(asked["qbox"], selected == "last_sound")
+    asked["qbox"] = step + 1
+    if step < 3:
+        words = said[("which", "heard", "gone")[step]]
+        current.session.apply(None, dict(actor="提问箱", channel="qbox", text=words))
+        return outcome(current, [words], selected)
+    return await answer(selected, said["over"], fallback=said["gone"])
+
+
 async def handle(current, req, *, target="", task="", post_events):
     s = current.session
     current.draft = None
@@ -399,6 +425,11 @@ async def handle(current, req, *, target="", task="", post_events):
             or (actor == "27" and s.state.values.get("split"))
         ):
             return outcome(current, [], "offline")
+    if selected == "scared":  # 吓着了的话，谁也不接
+        report(current, "", req.message_id, line)
+        return outcome(current, [], selected, silent=True)
+    if selected in ("ask_sound", "sound", "last_sound", "startled"):
+        return await about_the_sound(current, req, selected, line, text, understood, answer)
     topic = selected.split("_")[0] if selected in critical.OPTIONS["privacy"] else ""
     truth = channel == "public" and result.get("truth") and not (ordered or literal)
     if box and result.get("seen") and stage["act"] != "I":
