@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from mogents import dialogue, jest, router, turns
-from mogents.monet_contract import Room, timing
+from mogents.monet_contract import Room, rules, timing
 
 from .conftest import speech
 from .test_language_audit import prepare
@@ -78,7 +78,7 @@ def test_the_third_rung_starts_from_what_he_did(room):
     r, model = Room("third"), room[1]
     chatter = [dict(发言人="玩家", 内容="建模不错"), dict(发言人="寞寞", 内容="你捏过几个")]
     now = dict(发言人="玩家", 内容="这都是剧本吧")
-    r.jests = [dict(at=0, t=r.elapsed() - 5, he="建模不错", you="你捏过几个", fact="away")]
+    r.jests = [dict(at=0, t=r.elapsed() - 5, he="建模不错", you="你捏过几个", fact="away", out=0)]
     r.feed = [*chatter, now]
     seen = jest.Seen(cuts=1, dropped="我不敢说了", away=20)
     facts = jest.so_far(r, "这都是剧本吧", seen)
@@ -95,8 +95,22 @@ def test_the_third_rung_starts_from_what_he_did(room):
     model_says(model, "你可真有意思", "剧本是你说的 建模也是你说的", "建模夸完还夸剧本 怎么还不走", pick=1)
     line, fact, _ = asyncio.run(jest.answer(r, 3, "这都是剧本吧", jest.Seen()))
     assert (line, fact) == ("建模夸完还夸剧本 怎么还不走", "gap")
-    r.jests.append(dict(at=1, t=r.elapsed(), he="特效五毛", you=line, fact="gap"))
+    r.jests.append(dict(at=1, t=r.elapsed(), he="特效五毛", you=line, fact="gap", out=0))
     assert asyncio.run(jest.answer(r, 3, "这都是剧本吧", jest.Seen()))[1] == "before"
+
+
+def test_coming_back_after_being_thrown_out(room):
+    """回来头一句拆的是他自己又跑回来；她和他说话时也认得是他。"""
+    r, model = Room("back"), room[1]
+    prepare(r, "delivery")
+    r.jests = [dict(at=0, t=r.elapsed() - 50, he="建模不错", you="你捏过几个", fact="away", out=0)]
+    r.feed = [dict(发言人="玩家", 内容="建模不错"), dict(发言人="玩家", 内容="就是剧本")]
+    r.session.state.kicks["offence"] = 1
+    facts = jest.so_far(r, "就是剧本", jest.Seen())
+    assert set(facts) == {"back"} and "重新进入" in facts["back"]
+    assert "这个新人" in rules.speech_context(r.session, "寞寞", "public")
+    r.jests.append(dict(at=1, t=r.elapsed(), he="就是剧本", you="又来了", fact="back", out=1))
+    assert "back" not in jest.so_far(r, "又是剧本", jest.Seen())
 
 
 def test_the_fourth_rung_does_not_wait_for_the_bell(room):

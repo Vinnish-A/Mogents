@@ -70,14 +70,18 @@ def witnessed(seen):
 def so_far(room, text, seen):
     """What he has been doing tonight up to this line, by kind, in the order he did it."""
     out = {}
-    if room.jests:
-        last = room.jests[-1]["he"]
-        since = []
-        for x in reversed(room.feed[:-1]):
-            if x["发言人"] == "玩家":
-                break
-            since.append(x["发言人"])
-        nobody = "" if set(since) - {"寞寞"} else "，观众里没有一个人接"
+    last = room.jests[-1]["he"] if room.jests else ""
+    since, before = [], ""
+    for x in reversed(room.feed[:-1]):
+        if x["发言人"] == "玩家":
+            before = x["内容"]
+            break
+        since.append(x["发言人"])
+    if times_out(room) > max((x["out"] for x in room.jests), default=0):
+        return dict(back=f"他被你请出了直播间，自己又点了重新进入，回来又冲你来了一句“{text}”")
+    if last and before == last:
+        told = any(x["fact"] == "alone" for x in room.jests)
+        nobody = "" if told or set(since) - {"寞寞"} else "，观众里没有一个人接"
         if (gap := round(room.elapsed() - room.jests[-1]["t"])) >= 30:
             out["gap"] = f"他说完“{last}”{nobody}，隔了{gap}秒，又来了一句“{text}”"
         elif nobody:
@@ -89,6 +93,10 @@ def so_far(room, text, seen):
     if seen.cuts > 1 and not seen.dropped:
         out["cuts"] = f"他打“{text}”这句，来回删了{seen.cuts}遍才发出来"
     return out
+
+
+def times_out(room):
+    return sum(room.session.state.kicks.values())
 
 
 def clumsy(line, said, text, rung, words):
@@ -106,6 +114,8 @@ def clumsy(line, said, text, rung, words):
         return "别说穿，只把他做的那件事摆出来。"
     if rung == 3 and "隔了" in words and "刚" in line:
         return "他隔了好一会儿才说这句，别说成刚刚。"
+    if rung == 3 and "隔了" in words and re.search("憋|(打|敲|写|想)了", line):
+        return "他是隔了这么久才又开口，不是这句打了这么久。"
     his = [x for part in re.findall("“(.+?)”", words) for x in part.split()]
     if rung == 3 and not any(x[i : i + 2] in line for x in his for i in range(max(1, len(x) - 1))):
         return "他认不出你说的是哪件事，把他话里的词带上。"
@@ -145,17 +155,18 @@ async def answer(room, rung, text, seen):
     if memes := known_memes(text):
         data["可能用到的梗"] = memes
     fact = words = ""
+    used = {x["fact"] for x in room.jests}
     if rung == 2:
         if not (facts := witnessed(seen)):
             return "", "", ""
-        fact, words = next(iter(facts.items()))
+        # 换一处说：没人接他，一晚上说一次就够
+        fact, words = next((x for x in facts.items() if x[0] not in used), next(iter(facts.items())))
         data["你看见的"] = hide_solution(words, *codes)
     elif rung == 3:
         facts = so_far(room, text, seen)
-        used = {x["fact"] for x in room.jests}
         # 前后两句连着看总是有的，留到没有别的事可说时用
-        plain = ("before", f"他刚说完“{room.jests[-1]['he']}”，接着又换成“{text}”")
-        fact, words = random.choice([x for x in facts.items() if x[0] not in used] or [plain])
+        fresh = [x for x in facts.items() if x[0] not in used]
+        fact, words = random.choice(fresh or [("before", f"他刚说完“{room.jests[-1]['he']}”，接着又换成“{text}”")])
         data["他刚做的事"] = hide_solution(words, *codes)
         data["旁人会笑他"] = random.choice(style["3:" + fact].split("\n"))
     data["观众的话"] = hide_solution(text, *codes)

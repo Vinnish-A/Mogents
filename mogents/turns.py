@@ -293,7 +293,7 @@ async def jested(current, req, kind, who, selected):
     elif rung == before:
         rung = 0
     said, fact, failure = await jest.answer(current, rung, line["text"], req.seen)
-    current.jests.append(dict(at=at, t=current.elapsed(), he=line["text"], you=said, fact=fact))
+    current.jests.append(dict(at=at, t=current.elapsed(), he=line["text"], you=said, fact=fact, out=jest.times_out(current)))
     return outcome(current, [said] if said else [], event or "chat", silent=not said, speaker="寞寞",
                    rung=0 if kind == "看笑话" else rung, failure=failure or None, extra_lines=extra)
 
