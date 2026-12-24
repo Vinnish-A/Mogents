@@ -275,7 +275,6 @@ def test_normal_ending_requires_time_and_a_bound_receipt(room):
     choose("caught")
     assert game.view()["node"] == "dead"
     assert client.post(story + "/retry").json()["node"] == "stairs"
-    assert not game.view()["reverse_sense"]
     assert game.store.started == started
     # Simulate a long game in this test's private temporary Store.
     game.store.write(game.store.meta, dict(started=time.time_ns() - 1801 * 10**9))
@@ -518,43 +517,6 @@ def test_lookup_reads_current_box_and_respects_recipient(room, monkeypatch):
     assert "bind_27" not in s.stage()["choices"]
     model.chat.return_value = speech("她说那笔不是她的？")
     assert submit(client, text, "dm:小满")["decision"] == "old_pen_小满"
-
-
-def test_reverse_senses_follow_shortcut_across_save_and_wrong_code(room):
-    from .test_reasoning_player import before
-    from mogents.turns import report
-
-    game = before("visitor")
-    s = game.session
-
-    def settle():
-        s.apply(dict(op="action_settled", name=s.stage()["active"][1]))
-
-    def choose(name):
-        s.apply(dict(op="choice", name=name))
-
-    for event in ("ask_412", "ask_868", "ask_655", "ask_hidden"):
-        assert report(game, event, event)
-    for _ in range(4):
-        settle()
-    choose("honest")
-    settle()
-    s.apply(dict(op="timeout", elapsed=900))
-    for _ in range(4):
-        settle()
-    choose("throw_pen")
-    settle()
-    choose("drag")
-    settle()
-    settle()
-    choose("wrong")
-    choose("code")
-    settle()
-    assert s.state.node == "mislead"
-    settle()
-    assert game.view()["reverse_sense"]
-    game.save(1)
-    assert game.restore(1)["reverse_sense"]
 
 
 def test_slow_model_does_not_spend_the_players_clock(room, monkeypatch):

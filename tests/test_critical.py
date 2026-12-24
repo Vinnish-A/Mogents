@@ -183,22 +183,30 @@ def test_refusal_at_any_round(room, monkeypatch, round_no):
     )
 
 
-@pytest.mark.parametrize(
-    "kind,target", [("throw_pen", "笔"), ("throw_object", "笔筒"), ("unknown", "")]
-)
-def test_tap(room, monkeypatch, kind, target):
+@pytest.mark.parametrize("text,channel", [("把笔扔过来", "public"), ("脱衣服", "public"), ("sip", "perk"), ("", "perk")])
+def test_the_double_ignores_every_order(room, monkeypatch, text, channel):
     from .test_reasoning_player import before
 
-    r = before("tapping")
-    model = AsyncMock(return_value=dict(choice=kind, target=target))
-    if kind == "unknown":
-        model.side_effect = TimeoutError()
+    r = before("knock")
+    model = AsyncMock()
     monkeypatch.setattr(critical, "classify", model)
-    out = send(r, "把" + target + "扔过来", paid=True)
-    assert (out["tap_kind"], out["tap_target"]) == (kind, target)
-    assert bool(r.session.state.values["throw"]) == (kind == "throw_pen")
-    assert r.session.state.values["saved"]
-    model.assert_awaited_once()
+    out = send(r, text or "song", channel, paid=True)
+    assert out["decision"] == "unmoved" and out["motions_v2_plan"] is None
+    assert not out.get("notice") and not out["reply"]
+    assert r.session.state.node == "woken" and r.session.state.values["saved"]
+    assert "点播了" in r.session.dialogue[-1]["line"]["text"]
+    model.assert_not_awaited()
+
+
+@pytest.mark.parametrize("node", ["early_bell", "borrowed", "returned"])
+def test_an_order_before_he_is_back_still_counts(room, node):
+    from .test_reasoning_player import before
+
+    r = before(node)
+    send(r, "sip", "perk", paid=True)
+    while r.session.state.node in ("early_bell", "borrowed", "returned"):
+        r.apply(dict(op="action_settled", name=r.session.state.node))
+    assert r.session.state.node == "woken"
 
 
 @pytest.mark.parametrize(
@@ -242,7 +250,7 @@ def test_no_double_credit_for_shadow(room):
     assert r.session.state.node == "archive"
     cmds = r.session.script.summaries["IV"].proofs["all_firm"].commands
     for cmd in cmds[
-        next(i for i, c in enumerate(cmds) if c.get("elapsed") == 900) :
+        next(i for i, c in enumerate(cmds) if c.get("elapsed") == 1020) :
     ]:
         r.apply(cmd)
         if r.session.state.node == "negotiate":
@@ -274,7 +282,7 @@ def test_greeting_in_private(room):
 def test_uncertain_door_command_is_not_fatal(room, monkeypatch, directive, confidence):
     from .test_reasoning_player import before
 
-    r = before("tapping")
+    r = before("knock")
     monkeypatch.setattr(
         critical,
         "classify",
@@ -285,7 +293,7 @@ def test_uncertain_door_command_is_not_fatal(room, monkeypatch, directive, confi
         ),
     )
     send(r, "你问我要不要开门？", "dm:芝士焗饭")
-    assert r.session.state.node == "tapping"
+    assert r.session.state.node == "knock"
     assert "open_door" not in r.session.state.counts
 
 

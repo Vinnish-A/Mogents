@@ -701,7 +701,7 @@ async def review(data, line, timeout):
     # No draft, player memory, client feed, or other speakers' private channels.
     material = {k: data[k] for k in (
         "角色", "频道", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
-        "证据含义", "要表达的意思", "此刻", "掉笔那会儿", "门外", "原文引用",
+        "证据含义", "要表达的意思", "此刻", "掉笔那会儿", "今晚的事", "原文引用",
     ) if k in data}
     result = await ask(REVIEW, dict(material, 待发台词=line), timeout)
     issue = result["issue"]
@@ -813,8 +813,6 @@ async def speak(
                 memory = ""
             # Facts, promises and other people's secrets: these lines are never sent.
             issue = unusable(line, session, asked=text)
-            if not issue and decision == "throw_pen":
-                issue = context_issue(line, key, intent, True)
             if not issue and decision == "no_proof" and promises(line):
                 issue = "还没有立约。明确说现在不能答应，不能承诺收到暗号就退网。"
             if not issue and decision == "hesitate" and re.search(r"(?<![没不])(?:断网|关|退|断)了", line):

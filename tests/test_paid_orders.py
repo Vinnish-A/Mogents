@@ -25,7 +25,7 @@ def test_order_identity(text, clip):
         assert action_plan(req, act, "")["requested_action"]["id"] == clip
 
 
-def test_pen_stays_in_room_outside_tapping():
+def test_pen_stays_in_room():
     req = Step(sid="test", text="把笔扔出来", paid=True)
     assert action_plan(req, "I", "") is None
     assert (

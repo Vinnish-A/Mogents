@@ -46,7 +46,6 @@ async def main(label):
                 refuse="tablemate_kick",
                 bind_27="bind",
                 request="paid_action",
-                tapping="paid_action",
             ).get(target, target)
             return [
                 step,

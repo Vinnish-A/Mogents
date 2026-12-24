@@ -9,9 +9,12 @@ from . import critical, deferred
 from . import dialogue as d
 from . import recognition as rec
 from .monet_contract import context, display, rules, speaker, timing
-from .systems.orders import live_order
+from .systems.orders import label, live_order
 from .systems.action_requests import match_player_action_request
 from .systems.small_model_decomposer import decompose_compositional_clauses
+
+
+CONVINCE = "convince_芝士焗饭"
 
 
 class Step(BaseModel):
@@ -142,8 +145,6 @@ async def reaction_lines(current, decision, text):
     lines = []
     for (actor, channel), parts in points.items():
         point = " ".join(parts)
-        if actor == "芝士焗饭" and s.state.values["saved"]:
-            point = "你家门外的砸门声突然停了。告诉他你没有开门，暂时安全，接上他之前对你说的话。"
         out = await d.speak(
             current, actor, channel, decision=decision, message=text, task=point
         )
@@ -175,6 +176,8 @@ async def play(current, req, *, target="", task=""):
         response = await handle(
             current, req, target=target, task=task, post_events=post_events
         )
+        if req.channel == "dm:芝士焗饭" and current.session.state.node == "knock":
+            current.talked = current.elapsed()  # 有人跟他说着话，他就先不去开
         # 模型想得久，不占玩家的倒计时。
         if current.ticket == ticket:
             current.since += max(0, time.monotonic() - asked - 3)
@@ -259,7 +262,7 @@ async def handle(current, req, *, target="", task="", post_events):
     if actor in rules.RESIDENTS and (
         s.state.values.get("state" + actor) in ("dead", "closed")
         or actor in current.exited
-        or (actor == "芝士焗饭" and stage["node"] in ("borrowed", "taken"))
+        or (actor == "芝士焗饭" and channel != "public" and stage["node"] in timing.OFFLINE)
         or (
             actor == "27"
             and s.state.values.get("split")
@@ -279,9 +282,14 @@ async def handle(current, req, *, target="", task="", post_events):
     box = channel == "qbox"
     if box and s.state.values.get("box") == "locked":
         return outcome(current, [], "locked", qbox_closed=True)
-    tapping = (
-        stage["node"] == "tapping" and req.paid and req.channel in ("public", "perk")
-    )
+    if stage["node"] in timing.ABSENT and req.paid and req.channel in ("public", "perk"):
+        # 椅子上那个不是她。指令全屋都看得见，它就是不动；不报错，也不说没执行。
+        report(current, "", req.message_id, dict(channel="public", text="点播了 " + label(req)))
+        if stage["node"] == "knock":
+            current.apply(dict(op="choice", name="paid_action"))
+        else:
+            current.ordered = True
+        return outcome(current, [], "unmoved")
 
     understood = None
 
@@ -303,6 +311,11 @@ async def handle(current, req, *, target="", task="", post_events):
 
     ordered = req.paid and req.channel in ("public", "perk")
     events = [e["type"] for e in stage["events"] if e["source"] in ("player", channel)]
+    if channel == "dm:芝士焗饭":
+        if stage["node"] == "returned":
+            events.append("open_door")  # 他话还没说完，先记下
+        if stage["act"] in ("I", "II") and not current.convinced:
+            events.append(CONVINCE)
     intent = event = ""
     proof = {}
     private = channel.startswith("dm:")
@@ -319,25 +332,15 @@ async def handle(current, req, *, target="", task="", post_events):
         elif active and text in words:
             literal = text
     result = {}
-    if tapping:
-        if req.channel == "public":
-            result = await critical.decide(current, actor, channel, text, events, paid=True)
-        order = live_order(req)
-        if not order and result.get("choice") in (None, "unknown", "none"):
-            match = match_player_action_request(text, False)
-            if match and match.spec.code == "M04":
-                result = dict(choice="gesture")
-            elif decompose_compositional_clauses(text):
-                result = dict(choice="stand")
-        if order and (
-            req.channel == "perk" or result.get("choice") in (None, "unknown", "none")
-        ):
-            clip, kind, obj = order
-            result = dict(choice=kind, target=obj, stretch=clip == "stretch")
-    elif ordered and req.channel == "public" and stage["node"] == "request" and not live_order(req):
+    if ordered and req.channel == "public" and stage["node"] == "request" and not live_order(req):
         result = await critical.decide(current, actor, channel, text, events, paid=True)
     elif not ordered and req.forwarded_qbox is None and not literal:
         result = await critical.decide(current, actor, channel, text, events)
+    elif CONVINCE in events and rec.forwarded_key(s, req) is not None:
+        box_said = f"我问提问箱：{req.forwarded_qbox['q']}。她自己回：{req.forwarded_qbox['a']}。{text}"
+        result = await critical.decide(current, actor, channel, box_said, events)
+        if result.get("choice") != CONVINCE:
+            result = {}
     if result.get("failure"):
         return outcome(current, [], "unavailable", failure=result["failure"])
     selected = result.get("choice", "")
@@ -372,29 +375,6 @@ async def handle(current, req, *, target="", task="", post_events):
     if channel == "tablemate" and selected == "clarify":
         report(current, "", req.message_id, line)
         return await answer("clarify", "")
-    if tapping:
-        kind = selected or "unknown"
-        choice = {"drink": "drink", "throw_pen": "throw_pen"}.get(kind, "paid_action")
-        if choice not in stage["choices"]:
-            choice = "paid_action"
-        report(current, "", req.message_id, line)
-        current.apply(dict(op="choice", name=choice))
-        # The feed shows the redemption, not the perk key.
-        await reaction_lines(current, choice, "兑换了 让寞寞喝口热可可" if text == "sip" else text)
-        plan = (
-            action_plan(req, stage["act"], "stretch") if result.get("stretch") else None
-        )
-        return outcome(
-            current,
-            [],
-            choice,
-            action="照做",
-            fallback=False,
-            motions_v2_plan=plan,
-            tap_kind=kind,
-            tap_target=result.get("target", ""),
-        )
-
     if (
         channel == "public"
         and not target
@@ -402,6 +382,15 @@ async def handle(current, req, *, target="", task="", post_events):
         and stage["act"] != "V"
     ):
         actor = speaker(s, channel, result["address"])
+        if actor == "芝士焗饭" and s.script.tables["borrowed"].get(s.state.node) == actor and (
+            s.state.values["state芝士焗饭"] == "dead" or s.state.node in timing.ABSENT
+        ) and "borrowed" in s.state.visited:
+            # 公屏上开口的是她借的那个号，本人在私聊里
+            report(current, "", req.message_id, line)
+            said = await d.speak(current, "死号借用", "public", intent="challenge", decision="challenge",
+                                 message=text)
+            return outcome(current, [], "challenge", speaker=actor, silent=not said["line"],
+                           viewers=[dict(name=actor, text=said["line"])] if said["line"] else [])
         if (
             actor in current.exited
             or s.state.values.get("state" + actor) in ("dead", "closed")
@@ -464,6 +453,18 @@ async def handle(current, req, *, target="", task="", post_events):
         intent = "password"
     elif private:
         selected = rec.resolve_clip(s, actor, text, selected)
+        if selected == CONVINCE:
+            if stage["act"] == "III":
+                report(current, CONVINCE, req.message_id, line)
+            else:
+                current.convinced = True
+                report(current, "", req.message_id, line)
+            return await answer(
+                CONVINCE,
+                "他说中了你最怕的那件事：老观众一样会被找上，小林那句没事了也信不得。你心里那点想溜的念头一下子凉了。"
+                + ("你刚在公屏说要下楼拿外卖，跟他说先不去了。" if s.state.node == "downstairs" else "")
+                + "别承认你想过走，也别道谢，让他看得出你听进去了，比刚才更慌。",
+            )
         event, proof = rec.evidence(s, req, events, selected)
         if (
             req.forwarded_qbox is not None
@@ -581,7 +582,10 @@ async def handle(current, req, *, target="", task="", post_events):
     if event in ("panic", "wake_reply", "wake_clip"):
         return outcome(current, [], event)
     if event == "open_door":
+        current.opened = s.state.node == "returned"
         return outcome(current, [], event)
+    if selected == "warn" and s.state.node == "knock" and current.excuse():
+        return outcome(current, [], "warn")
     if event in ("offence", "meme"):
         # Consume Monet's reaction without changing the offence counter.
         active = s.stage()["active"]
@@ -796,11 +800,11 @@ async def handle(current, req, *, target="", task="", post_events):
     extra = []
     if private and intent == "warn":
         task = (
-            "对方正在阻止你开门。告诉他你听到了，不去开，不能谎称已经获救。"
-            if s.state.node == "tapping"
+            "他劝你别开门，或者说门外那个是假的。你听不进去：主播明明还在椅子上坐着。拿这个回他，别答应他不开。"
+            if s.state.node in ("returned", "knock")
             else "承认已经听到对方的提醒，按眼下实际情况回应，别编敲门或获救。"
         )
-    if channel == "dm:芝士焗饭" and s.state.node == "tapping" and not intent:
+    if channel == "dm:芝士焗饭" and s.state.node in ("returned", "knock") and not intent:
         intent = "help"
     if channel == "dm:27" and s.state.node == "screenshot" and not choice and not topic:
         intent = (
@@ -837,7 +841,7 @@ async def handle(current, req, *, target="", task="", post_events):
     if topic and intent not in ctx["intents"]:
         task = "不要透露住址或密码，自然拒绝提供数字。"
     action = (
-        ("照做" if plan or req.channel == "perk" or choice == "throw_pen" else "拒绝")
+        ("照做" if plan or req.channel == "perk" else "拒绝")
         if req.paid
         else ""
     )
@@ -857,8 +861,6 @@ async def handle(current, req, *, target="", task="", post_events):
         else:
             source = "你刚按他说的查了已公开的回放。只有回放能证明的部分才算数。"
         task = source + "你们隔着屏幕私聊。告诉他这件事让你怎么想，不补写以前的经历，不追问他在场时的细节。"
-    elif choice == "throw_pen":
-        task = "笔还在你手里。告诉他稍等一下，等你腾出手。"
     # On the public feed the merged call also said who picks the line up: the host, one resident, or nobody.
     draft = current.draft or {}
     picked = draft.get("who", actor) if channel == "public" and draft.get("actor") == actor else actor

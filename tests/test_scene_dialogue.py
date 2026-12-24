@@ -73,10 +73,10 @@ def test_impossible_request_substitutes_laugh(room):
 def test_critical_replies_use_speaker(room):
     client, model = room
     r = current(SID)
-    prepare(r, "tapping")
+    prepare(r, "knock")
     for word, reply in [
         ("嗯", "还在敲，我要怎么办"),
-        ("千万别开门", "没开，可是敲得更响了"),
+        ("你先别管门", "可是还在敲..."),
     ]:
         model.chat.return_value = speech(reply)
         out = submit(client, word, "dm:芝士焗饭")

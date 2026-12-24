@@ -3,7 +3,7 @@
 import asyncio
 import csv
 from pathlib import Path
-from actions import checkpoint
+from mogents.monet_contract import Room
 from mogents.turns import play, Step
 
 questions = """你要去开门吗？
@@ -29,6 +29,15 @@ questions = """你要去开门吗？
 开门？我怕有诈。""".splitlines()
 
 
+def checkpoint(i):
+    r = Room("door" + str(i))
+    for c in r.session.script.summaries["IV"].proofs["all_firm"].commands:
+        if r.session.state.node == "knock":
+            return r
+        r.session.apply(c)
+    raise AssertionError("knock")
+
+
 async def main():
     path = Path(__file__).resolve().parents[3] / "tools/playtest/phrases.txt"
     direct = next(
@@ -40,7 +49,7 @@ async def main():
 
     async def one(i, text):
         async with limit:
-            r = checkpoint(i, "tapping")
+            r = checkpoint(i)
             out = await play(r, Step(sid=r.sid, text=text, channel="dm:芝士焗饭"))
             return [
                 text,

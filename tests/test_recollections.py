@@ -54,7 +54,7 @@ def test_named_friend_needs_context(room, actor, name):
     )
     for channel in ("public", "qbox", "dm:夜航"):
         assert not knowledge.recollections(s, actor, channel, name)
-    for node in ("empty", "tapping", "compare"):
+    for node in ("empty", "knock", "compare"):
         assert not knowledge.recollections(
             before(node).session, actor, "dm:" + actor, name
         )
@@ -120,7 +120,7 @@ def test_host_reference_only_after_a_question(room, monkeypatch, actor, channel,
         assert "往事参考" not in turn["data"].get("本轮依据", {})
         assert all(value not in str(turn) for value in notes.values())
     assert not knowledge.recollections(s, actor, channel, "")
-    assert not knowledge.recollections(before("tapping").session, actor, channel, q)
+    assert not knowledge.recollections(before("knock").session, actor, channel, q)
 
 
 @pytest.mark.parametrize("actor,channel", [("寞寞", "public"), ("提问箱", "qbox")])

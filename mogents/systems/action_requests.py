@@ -197,7 +197,6 @@ CUTE_DAILY_ACTION_SPECS: tuple[RequestedActionSpec, ...] = (
 HORROR_STORYLINE_ACTION_SPECS: tuple[RequestedActionSpec, ...] = (
     RequestedActionSpec('C01', 'c01_rooster_jolt_locked_iris', 'play_clip', '诡异鸡鸣肩手惊颤而双瞳锁死镜头', 'horror_storyline', False, False, ('鸡鸣肩手惊颤瞳孔锁镜头', '半夜鸡叫惊颤盯镜头'), (), clip_name='rooster_jolt_locked_iris'),
     RequestedActionSpec('C02', 'c02_neck_snap_hand_keeps_writing', 'play_clip', '右手演算不停头颈陡转32度盯镜头', 'horror_storyline', False, False, ('手继续写字脖子猛转盯镜头', '右手不停笔突然歪脖子看人'), (), clip_name='neck_snap_hand_keeps_writing'),
-    RequestedActionSpec('C03', 'c03_tap_fingers_desk_2tier', 'play_clip', '停笔左食中指敲击木桌两档加速', 'horror_storyline', False, False, ('左手食中指敲桌子两档加速', '停下笔用手指越来越快敲桌面'), (), clip_name='tap_fingers_desk_2tier'),
     RequestedActionSpec('C04', 'c04_twisted_perfunctory_demo', 'play_clip', '敷衍异变态小幅僵腕假笑营业', 'horror_storyline', False, False, ('敷衍异变态小幅挥手假笑', '半幅僵硬敷衍营业动作'), (), clip_name='twisted_perfunctory_demo'),
     RequestedActionSpec('C05', 'c05_stance_contract_stillness', 'play_clip', '契约死寂定格呼吸归零穿透凝视', 'horror_storyline', False, False, ('契约死寂定格零呼吸凝视', '呼吸彻底停止死盯屏幕'), (), clip_name='stance_contract_stillness'),
     RequestedActionSpec('C06', 'c06_stance_alien_curiosity_tilt', 'play_clip', '非人好奇匀速歪头22度审视屏幕外', 'horror_storyline', False, False, ('非人好奇匀速歪头22度', '不眨眼歪头22度审视镜头'), (), clip_name='stance_alien_curiosity_tilt'),

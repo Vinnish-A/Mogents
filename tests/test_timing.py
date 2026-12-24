@@ -36,7 +36,7 @@ def test_early_clip_and_recipient(room):
     r.save(1)
     r.restore(1)
     cmds = r.session.script.summaries["IV"].proofs["all_firm"].commands
-    start = next(i for i, c in enumerate(cmds) if c.get("elapsed") == 900)
+    start = next(i for i, c in enumerate(cmds) if c.get("elapsed") == 1020)
     for c in cmds[start:]:
         if r.session.state.node == "empty":
             break
@@ -57,7 +57,7 @@ def test_early_forward_only_consumed_after_answer(room):
     send(r, "转发", "dm:27", forwarded_qbox={"q": q, "a": a})
     assert "old_pen_27" not in r.session.state.counts
     cmds = r.session.script.summaries["IV"].proofs["all_firm"].commands
-    start = next(i for i, c in enumerate(cmds) if c.get("elapsed") == 900)
+    start = next(i for i, c in enumerate(cmds) if c.get("elapsed") == 1020)
     for c in cmds[start:]:
         r.apply(c)
         if c.get("event", {}).get("type") == "dark_done":
@@ -107,14 +107,14 @@ def test_proposal_can_be_cancelled(room):
 
 def test_absolute_clock_and_no_early_lock(room, monkeypatch):
     r = before("negotiate")
-    monkeypatch.setattr(r, "elapsed", lambda: 2700)
+    monkeypatch.setattr(r, "elapsed", lambda: 2760)
     assert "stall" not in r.view()["choices"]
     assert r.session.state.node == "negotiate"
-    monkeypatch.setattr(r, "elapsed", lambda: 2819)
+    monkeypatch.setattr(r, "elapsed", lambda: 2879)
     r.save(1)
     r.restore(1)
     assert r.view()["remaining"] == 1
-    monkeypatch.setattr(r, "elapsed", lambda: 2820)
+    monkeypatch.setattr(r, "elapsed", lambda: 2880)
     r.advance()
     assert r.session.state.node == "clear"
     assert r.session.state.summaries["IV"]["fields"]["27"] == "idle"
@@ -122,6 +122,7 @@ def test_absolute_clock_and_no_early_lock(room, monkeypatch):
 
 def test_27_walkout_once_others_can_still_talk(room, monkeypatch):
     r = Room("unanswered")
+    r.rung = {"early_bell": 1080}
     monkeypatch.setattr(r, "elapsed", lambda: 1900 if r.session.stage()["act"] == "IV" else 0)
     for c in r.session.script.summaries["IV"].proofs["another_light"].commands:
         if r.session.state.node == "negotiate":
@@ -196,7 +197,7 @@ def test_only_story_progress_restarts_stall(room, monkeypatch):
 
 def test_archive_uses_original_deadline_after_pause(room, monkeypatch):
     r = before("archive")
-    monkeypatch.setattr(r, "elapsed", lambda: 850)
+    monkeypatch.setattr(r, "elapsed", lambda: 970)
     assert r.view()["remaining"] == 50
     send(r, "小林是哪天走的？", "qbox")
     r.apply(dict(op="choice", name="pause"))
@@ -204,13 +205,13 @@ def test_archive_uses_original_deadline_after_pause(room, monkeypatch):
     assert r.view()["remaining"] == 50
     r.apply(dict(op="choice", name="silent"))
     assert r.view()["remaining"] == 50
-    monkeypatch.setattr(r, "elapsed", lambda: 900)
+    monkeypatch.setattr(r, "elapsed", lambda: 1020)
     r.advance()
     assert r.session.state.node == "anonymous"
 
 
 @pytest.mark.parametrize(
-    "node,seconds", [("tapping", 45), ("empty", 180), ("stay1", 30)]
+    "node,seconds", [("empty", 180), ("stay1", 30)]
 )
 def test_refresh_keeps_deadline_and_round(room, node, seconds):
     from mogents.monet_contract import room as get_room
@@ -260,7 +261,7 @@ def test_entrance_clock_starts_at_the_greeting(room, monkeypatch):
     r.apply(dict(op="choice", name="exam"))
     for name in ("exam", "delivery"):
         r.apply(dict(op="action_settled", name=name))
-    assert 73 < api.get(path).json()["not_before"] < 78
+    assert 193 < api.get(path).json()["not_before"] < 198
 
 
 def test_talk_before_entry_waits_for_the_story(room):
@@ -311,7 +312,7 @@ def test_archive_expiry_during_shadow_response(room, monkeypatch):
     send(r, "小林是哪天走的？", "qbox")
     r.apply(dict(op="choice", name="pause"))
     r.apply(dict(op="action_settled", name="shadow"))
-    monkeypatch.setattr(r, "elapsed", lambda: 901)
+    monkeypatch.setattr(r, "elapsed", lambda: 1021)
     r.advance()
     assert r.session.state.node == "anonymous"
 
@@ -360,7 +361,7 @@ def test_game_cannot_extend_normal_curtain_or_pause_restored_slot(room, monkeypa
     from mogents.turns import report
 
     r = before("negotiate")
-    now = 2400
+    now = 2460
     monkeypatch.setattr(r, "elapsed", lambda: now)
     assert r.view()["remaining"] == 180
     assert report(r, "game_start", "first")
@@ -370,7 +371,7 @@ def test_game_cannot_extend_normal_curtain_or_pause_restored_slot(room, monkeypa
     r.restore(1)
     assert r.view()["stall_in"] == 120
     assert report(r, "game_start", "second")
-    now = 2820
+    now = 2880
     r.advance()
     assert r.session.state.node == "clear"
     assert r.session.records[-1]["command"]["op"] == "timeout"
@@ -387,3 +388,80 @@ def test_everyone_who_promised_says_one_last_thing_after_the_stream_ends(room, m
     room[1].chat.reset_mock()
     asyncio.run(r.aftermath())
     room[1].chat.assert_not_called()
+
+
+def test_one_clock_for_the_whole_room():
+    from mogents.monet_contract import timing
+
+    def shows(t, bell=None):
+        p = timing.pomodoro(t, bell)
+        return p["mode"], p["left"]
+
+    assert shows(0) == ("focus", 300) and shows(299) == ("focus", 1)
+    assert shows(300) == ("break", 300) and shows(600) == ("focus", 1500)
+    assert shows(1080) == ("focus", 1020)  # 芝士灭灯前，钟上还剩十几分钟
+    assert shows(1080, 1080) == ("break", 300) and shows(1380, 1080) == ("focus", 1500)
+    assert shows(2880, 1080) == ("break", 300)
+
+
+def at_the_door(monkeypatch, key="early_bell"):
+    r = before(key)
+    clock = [1080]
+    r.rung = {}
+    monkeypatch.setattr(r, "elapsed", lambda: clock[0])
+    r.ring()
+    while r.session.state.node != "knock":
+        r.apply(dict(op="action_settled", name=r.session.state.node))
+    assert r.view()["pomodoro"] == dict(mode="break", left=300) and r.view()["absent"]
+    return r, clock
+
+
+def test_nobody_answers_him(room, monkeypatch):
+    r, clock = at_the_door(monkeypatch)
+    clock[0] += 20
+    r.advance()
+    assert r.view()["interruption"]["lines"] == ["主播不是在椅子上坐着吗", "那肯定不是她啊"]
+    r.apply(dict(op="finish", name="excuse"))
+    clock[0] += 24
+    r.advance()
+    assert r.session.state.node == "knock"
+    clock[0] += 1
+    r.advance()
+    assert r.session.state.active == ("action", "taken")
+    r.apply(dict(op="action_settled", name="taken"))
+    clock[0] = 1379
+    r.advance()
+    assert r.session.state.node == "gone"
+    clock[0] = 1380
+    r.advance()
+    assert r.session.state.node == "round" and r.view()["pomodoro"]["mode"] == "focus"
+
+
+def test_talking_buys_time_until_the_last_minute(room, monkeypatch):
+    r, clock = at_the_door(monkeypatch)
+    room[1].chat.return_value = speech("还在敲...")
+    while clock[0] < 1280:
+        clock[0] += 40
+        r.advance()
+        assert r.session.state.node == "knock"
+        if r.session.state.active:
+            r.apply(dict(op="finish", name="excuse"))
+        send(r, "你先别动", "dm:芝士焗饭", message_id=str(clock[0]))
+    clock[0] = 1320
+    r.advance()
+    assert r.session.state.node == "taken"
+
+
+def test_a_kick_at_the_door_brings_her_back(room, monkeypatch):
+    from mogents.turns import report
+
+    r, clock = at_the_door(monkeypatch)
+    for i in range(4):
+        report(r, "offence", str(i))
+        while r.session.state.active and r.session.state.active[1] != "kick":
+            r.apply(dict(op="finish", name=r.session.state.active[1]))
+    clock[0] += 200
+    r.advance()
+    assert r.session.state.active == ("insert", "kick")
+    r.apply(dict(op="finish", name="kick"))
+    assert r.session.state.node == "recalled" and r.session.state.values["saved"]

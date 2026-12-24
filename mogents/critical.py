@@ -63,8 +63,6 @@ async def classify(data, *, room=None, speaker="", timeout=10):
         system += PROMPTS["agreement"]
     if "pact" in data["选项"] or "propose_signal" in data["选项"]:
         system += PROMPTS["quotation"]
-    if "throw_object" in data["选项"]:
-        system = PROMPTS["tap"]
     if "offence" in data["选项"]:
         system += PROMPTS["public"]
     if "附加人物" in data:
@@ -92,7 +90,7 @@ def present(room):
         for a in rules.RESIDENTS
         if s.state.values.get("state" + a) not in ("dead", "closed")
         and a not in room.exited
-        and not (a == "芝士焗饭" and stage["node"] in ("borrowed", "taken"))
+        and not (a == "芝士焗饭" and stage["node"] in timing.OFFLINE)
         and not (a == "27" and s.state.values.get("split") and stage["act"] in ("II", "III", "IV"))
     ]
 
@@ -112,11 +110,7 @@ async def decide(room, actor, channel, text, events, *, paid=False):
     stay = channel == "tablemate" and "evade" in stage["choices"]
     signal = channel == "public" and node in ("pen", "lit", "called", "ready")
     if paid:
-        if node == "tapping":
-            add("tap")
-            info["点播"] = PROMPTS["点播"]
-        else:
-            options["stretch"] = PROMPTS["stretch"]
+        options["stretch"] = PROMPTS["stretch"]
     elif stay:
         info["规则"] = PROMPTS["规则"]
         add("stay")
@@ -283,19 +277,6 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         if choice in ("unsure", "none"):
             return {"choice": "clarify"}
         return {"choice": choice}
-    if paid and node == "tapping":
-        target = result.get("target", "")
-        if not isinstance(target, str) or len(target) > 20:
-            target = ""
-        if choice == "drink":
-            target = "杯子"
-        if choice == "throw_pen" and target != "笔":
-            choice = "throw_object" if target else "unknown"
-        return dict(
-            choice=choice if choice in OPTIONS["tap"] else "unknown",
-            target=target,
-            stretch=result.get("stretch") is True,
-        )
     if choice == "open_door" and (
         result.get("confidence") != "high" or result.get("directive") is not True
     ):

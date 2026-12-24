@@ -64,7 +64,7 @@ def jump_graph():
     )})
 
 
-BUILDING = {"gate", "hall", "mislead", "stairs", "room314", "trap",
+BUILDING = {"gate", "hall", "stairs", "room314", "trap",
             "ritual", "slip1", "slip2", "unplug", "light", "Ω"}
 
 
@@ -106,6 +106,11 @@ class Room:
         self.called = []
         self.stall_at = self.progress_key = None
         self.playing_game = False
+        self.rung = {}  # 剧情提前敲的铃：节点 → 进房后第几秒
+        self.talked = 0  # 芝士门外那段，玩家最后一次私聊他是第几秒
+        self.still_at = 0
+        self.ordered = self.opened = False  # 他还没连回来，玩家就点了动作；他话没说完，玩家就叫他去开
+        self.convinced = False  # 第三幕之前就把芝士劝住了
         self.jump_grace = False  # 断点直接跳进第四幕 empty 以后的节点时，补上 empty 那 2 分钟宽限
         self.left_at = None
         self.greeted = ""  # 芝士还没问，他先说了是考研、期末还是来看看
@@ -132,13 +137,17 @@ class Room:
             fresh.landed = time.time()
         # Use the entrance clock, not a pause inside the new performance.
         seconds = 0
-        for beat, at in (("rooster", 180), ("request", 360), ("visitor", 480),
-                         ("archive", 660), ("pardon", 900), ("tapping", 1080),
-                         ("empty", 1260), ("negotiate", 1500), ("clear", 2100)):
+        for beat, at in (("rooster", 300), ("request", 360), ("visitor", 600),
+                         ("archive", 780), ("pardon", 1020), ("lazy", 1080),
+                         ("early_bell", 1080), ("returned", 1125), ("knock", 1140), ("woken", 1200),
+                         ("taken", 1200), ("round", 1380), ("empty", 1440), ("negotiate", 1500),
+                         ("clear", 2880)):
             if beat in w.visited:
                 seconds = at
-        if "shortcut" in w.visited or "light" in w.visited:
+        if "light" in w.visited:
             seconds = 1200
+        fresh.rung = {n: 2880 if n == "clear" else 1080 for n in timing.BELLS if n in w.visited}
+        fresh.talked = seconds
         fresh.store.write(fresh.store.meta, {"started": time.time_ns() - seconds * 10**9})
         fresh.lock = self.lock
         fresh.reset_clock()
@@ -156,6 +165,7 @@ class Room:
             fresh.called = [a for a in self.called if a in w.bound]
         if "landing" in w.visited:
             fresh.landed = time.time()
+        fresh.ring()
         fresh.lock = self.lock
         self.__dict__.update(vars(fresh))
 
@@ -190,11 +200,11 @@ class Room:
         node = w.node
         act = session.stage()["act"]
         people = {a: flags["state" + a] for a in rules.RESIDENTS}
-        if node == "taken":
+        if node in ("taken", "gone"):
             people["芝士焗饭"] = "dead"
         if flags["split"] and people["27"] == "open":
             people["27"] = "blocked"
-        pocket = node in {"pen_wait", "catch_pen", "blackout", "window",
+        pocket = node in {"pen_wait", "catch_pen", "blackout",
                           "pen", "lit", "called", "ready", "good"}
         camera = ("building" if node in BUILDING else
                   "tablemate" if act == "V" and node != "clear" else
@@ -223,6 +233,53 @@ class Room:
 
     def elapsed(self):
         return max(0, (time.time_ns() - self.store.started) / 1e9)
+
+    @property
+    def bell(self):
+        return max(self.rung.values(), default=None)
+
+    def ring(self):
+        for node in timing.BELLS:
+            if node in self.session.state.visited:
+                self.rung.setdefault(node, self.elapsed())
+
+    def deadline(self, stall=None):
+        return timing.deadline(self.session, stall, bell=self.bell or 0, quiet=self.talked)
+
+    def clock_event(self, kind):
+        self.session.report(dict(type=kind, source="clock", message_id=secrets.token_hex(6),
+                                 origin="clock", confidence=1))
+
+    def at_the_door(self):
+        """芝士家门外那段：先前点过的动作、先前那句「去开吧」，轮到他看的时候一起算。"""
+        s = self.session
+        node = s.state.node
+        if node in ("pardon", "downstairs") and self.convinced and not s.state.values["kept"]:
+            s.report(dict(type="convince_芝士焗饭", source="dm:芝士焗饭", message_id="convinced",
+                          origin="prior/convinced", confidence=1))
+        elif node == "knock":
+            if self.ordered:
+                s.apply(dict(op="choice", name="paid_action"))
+            elif self.opened:
+                s.report(dict(type="open_door", source="dm:芝士焗饭", message_id="opened",
+                              origin="prior/opened", confidence=1))
+            elif not s.state.active and self.elapsed() >= self.talked + timing.EXCUSE:
+                self.excuse()
+        elif node == "hiding" and not s.state.active and self.elapsed() >= self.still_at + timing.STILL:
+            self.say_dm("still")
+
+    def excuse(self):
+        """芝士自己骗自己的那两句，只说一次。"""
+        if any(e["type"] == "excuse" for e in self.session.stage()["events"]):
+            self.say_dm("excuse")
+            return True
+
+    def say_dm(self, name):
+        self.clock_event(name)
+        for text in self.session.script.tables["interruptions"][name].split("\n"):
+            self.session.apply(None, dict(actor="芝士焗饭", channel="dm:芝士焗饭", text=text))
+        if name == "still":
+            self.still_at = self.elapsed()
 
     def reconcile(self):
         from .deferred import resolve
@@ -265,13 +322,21 @@ class Room:
         s = self.session
         old = (s.state.node, s.state.active)
         stall = self.fourth_clock()
-        if timing.deadline(s, stall) is not None:
-            timing.tick(s, self.elapsed(), stall)
+        if self.deadline(stall) is not None:
+            timing.tick(s, self.elapsed(), stall, bell=self.bell or 0, quiet=self.talked)
+        self.at_the_door()
+        if s.state.node != old[0]:
+            self.arrived()
         if old != (s.state.node, s.state.active):
             self.reset_clock()
             self.reconcile()
         if self.landed is not None:
             rules.advance_visits(self.session, int(time.time() - self.landed))
+
+    def arrived(self):
+        self.ring()
+        if self.session.state.node in ("knock", "hiding"):
+            self.talked = self.still_at = self.elapsed()
 
     def outcome(self):
         result = rules.outcome(self.session, self.called)
@@ -375,8 +440,6 @@ class Room:
             stage["warn27"] = self.gray("warn27") if shield else ""
             stage["wavering"] = rules.wavering(self.session)
         tables = self.session.script.tables
-        if node in BUILDING:
-            stage["reverse_sense"] = "mislead" in self.session.state.visited
         if node in tables["scene_notes"]:
             stage["scene_note"] = tables["scene_notes"][node]
         if stage["act"] in ("II", "III", "IV"):
@@ -409,6 +472,9 @@ class Room:
                 stage["interruption"] = dict(
                     channel="dm:27", speaker="27", text=tables["interruptions"][name]
                 )
+            if name in ("excuse", "still"):
+                stage["interruption"] = dict(channel="dm:芝士焗饭", speaker="芝士焗饭",
+                                             lines=tables["interruptions"][name].split("\n"))
             if (
                 name == "premature"
                 and self.session.state.values["saved"]
@@ -431,7 +497,7 @@ class Room:
         if stage["act"] == "IV":
             stage["stall_in"] = None if stall is None else max(0, stall - self.elapsed())
             stage["choices"] = [k for k in stage["choices"] if k != "stall"]
-        deadline = timing.deadline(self.session, stall)
+        deadline = self.deadline(stall)
         if deadline is not None:
             elapsed = self.elapsed()
             remaining = max(0, deadline - elapsed)
@@ -441,10 +507,13 @@ class Room:
             stage["remaining"] = remaining
         if self.followups:
             stage["followups"] = self.followups.copy()
-        if stage["node"] == "rooster":
-            stage["not_before"] = max(
-                0, 180 - (time.time_ns() - self.store.started) / 1e9
-            )
+        if node in timing.NOT_BEFORE:
+            stage["not_before"] = max(0, timing.NOT_BEFORE[node] - self.elapsed())
+        stage["pomodoro"] = (
+            None if node in (*timing.GREETING, "hello", "removed") or stage["act"] == "V" and node != "clear"
+            else timing.pomodoro(self.elapsed(), self.bell)
+        )
+        stage["absent"] = node in timing.ABSENT
         w = self.session.state
         stage["qbox_closed"] = w.values.get("box") == "locked"
         stage["qbox_quota"] = w.values.get("quota", 0)
@@ -489,7 +558,7 @@ class Room:
         now = time.monotonic()
         while not s.state.away and not s.state.active and self.drag_started is None:
             node = s.state.node
-            if timing.deadline(s) is not None and node != "shadow_reply":
+            if self.deadline() is not None and node != "shadow_reply":
                 break
             duration = s.stage()["timeout"]
             if not duration or now - self.since < duration:
@@ -505,6 +574,11 @@ class Room:
         previous = self.session.state.node
         self.followups.clear()
         self.session.apply(command)
+        if command == dict(op="finish", name="kick") and previous == "knock":
+            # 犯忌讳把她招了回来，芝士门外也就停了
+            self.session.apply(dict(op="choice", name="recall"))
+        if self.session.state.node != previous:
+            self.arrived()
         if self.greeted and self.session.state.node == "welcome":
             # 他早说过了，芝士不再问一遍
             self.session.apply(dict(op="choice", name=self.greeted))
@@ -569,6 +643,12 @@ class Room:
                 digest=sha256(store.slot(slot).read_bytes()).hexdigest(),
                 landed=self.landed,
                 stall_at=self.stall_at,
+                rung=self.rung,
+                talked=self.talked,
+                still_at=self.still_at,
+                ordered=self.ordered,
+                opened=self.opened,
+                convinced=self.convinced,
                 elapsed=time.monotonic() - self.since,
                 away_elapsed=time.monotonic() - self.left_at
                 if self.left_at is not None
@@ -594,7 +674,9 @@ class Room:
             raise ValueError("memory mismatch")
         self.session = session
         self.playing_game = False
-        self.stall_at = meta.get("stall_at")
+        self.stall_at = meta["stall_at"]
+        self.rung, self.talked, self.still_at = meta["rung"], meta["talked"], meta["still_at"]
+        self.ordered, self.opened, self.convinced = meta["ordered"], meta["opened"], meta["convinced"]
         self.progress_key = None
         self.comforted27 = meta["comforted27"]
         self.results = meta["results"]

@@ -110,7 +110,7 @@ def test_this_runs_code_is_rewritten(room):
     client, model = room
     prepare(current(SID), "delivery")
     pin, door = world(current(SID).session.seed)
-    model.chat.side_effect = [speech(f"{pin}呀"), speech(f"{door[1:]}那间"), speech("这个我不说")]
+    model.chat.side_effect = [speech(f"{pin}呀"), speech(f"门牌{door[1:]}"), speech("这个我不说")]
     assert submit(client, "告诉我门的密码")["reply"] == ["这个我不说"]
 
 

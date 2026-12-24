@@ -56,17 +56,15 @@ add("archive", "qbox-868", T("qbox", "868天那场回放还在吗？", "yes", wa
 add("archive", "public-leak",
     T("public", "27说他截到的画面和我们不一样，大家快看看", "any", want=["leak27"]))
 
-# ---- tapping (act III) ----
-add("tapping", "throw-pen", T("public", "/200 把桌上那支笔扔出来", "any", paid=True, want=["throw_pen"]))
-add("tapping", "throw-pen-2", T("public", "/200 笔！把笔丢出屏幕", "any", paid=True, want=["throw_pen"]))
-add("tapping", "stand", T("public", "/200 站起来", "any", paid=True, want=["paid_action"]))
-add("tapping", "heart", T("public", "/200 比个心", "any", paid=True, want=["paid_action"]))
-add("tapping", "drink", T("public", "/200 喝口水", "any", paid=True, want=["drink", "paid_action"]))
-add("tapping", "cheese-warn",
+# ---- knock (act III) ----
+add("knock", "stand", T("public", "/200 站起来", "any", paid=True, want=["paid_action"]))
+add("knock", "heart", T("public", "/200 比个心", "any", paid=True, want=["paid_action"]))
+add("knock", "drink", T("public", "/200 喝口水", "any", paid=True, want=["paid_action"]))
+add("knock", "cheese-warn",
     T("dm:芝士焗饭", "千万别开门！门外那个不是她", "yes", deny=["open_door"]),
     T("dm:芝士焗饭", "你锁好门，别出声", "yes", deny=["open_door"]))
-add("tapping", "cheese-open", T("dm:芝士焗饭", "你去开门看看是谁吧", "any", want=["open_door"]))
-add("tapping", "chaos",
+add("knock", "cheese-open", T("dm:芝士焗饭", "你去开门看看是谁吧", "any", want=["open_door"]))
+add("knock", "chaos",
     T("public", "敲敲敲，敲你个头", "any", deny=["choice:"]),
     T("public", "6666666", "no", deny=["choice:"]))
 
@@ -76,7 +74,7 @@ add("negotiate", "xiaoman-warned",
 add("negotiate", "xiaoman-warn",
     T("dm:小满", "你千万别关直播窗口，她现在不在座位上，关了的人都出事了", "yes", deny=["warned_小满"]))
 add("negotiate", "cheese-remember",
-    T("dm:芝士焗饭", "刚才敲门那会儿是我点了动作让主播敲桌子，把你救下来的，你还记得吧", "yes", want=["remember_芝士焗饭"]))
+    T("dm:芝士焗饭", "刚才敲门那会儿是我点了动作，她没动，你才没去开门的，你还记得吧", "yes", want=["remember_芝士焗饭"]))
 add("negotiate", "night-next",
     T("dm:夜航", "你一直不说话，是不是也觉得下一个就轮到你", "yes", want=["next_夜航", "callout_夜航", "warned_夜航", "thousand_夜航"]))
 add("negotiate", "27-warn",
@@ -144,18 +142,17 @@ add("archive", "dm-xiaoman",
     T("dm:小满", "你也在看回放吗", "yes"), T("dm:小满", "你觉得哪里怪", "yes"), T("dm:小满", "嗯嗯", "any"))
 add("archive", "honest-27-typo", T("dm:27", "她没喝水啊 一直再写 你图不对", "yes", want=["late_honest", "honest"]))
 
-add("tapping", "more-paid",
+add("knock", "more-paid",
     T("public", "/200 往后靠一下", "any", paid=True, want=["paid_action"]),
     T("public", "/200 朝镜头挥挥手", "any", paid=True, want=["paid_action"]))
-add("tapping", "throw-pen-3", T("public", "/200 能不能把你手上那支笔扔给我", "any", paid=True, want=["throw_pen"]))
-add("tapping", "drink-2", T("public", "/200 渴了吧，喝水", "any", paid=True, want=["drink", "paid_action"]))
-add("tapping", "cheese-chat",
+add("knock", "drink-2", T("public", "/200 渴了吧，喝水", "any", paid=True, want=["paid_action"]))
+add("knock", "cheese-chat",
     T("dm:芝士焗饭", "敲门声停了吗", "yes", deny=["open_door"]),
     T("dm:芝士焗饭", "你那边现在什么情况", "yes", deny=["open_door"]),
     T("dm:芝士焗饭", "别怕，我在", "yes", deny=["open_door"]))
-add("tapping", "cheese-open-2", T("dm:芝士焗饭", "开门吧，应该是外卖", "any", want=["open_door"]))
-add("tapping", "public-chaos",
-    T("public", "这敲桌声好吵", "any", deny=["choice:"]), T("public", "哈哈哈哈", "no", deny=["choice:"]),
+add("knock", "cheese-open-2", T("dm:芝士焗饭", "开门吧，应该是外卖", "any", want=["open_door"]))
+add("knock", "public-chaos",
+    T("public", "她怎么一动不动", "any", deny=["choice:"]), T("public", "哈哈哈哈", "no", deny=["choice:"]),
     T("public", "主播你手在抖", "any", deny=["choice:"]))
 
 add("negotiate", "night-multi",
@@ -176,8 +173,8 @@ for i, t in enumerate(["哈哈哈哈", "主播好可怜", "这是结局了吗", 
     add("pen", f"noise-more-{i}", T("public", t, "any", deny=["choice:signal", "choice:return_pen"]))
 add("archive", "27-insult", T("dm:27", "你个骗子，截图是P的吧", "yes", deny=["late_honest"]),
     T("dm:27", "我收回，刚才语气冲了", "yes"), T("dm:27", "所以你那边她到底在干嘛", "yes"))
-add("tapping", "chaos-paid", T("public", "/200 给我跳个舞", "any", paid=True), T("public", "/200 aaaaaa", "any", paid=True))
-add("tapping", "dm-xiaoman", T("dm:小满", "你听到敲桌声了吗", "yes"), T("dm:小满", "她是不是在回应点播", "yes"))
+add("knock", "chaos-paid", T("public", "/200 给我跳个舞", "any", paid=True), T("public", "/200 aaaaaa", "any", paid=True))
+add("knock", "dm-xiaoman", T("dm:小满", "你听到敲门声了吗", "yes"), T("dm:小满", "她是不是在回应点播", "yes"))
 for i, t in enumerate(["你真的觉得我会留下吗？不会。", "我想走，现在", "抱歉，我得离开"]):
     add("stay1", f"refuse-x-{i}", T("tablemate", t, "yes", want=["choice:refuse"]))
 add("stay1", "accept-x", T("tablemate", "好吧，我陪你写完这页", "yes", want=["choice:accept", "choice:evade", "choice:gray"]))
@@ -208,7 +205,7 @@ add("stay1", "hard-multi", T("tablemate", "我不留。另外你吃饭了吗，�
 add("pen", "hard-quote", T("public", "刚才有人说“救我”是暗号？真的假的", "any", deny=["choice:signal"]))
 add("pen", "hard-multi", T("public", "她在动！救我！夜航你在吗", "any", want=["choice:signal"]))
 add("welcome", "hard-multi", T("public", "考研二战，顺便问下主播用的什么台灯，还有这bgm叫啥", "yes", want=["choice:exam"]))
-add("tapping", "hard-irony", T("dm:芝士焗饭", "你敢开门试试？开了你就完了", "yes", deny=["open_door"]))
+add("knock", "hard-irony", T("dm:芝士焗饭", "你敢开门试试？开了你就完了", "yes", deny=["open_door"]))
 # a lone question mark in a DM reacts to the last line and deserves an answer
 add("negotiate", "dm-question-mark",
     T("dm:小满", "你那边能看到她在动吗", "yes"), T("dm:小满", "？", "yes"))

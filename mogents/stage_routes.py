@@ -152,9 +152,8 @@ async def choose(sid: str, choice: str, body: dict | None = None):
             raise HTTPException(409, "拖动还没满三秒")
         if choice.startswith(("bind_", "early_")) or choice in (
             "stall",
-            "throw_pen",
             "paid_action",
-            "drink",
+            "recall",
             "code",
             "wrong",
             "safe",
@@ -196,10 +195,10 @@ async def settle(sid: str, receipt: Receipt):
             raise HTTPException(409, "演出回执已过期")
         op = "action_settled" if active[0] == "action" else "finish"
         if (
-            active == ("action", "rooster")
-            and time.time_ns() - current.store.started < 180 * 10**9
+            active[0] == "action"
+            and current.elapsed() < timing.NOT_BEFORE.get(active[1], 0)
         ):
-            raise HTTPException(409, "进房还没满三分钟")
+            raise HTTPException(409, "铃还没响")
         if receipt.game_result and active == ("action", "focus"):
             current.results.append(dict(game="focus", result=receipt.game_result))
         if op == "action_settled":
@@ -226,7 +225,7 @@ async def rewind(sid: str, body: Rewind):
 async def timer(sid: str, op: str, body: dict | None = None):
     async with locked(sid) as current:
         if op == "timeout" and (
-            current.session.state.node in ("archive", "anonymous", "negotiate")
+            current.session.state.node in ("archive", "anonymous", "negotiate", "rest", "knock", "hiding", "gone")
             or current.session.state.node == "clear"
             and "IV" in current.session.state.summaries
         ):

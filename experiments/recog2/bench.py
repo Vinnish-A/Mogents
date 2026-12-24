@@ -77,12 +77,11 @@ def advance(r, actor, goal):
                 break
             if cmd.get("name") == s.state.node and s.state.active:
                 r.apply(cmd)
-            elif s.state.node == "archive" and cmd.get("elapsed") == 900:
+            elif s.state.node == "archive" and cmd.get("elapsed") == 1020:
                 r.apply(cmd)
             elif (
-                s.state.node == "tapping"
-                and cmd.get("op") == "choice"
-                and cmd.get("name") == "drink"
+                s.state.node == "knock"
+                and cmd.get("event", {}).get("type") == "paid_action"
             ):
                 r.apply(cmd)
     if goal == "bind" or goal in ("next_夜航", "together_小满"):

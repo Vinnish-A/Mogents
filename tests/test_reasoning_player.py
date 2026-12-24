@@ -15,6 +15,7 @@ with (Path(__file__).parents[1] / "experiments/recog1/reasoning.tsv").open() as 
 
 def before(key):
     r = Room("reasoning")
+    r.rung = {"early_bell": 1080}  # the curtain bell rings at 2880
     s = r.session
     for cmd in s.script.summaries["IV"].proofs["all_firm"].commands:
         if (
@@ -42,14 +43,10 @@ def test_reasoning_player(room, step, expected, ch, text):
         assert result["decision"] == "paid_action"
         assert result["action"] == "照做"
         assert not result["fallback"]
-        assert s.state.node == ("interrupt" if expected == "tapping" else "paid_action")
-        if expected == "tapping":
-            assert s.state.values["saved"]
+        assert s.state.node == "paid_action"
         room[1].chat.assert_called_once()
         assert r.reaction[1][0]["speaker"] == "芝士焗饭"
-        assert r.reaction[1][0]["channel"] == (
-            "dm:芝士焗饭" if expected == "tapping" else "public"
-        )
+        assert r.reaction[1][0]["channel"] == "public"
         assert result["motions_v2_plan"]["requested_action"]["clip_name"] == "stretch"
         return
     result = send(r, text, ch)
@@ -97,13 +94,9 @@ def test_recognize_without_free_points(room, step, expected, ch, text):
 
 
 def test_ordinary_chat_is_not_an_order(room):
-    r = before("tapping")
+    r = before("knock")
     send(r, "双手举起来伸个懒腰")
-    assert r.session.state.node == "tapping"
-    result = send(r, "zzzzzz", paid=True)
-    assert result["tap_kind"] == "unknown" and r.session.state.values["saved"]
-    r = before("tapping")
-    assert send(r, "stretch", "perk", paid=True)["decision"] == "paid_action"
+    assert r.session.state.node == "knock"
 
 
 def test_early_answer_is_still_evidence_after_save_and_transition(room):

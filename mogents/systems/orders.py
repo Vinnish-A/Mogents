@@ -3,7 +3,8 @@
 import re
 
 
-# Live desk clips and the shorter opening used by the double at the door.
+LABELS = {"sip": "喝口热可可", "song": "一首歌", "stretch": "伸个懒腰", "finger_heart": "比心",
+          "turn": "回头看一眼", "look": "看镜头3秒"}
 MENU = {
     "sip": ("sip", "drink", "杯子"),
     "song": ("read_monitor", "speak", ""),
@@ -31,6 +32,11 @@ ORDERS = [
     (r"打个招呼", "wave_small", "gesture", ""),
     (r"^(?:起来|站起来)?跳(?:一小段|一段|个)?舞$", "M85", "stand", ""),
 ]
+
+
+def label(req):
+    """The order as the whole room reads it."""
+    return LABELS.get(req.text, req.text) if req.channel == "perk" else req.text
 
 
 def live_order(req):
