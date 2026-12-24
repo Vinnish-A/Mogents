@@ -484,7 +484,7 @@ def prepare(
         幕=session.stage()["act"],
         节点=node,
         已知=[
-            ctx["facts"][k]
+            ctx["facts"][k].replace("{写到}", "第%d套第%d题" % current.paper)
             for k in ctx["knows"]
             if k != "study" or ASK_STUDY.search(text) or TALK_STUDY.search(text)
         ],

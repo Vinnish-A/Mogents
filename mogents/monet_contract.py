@@ -84,6 +84,7 @@ class Room:
         self.replies = {}
         self.recent = deque()
         self.feed = []  # the public feed as the page last showed it, see dialogue.heard
+        self.paper = (3, 17)  # the set and question she is writing
         self.dates = {}  # day number -> date, as the page's calendar shows it
         self.hour = None  # the player's local hour; the room runs on the player's clock
         self.dark = None  # whether the page lights the room for night
@@ -173,7 +174,9 @@ class Room:
         if actor == "死号借用":
             return self.session.script.tables["borrowed"][node]
         if actor == "群众":
-            return f"游客_{Random(f'{self.session.seed}/{at}').randrange(1000, 10000)}"
+            # 第二幕挑衅、被踢、重连回来的是同一个人
+            who = "visitor" if node in ("visitor", "visitor_return") else at
+            return f"游客_{Random(f'{self.session.seed}/{who}').randrange(1000, 10000)}"
         return actor
 
     def visible_dialogue(self):

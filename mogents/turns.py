@@ -27,6 +27,7 @@ class Step(BaseModel):
     # An old post, or somebody else's: on the wall for everyone, never evidence.
     forwarded_post: bool = False
     dates: dict[str, str] = {}
+    paper: tuple[int, int] = (3, 17)  # which set and question she is on, from the page
     message_id: str = Field(
         default_factory=lambda: secrets.token_hex(12), min_length=1, max_length=80
     )
@@ -160,6 +161,7 @@ async def play(current, req, *, target="", task=""):
         }})
     if req.dates:
         current.dates = req.dates
+    current.paper = req.paper
     key = (req.channel, req.message_id)
     if key not in current.replies:
         if (

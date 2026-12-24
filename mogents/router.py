@@ -81,6 +81,7 @@ class Turn(BaseModel):
     recent: list[dict] = []
     clock: dict = {}
     dates: dict[str, str] = {}
+    paper: tuple[int, int] = (3, 17)
 
 
 async def side_turn(current, req):
@@ -133,6 +134,7 @@ async def turn(req: Turn):
             sid=req.sid,
             text=text,
             dates=req.dates,
+            paper=req.paper,
             player_name=req.name,
             message_id=req.message_id,
         )
