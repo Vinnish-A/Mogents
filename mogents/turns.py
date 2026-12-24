@@ -27,6 +27,8 @@ class Step(BaseModel):
     # An old post, or somebody else's: on the wall for everyone, never evidence.
     forwarded_post: bool = False
     dates: dict[str, str] = {}
+    visitor: str = Field("", max_length=24)
+    dark: float | None = None
     paper: tuple[int, int] = (3, 17)  # which set and question she is on, from the page
     message_id: str = Field(
         default_factory=lambda: secrets.token_hex(12), min_length=1, max_length=80
@@ -159,6 +161,9 @@ async def play(current, req, *, target="", task=""):
         req = req.model_copy(update={"forwarded_qbox": {
             k: v for k, v in req.forwarded_qbox.items() if k in ("q", "a")
         }})
+    current.visitor = req.visitor or current.visitor
+    if req.dark is not None:
+        current.dark = req.dark
     if req.dates:
         current.dates = req.dates
     current.paper = req.paper
@@ -713,6 +718,15 @@ async def handle(current, req, *, target="", task="", post_events):
     )
     if ordered and "paid_action" in choices:
         choice = "paid_action"
+    if channel == "tablemate" and selected == "refuse" and not choice:
+        # 她还没问，他先说清楚不留：后面几拍都不演了，直接当那一问的回答
+        while s.state.node != "stay1":
+            current.apply(
+                dict(op="choice", name="deny")
+                if s.state.node == "camera"
+                else dict(op="action_settled", name=s.state.active[1])
+            )
+        choice = "refuse"
     if (
         ordered
         and not plan
@@ -892,7 +906,7 @@ async def handle(current, req, *, target="", task="", post_events):
         elif selected.startswith("qa:"):
             source = "你刚按他说的翻到了提问箱里的原话。"
         else:
-            source = "你刚按他说的查了已公开的回放。只有回放能证明的部分才算数。"
+            source = "你刚按他说的去翻了回放。只有回放能证明的部分才算数。"
         task = source + "你们隔着屏幕私聊。告诉他这件事让你怎么想，不补写以前的经历，不追问他在场时的细节。"
     # On the public feed the merged call also said who picks the line up: the host, one resident, or nobody.
     draft = current.draft or {}

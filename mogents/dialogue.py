@@ -364,14 +364,14 @@ def daypart(dark):
     """What she sees outside her window. The sky follows the story (0 a dull yellow
     afternoon, 1 night), never the player's clock, so nobody here knows the hour."""
     if dark <= 0.1:
-        now = "傍晚，外面是夕阳，天还没黑"
+        now = "傍晚，外面下着雨，雨里还有夕阳，天没黑"
     elif dark < 0.5:
-        now = "傍晚，外面正一点点暗下来"
+        now = "傍晚，外面下着雨，正一点点暗下来"
     elif dark < 1:
-        now = "傍晚，天都快黑了"
+        now = "傍晚，外面下着雨，天都快黑了"
     else:
-        now = "晚上，外面已经全黑了"
-    return now + "。有人问几点，看看窗外随口答，不报数字"
+        now = "晚上，外面全黑了，还在下雨"
+    return now + "。这场雨断断续续下了好几天，今天没停过。有人问几点，看看窗外随口答，不报数字"
 
 
 def conversation_for(history, actor):
@@ -503,7 +503,7 @@ def prepare(
             if x["发言人"] not in (actor, "玩家")
             and not (current.feed and x["频道"] == "public")
         ],
-        记忆=current.memory.get(actor if channel == "public" else f"{actor}/{channel}", []),
+        玩家自己说过的=current.memory.get(actor if channel == "public" else f"{actor}/{channel}", []),
         判定=decision or intent or "普通交谈",
         可选反应=REACTS,
         动作决定=action,
@@ -541,6 +541,8 @@ def prepare(
     )
     data["判定"] = meaning.get(decision, data["判定"])
     data.update(rules.speech_context(session, actor, channel))
+    if "那个游客" in data and current.visitor:
+        data["那个游客"] = f"他的名字是{current.visitor}。" + data["那个游客"]
     if actor in rules.RESIDENTS:
         # Classification IDs and unlock conditions are for the engine alone.
         data.pop("判定")

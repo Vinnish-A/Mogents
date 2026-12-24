@@ -85,6 +85,7 @@ class Room:
         self.recent = deque()
         self.feed = []  # the public feed as the page last showed it, see dialogue.heard
         self.paper = (3, 17)  # the set and question she is writing
+        self.visitor = ""  # the newcomer who was thrown out in act II, as the page named them
         self.dates = {}  # day number -> date, as the page's calendar shows it
         self.dark = None  # how dark it is outside her window: 0 the opening afternoon, 1 night
         self.cues = {}

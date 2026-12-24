@@ -81,6 +81,7 @@ class Turn(BaseModel):
     recent: list[dict] = []
     dark: float | None = None
     dates: dict[str, str] = {}
+    visitor: str = Field("", max_length=24)
     paper: tuple[int, int] = (3, 17)
 
 
@@ -133,6 +134,7 @@ async def turn(req: Turn):
             sid=req.sid,
             text=text,
             dates=req.dates,
+            visitor=req.visitor,
             paper=req.paper,
             player_name=req.name,
             message_id=req.message_id,

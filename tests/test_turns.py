@@ -81,7 +81,7 @@ def test_history(room):
     assert [x["内容"] for x in data["对话"]] == [
         part for i in range(7) for part in (f"问题{i}", f"答{i}")
     ] + ["今天累吗"]
-    assert data["记忆"] == [f"爱好{i}" for i in range(2, 7)]
+    assert data["玩家自己说过的"] == [f"爱好{i}" for i in range(2, 7)]
     assert "模拟卷" not in prompt["user_prompt"]
     assert model.chat.call_count == 8
 
@@ -103,7 +103,7 @@ def test_private_and_restore(room):
     assert "藕" not in model.chat.call_args.kwargs["user_prompt"]
     submit(client, "我喜欢什么", "dm:27")
     data = json.loads(model.chat.call_args.kwargs["user_prompt"])
-    assert data["记忆"] == ["爱吃藕"] and "后来" not in str(data)
+    assert data["玩家自己说过的"] == ["爱吃藕"] and "后来" not in str(data)
 
 
 def test_quote_and_action(room):

@@ -32,6 +32,23 @@ def test_refusal_from_classifier(room, text):
     room[1].chat.assert_called()
 
 
+@pytest.mark.parametrize("node, choice", [
+    ("clear", ""), ("camera", "allow"), ("allow", "allow"), ("deny", "deny"), ("memory", "deny"),
+])
+def test_refusal_before_she_asks_skips_the_question(room, monkeypatch, node, choice):
+    r = Room("early")
+    prepare(r, "clear")
+    while r.session.state.node != node:
+        active = r.session.state.active
+        r.apply(dict(op="action_settled", name=active[1]) if active else dict(op="choice", name=choice))
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value={"choice": "none"}))
+    send(r, "这杯是给我的吗", channel="tablemate")
+    assert r.session.state.node == node
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value={"choice": "refuse"}))
+    assert send(r, "我不留", channel="tablemate", message_id="no")["decision"] == "tablemate_kick"
+    assert r.session.state.node == "kick" and "stay1" in r.session.state.visited
+
+
 def test_three_turns_include_timeout_and_duplicate(room):
     r = Room("pause")
     prepare(r, "stay1")
@@ -44,6 +61,15 @@ def test_three_turns_include_timeout_and_duplicate(room):
     send(r, "那你吃过晚饭了吗？")
     assert r.session.state.node == "automatic"
     assert not r.session.state.values["signed"]
+
+
+@pytest.mark.parametrize("answer", [{"choice": "unsure"}, {"choice": "none"}, TimeoutError()])
+def test_plain_refusal_survives_a_lost_reading(room, monkeypatch, answer):
+    r = Room("lost")
+    prepare(r, "stay1")
+    monkeypatch.setattr(critical, "classify", AsyncMock(side_effect=[answer] * 2))
+    assert send(r, "不留。你把芝士焗饭还回来")["decision"] == "tablemate_kick"
+    assert r.session.state.node == "kick"
 
 
 @pytest.mark.parametrize(

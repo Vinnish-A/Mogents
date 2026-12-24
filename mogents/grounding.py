@@ -96,11 +96,11 @@ def conflict(actor, facts, line):
             return facts["经历"]
     if (
         "回放" in facts
-        and "已经公开" in facts["回放"]
+        and "也能去看" in facts["回放"]
         and "私信" not in facts
         and re.search("核不了|核实不了|没法核|没法看|看不了回放", line)
     ):
-        return "现在可以翻公开的回放，是否亲历是另一回事。"
+        return "那场回放现在就翻得到，是否亲历是另一回事。"
     if facts.get("主播公屏原话") and re.search("只说了|只发了|就说了句|只打了", line):
         return "按主播公屏原话回应，不能凭局部记录断言她只说过一句话。"
     if "截图" in facts and re.search(

@@ -26,7 +26,7 @@ def test_feed_and_sky_reach_the_speaker(room):
     data = dialogue.prepare(game, "寞寞", "public", message="芝士外卖别退啊")["data"]
     assert data["公屏最近"][0] == dict(发言人="芝士焗饭", 内容="已经到了，手机静音了...两个未接来电")
     assert data["公屏最近"][1]["发言人"] == "玩家"
-    assert data["现在"].startswith("傍晚，外面是夕阳")
+    assert data["现在"].startswith("傍晚，外面下着雨，雨里还有夕阳")
 
 
 def test_dms_stay_apart_on_the_public_feed(room):

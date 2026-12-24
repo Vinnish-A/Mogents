@@ -16,6 +16,13 @@ HINTS = OPTIONS["hints"]
 NOISE = re.compile(r"[\s\d6６哈呵嘿嘻草?？!！。.…~～]+")
 
 
+# 模型没判出来时，开头就摆明了不留的话照样算拒绝：不能把“不留”当成默认答应。
+REFUSAL = re.compile(
+    r"我?(?:才)?(?:不(?:留|要|行|好|了|愿意|同意|答应|可能|想?(?:留下来?|留|当|做|陪你?)(?:你的?)?(?:同桌)?)|"
+    r"拒绝|休想|做梦|别想|没门|滚|走了|要走了?|先走了)(?:你|啊|呢|的|了|吧)?"
+)
+
+
 def understanding(session, text, choice):
     labels = session.script.tables["speech_decisions"]
     hints = {}
@@ -50,6 +57,11 @@ def literal(text, words):
 
     token = trim(text)
     return next((w for w in words if token and trim(w) == token), "")
+
+
+def unheard(text):
+    first = re.split(r"[\s，。,.!！~～…、；;]+", text.strip(), maxsplit=1)[0]
+    return "refuse" if REFUSAL.fullmatch(first) else "clarify"
 
 
 async def classify(data, *, room=None, speaker="", timeout=10):
@@ -134,6 +146,8 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         add("replay", ["dm_" + channel.split(":")[1]])
     else:
         add("privacy")
+        if channel == "tablemate":
+            add("early")
         if channel == "qbox":
             allowed = (
                 set(events)
@@ -265,7 +279,10 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         )
         if grounding.requires_plan(channel, text):
             return {"failure": type(exc).__name__}
-        return {"choice": "clarify" if stay else "signal" if signal else ""}
+        plain = unheard(text) if stay else "signal" if signal else ""
+        if channel == "tablemate" and unheard(text) == "refuse":
+            plain = "refuse"
+        return {"choice": plain}
     choice = result["choice"]
     if choice.startswith("recall:"):
         room.draft = None
@@ -290,7 +307,7 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         if choice == "accept_high":
             return {"choice": "accept"}
         if choice in ("unsure", "none"):
-            return {"choice": "clarify"}
+            return {"choice": unheard(text)}
         return {"choice": choice}
     if choice == "open_door" and (
         result.get("confidence") != "high" or result.get("directive") is not True
