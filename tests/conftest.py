@@ -49,8 +49,9 @@ def room(monkeypatch, tmp_path):
 @pytest.fixture(autouse=True)
 def scripted_classifier(monkeypatch):
     from experiments.recog3 import offline
-    from mogents import critical
+    from mogents import critical, jest
 
     monkeypatch.setattr(critical, "classify", offline.classify)
+    monkeypatch.setattr(jest, "read", offline.read)
     from unittest.mock import AsyncMock
     monkeypatch.setattr(dialogue, "review", AsyncMock(return_value=""))

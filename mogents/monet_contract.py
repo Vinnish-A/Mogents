@@ -79,6 +79,7 @@ class Room:
         self.sid = sid
         self.session = Session(script(), seed=secrets.randbits(63))
         self.memory = {}
+        self.jests = []  # what he has joked about or cursed on the feed tonight, and what she said back
         self.draft = None  # this turn's merged answer, see dialogue.understand
         self.last_react = "none"
         self.replies = {}
@@ -162,6 +163,7 @@ class Room:
         fresh = Room(self.sid)
         fresh.session = session
         w = session.state
+        fresh.jests = [x for x in self.jests if x["at"] <= at]
         fresh.signals = {a: s for a, s in self.signals.items() if a in w.bound}
         if "called" in w.visited or "ready" in w.visited:
             fresh.called = [a for a in self.called if a in w.bound]
@@ -672,6 +674,7 @@ class Room:
             store.root / f"memory-{slot}.json",
             dict(
                 memory=self.memory,
+                jests=self.jests,
                 probe=self.probe,
                 sound=self.sound,
                 digest=sha256(store.slot(slot).read_bytes()).hexdigest(),
@@ -736,6 +739,7 @@ class Room:
             meta["probe"],
             meta["landed"],
         )
+        self.jests = meta["jests"]
         self.last_react = "none"
         self.cues.clear()
         self.feed.clear()

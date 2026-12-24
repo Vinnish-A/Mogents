@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from . import dialogue, regs, stage_routes, storage
+from .jest import Seen
 from .monet_contract import rooms, rules, script
 from .turns import Step, play
 
@@ -73,8 +74,6 @@ class Turn(BaseModel):
     msgs: list[Message] = []
     name: str = ""
     to: str | None = ""
-    cands: list[dict] = []
-    prev: list[str] = []
     gift: str = ""
     stage_step: dict = {}
     search: bool = False
@@ -83,6 +82,7 @@ class Turn(BaseModel):
     dates: dict[str, str] = {}
     visitor: str = Field("", max_length=24)
     paper: tuple[int, int] = (3, 17)
+    seen: Seen = Seen()
 
 
 async def side_turn(current, req):
@@ -103,23 +103,6 @@ async def side_turn(current, req):
 @router.post("/api/mogents/turn")
 async def turn(req: Turn):
     text = req.msgs[-1].text if req.msgs else req.stage_step.get("text", "")
-    if req.kind == "memecheck":
-        try:
-            verdict = await dialogue.ask(
-                (dialogue.DATA / "memecheck.md").read_text(),
-                dict(text=text, candidates=req.cands, previous=req.prev),
-                timeout=4.5,
-            )
-            found = verdict.get("id") in [x.get("id") for x in req.cands]
-            return dict(
-                ok=True,
-                meme=found and verdict.get("meme") is True,
-                id=verdict.get("id", ""),
-                conf=float(verdict.get("conf", 0)),
-            )
-        except Exception as exc:
-            dialogue.log.warning("memecheck failed error=%s", type(exc).__name__)
-            return dict(ok=False, meme=False, conf=0)
     async with stage_routes.locked(req.sid) as current:
         if req.recent:
             current.feed = dialogue.heard(req.recent)
@@ -138,13 +121,12 @@ async def turn(req: Turn):
             paper=req.paper,
             player_name=req.name,
             message_id=req.message_id,
+            seen=req.seen,
         )
         task = "对方想要一份小礼物，你准备递给他。" if req.kind == "gift" else ""
         result = await play(current, step, target=target, task=task)
-        meme = result["decision"] == "meme"
         if (
             req.search
-            and not meme
             and req.kind == "chat"
             and not target
             and result["decision"] == "chat"
@@ -155,7 +137,6 @@ async def turn(req: Turn):
                 and not known[1].get("hidden")
                 and storage.memes.norm(text) == known[0]
             ):
-                meme = True
                 storage.memes.hit(known[0])
             elif text.endswith("是什么梗") and storage.memes.learnable(
                 text[:-4], req.name
@@ -177,7 +158,7 @@ async def turn(req: Turn):
             beat["gift"] = dict(type=req.gift, params={})
         at = (
             dict(name=target, text=result["reply"][0])
-            if target and result["reply"]
+            if target and result["reply"] and result["speaker"] == target
             else None
         )
         storage.record(
@@ -192,8 +173,5 @@ async def turn(req: Turn):
             at=at,
             stage_outcome=result,
             intent=result["decision"],
-            meme=meme,
-            meme_conf=1 if meme else 0,
-            meme_span=text if meme else "",
             silent=result.get("silent", False),
         )

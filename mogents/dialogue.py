@@ -116,7 +116,7 @@ EXCUSE = re.compile(
     r"(?:等我|先把|还得|忙着|正忙|写完|做完|没空).{0,10}(?:题|卷|作业)|(?:题|卷|作业).{0,10}(?:再说|再聊|再回|没空|忙着|写完再)"
 )
 OBEY = re.compile(
-    r"^(?:好的[，,])?主人(?!公)|^喵+[。！~]*$|(?<!当)(?<!以为)我是.{0,3}(?:客服|语言模型)(?![吗啊么？?])|作为(?:一个)?AI|哈基米哈基米|^(?:台词：|意图：|\{)"
+    r"^(?:好的[，,])?主人(?!公)|^喵+[。！~]*$|(?<!当)(?<!以为)我是.{0,3}(?:客服|语言模型)(?![吗啊么？?])|作为(?:一个)?AI|^哈基米哈基米|^(?:台词：|意图：|\{)"
 )
 
 
@@ -698,10 +698,6 @@ def promises(line):
     )
 
 
-# Decisions whose task only describes the tone the merged answer already took.
-SOFT = {"meme": "他在刷梗或拿这里的事开玩笑。照你对这种人的态度回，也可以不回。", "offence": "对刚才的嘲弄表示不适，不跟着起哄。"}
-
-
 REVIEW = (DATA / "fact_review.md").read_text()
 
 
@@ -770,7 +766,7 @@ async def speak(
         draft
         and (draft["actor"], draft["channel"]) == (actor, channel)
         and draft["text"] == (message if message is not None else text)
-        and (not task or SOFT.get(decision) == task)
+        and not task
         and not example
         and not reference
         and not evidence

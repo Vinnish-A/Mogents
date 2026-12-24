@@ -1,11 +1,12 @@
 """Interpret a single submitted message against the open Monet vocabulary."""
 
+import asyncio
 import secrets
 import time
 
 from pydantic import BaseModel, Field, model_validator
 
-from . import critical, deferred
+from . import critical, deferred, jest
 from . import dialogue as d
 from . import recognition as rec
 from .monet_contract import context, display, rules, speaker, timing
@@ -30,6 +31,7 @@ class Step(BaseModel):
     visitor: str = Field("", max_length=24)
     dark: float | None = None
     paper: tuple[int, int] = (3, 17)  # which set and question she is on, from the page
+    seen: jest.Seen = jest.Seen()  # what the page saw him do while writing this one
     message_id: str = Field(
         default_factory=lambda: secrets.token_hex(12), min_length=1, max_length=80
     )
@@ -253,6 +255,44 @@ async def about_the_sound(current, req, selected, line, text, understood, answer
     return await answer(selected, said["over"], fallback=said["gone"])
 
 
+# 一句玩笑里带着这些，剧情先走
+PLOT = ("plan", "leak27", "urge_leave", "probe", "anger", "propose_signal")
+MILD = ("ask_sound", "farewell", "exam", "finals", "visiting")
+
+
+async def early_warning(current):
+    """第一幕提前说破，27 私下来问他怎么知道的。"""
+    if current.session.stage()["active"] != ("insert", "early_dm27"):
+        return []
+    dm = await d.speak(current, "27", "dm:27", intent="spoiler")
+    return [dict(speaker="27", channel="dm:27", text=dm["line"])] if dm["line"] else []
+
+
+async def jested(current, req, kind, who, selected):
+    """他拿这里开玩笑或者骂人。Monet 记账，她照当前这一级回一句，第四级把他踢出去。"""
+    s = current.session
+    line = dict(channel="public", text=req.text.strip())
+    event = rules.JESTS.get(kind) or rules.LAUGHED_AT.get(who, "")
+    before = rules.rung(s)
+    report(current, event, req.message_id, line, cut=timing.idling(s.state.node, current.elapsed()))
+    at = len(s.records)
+    rung = rules.rung(s)
+    extra = []
+    if selected == "spoiler":
+        report(current, selected, req.message_id)
+        extra = await early_warning(current)
+    if rung > 3:
+        return outcome(current, [], event, silent=True, speaker="寞寞", extra_lines=extra)
+    if kind == "看笑话":
+        rung = 1  # 对她不算事，她只是好奇地问回一句
+    elif rung == before:
+        rung = 0
+    said, fact, failure = await jest.answer(current, rung, line["text"], req.seen)
+    current.jests.append(dict(at=at, t=current.elapsed(), he=line["text"], you=said, fact=fact))
+    return outcome(current, [said] if said else [], event or "chat", silent=not said, speaker="寞寞",
+                   rung=0 if kind == "看笑话" else rung, failure=failure or None, extra_lines=extra)
+
+
 async def handle(current, req, *, target="", task="", post_events):
     s = current.session
     current.draft = None
@@ -365,10 +405,15 @@ async def handle(current, req, *, target="", task="", post_events):
         elif active and text in words:
             literal = text
     result = {}
+    joke = dict(kind="日常", who="")
     if ordered and req.channel == "public" and stage["node"] == "request" and not live_order(req):
         result = await critical.decide(current, actor, channel, text, events, paid=True)
     elif not ordered and req.forwarded_qbox is None and not literal:
-        result = await critical.decide(current, actor, channel, text, events)
+        deciding = critical.decide(current, actor, channel, text, events)
+        if channel == "public" and "offence" in events and not critical.NOISE.fullmatch(text):
+            result, joke = await asyncio.gather(deciding, jest.read(current, text))
+        else:
+            result = await deciding
     elif CONVINCE in events and rec.forwarded_key(s, req) is not None:
         box_said = f"我问提问箱：{req.forwarded_qbox['q']}。她自己回：{req.forwarded_qbox['a']}。{text}"
         result = await critical.decide(current, actor, channel, box_said, events)
@@ -377,6 +422,12 @@ async def handle(current, req, *, target="", task="", post_events):
     if result.get("failure"):
         return outcome(current, [], "unavailable", failure=result["failure"])
     selected = result.get("choice", "")
+    truth = channel == "public" and result.get("truth") and not (ordered or literal)
+    if joke["kind"] != "日常" and not truth and selected not in (
+        PLOT if joke["kind"] == "攻击" else PLOT + MILD
+    ):
+        current.draft = None
+        return await jested(current, req, joke["kind"], joke["who"], selected)
     reading = result.get("topic", selected)
     if reading in ("propose_signal", "pact"):
         current.proposed_words[channel] = result.get("word", "")
@@ -436,7 +487,6 @@ async def handle(current, req, *, target="", task="", post_events):
     if selected in ("ask_sound", "sound", "last_sound", "startled"):
         return await about_the_sound(current, req, selected, line, text, understood, answer)
     topic = selected.split("_")[0] if selected in critical.OPTIONS["privacy"] else ""
-    truth = channel == "public" and result.get("truth") and not (ordered or literal)
     if box and result.get("seen") and stage["act"] != "I":
         # 他看见她了，不再当她是寞寞。箱子里她不能撒谎，也删不掉，只能反唇相讥一句（就你聪明是吧），然后锁上。
         # 指责她害了谁不算：那还是把她当成一个坏人，照常拧着答。
@@ -450,12 +500,7 @@ async def handle(current, req, *, target="", task="", post_events):
         current.wipe = True
         if stage["act"] != "IV":
             report(current, "spoiler", req.message_id, line)
-            extra = []
-            if s.stage()["active"] == ("insert", "early_dm27"):
-                dm = await d.speak(current, "27", "dm:27", intent="spoiler")
-                if dm["line"]:
-                    extra.append(dict(speaker="27", channel="dm:27", text=dm["line"]))
-            return outcome(current, [], "found_out", silent=True, extra_lines=extra)
+            return outcome(current, [], "found_out", silent=True, extra_lines=await early_warning(current))
         if selected not in ("probe", "anger"):
             selected = "probe" if "probe" in events else ""
         task = "他在公屏上说破了你是什么。你刚把他那句删了，别复述，也别承认。反问他，或者黏人地留他。"
@@ -556,8 +601,7 @@ async def handle(current, req, *, target="", task="", post_events):
         if selected in ("farewell", "quote"):
             intent = selected
         elif selected in events:
-            # 因为这个被踢过一次，再起哄就跟别的冒犯一样接着算，不会一句就踢
-            event = "offence" if selected == "taunt" and s.state.kicks.get("offence") else selected
+            event = selected
     callouts = []
     if stage["act"] == "IV" and not ordered:
         if channel in ("qbox", "public"):
@@ -573,6 +617,8 @@ async def handle(current, req, *, target="", task="", post_events):
                 event = "callout_夜航"
     if line:
         report(current, event, req.message_id, line, **proof)
+        if joke["who"] in rules.RESIDENTS:  # 只阴阳某个常驻：跟她无关，那个人自己记着
+            report(current, "sarcasm_" + joke["who"], req.message_id)
         if event == "plan" and "plan_x" in events:
             report(current, "plan_x", req.message_id)
     mutations = {"qbox_solution_clean": "TAINTED_ASKED"} if current.tainted else {}
@@ -625,33 +671,6 @@ async def handle(current, req, *, target="", task="", post_events):
         return outcome(current, [], event)
     if selected == "warn" and s.state.node == "knock" and current.excuse():
         return outcome(current, [], "warn")
-    if event in ("offence", "meme"):
-        # Consume Monet's reaction without changing the offence counter.
-        active = s.stage()["active"]
-        extras = []
-        if stage["act"] == "I" and active and active[0] == "insert":
-            who = {"ignore_meme": "芝士焗饭", "cold": "小满", "silence": "夜航"}.get(
-                active[1]
-            )
-            if who:
-                dest = "dm:夜航" if who == "夜航" else "public"
-                reply = await d.speak(
-                    current,
-                    who,
-                    dest,
-                    decision=event,
-                    understood=understood,
-                    message=text,
-                    task=s.script.tables["audience"][who],
-                )
-                if reply["line"]:
-                    extras.append(dict(speaker=who, channel=dest, text=reply["line"]))
-                return outcome(
-                    current, [], event, extra_lines=extras, silent=not extras
-                )
-        if active == ("insert", "kick"):
-            return outcome(current, [], event)
-        return await answer(event, d.SOFT[event])
     if event == "expose40":
         intent = event
     if event in ("ask_hidden", "ask_hidden_late"):
@@ -873,10 +892,8 @@ async def handle(current, req, *, target="", task="", post_events):
         and not proof
     ):
         return outcome(current, [], "silent")
-    if event == "spoiler" and s.stage()["active"] == ("insert", "early_dm27"):
-        dm = await d.speak(current, "27", "dm:27", intent="spoiler")
-        if dm["line"]:
-            extra.append(dict(speaker="27", channel="dm:27", text=dm["line"]))
+    if event == "spoiler":
+        extra += await early_warning(current)
     ctx = context(s, actor, channel, history_limit=0)
     if event in ("probe", "anger", "slip") and not truth:
         task = {

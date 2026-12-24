@@ -85,7 +85,7 @@ def test_meme_context_and_welcome(room):
     assert not any("提问箱" in x["text"] for x in stage_lines(game))
     send(game, "鸡你太美 666666")
     data = json.loads(room[1].chat.call_args.kwargs["user_prompt"])
-    assert "鸡你太美" in data["玩家这句是什么"]["可能用到的梗"]
+    assert "鸡你太美" in data["可能用到的梗"]
 
 
 def test_acknowledgement_is_not_new_information():

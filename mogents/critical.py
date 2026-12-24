@@ -23,8 +23,8 @@ REFUSAL = re.compile(
 )
 
 
-def understanding(session, text, choice):
-    labels = session.script.tables["speech_decisions"]
+def known_memes(text):
+    """The lexicon only helps to follow him. A hit judges nothing."""
     hints = {}
     for word in sorted(MEMES, key=len, reverse=True):
         if (
@@ -34,6 +34,11 @@ def understanding(session, text, choice):
             and not any(word in w for w in hints)
         ):
             hints[word] = MEMES[word]
+    return hints
+
+
+def understanding(session, text, choice):
+    labels = session.script.tables["speech_decisions"]
     result = {"意图": labels.get(choice, choice or "日常交谈")}
     if choice in ("propose_signal", "codeword"):
         result.update(
@@ -41,7 +46,7 @@ def understanding(session, text, choice):
             执行退网的人="被呼叫的观众",
             主播="旁听，只知道公屏有人在传暗号",
         )
-    if hints:
+    if hints := known_memes(text):
         result["可能用到的梗"] = hints
     return result
 
@@ -75,8 +80,6 @@ async def classify(data, *, room=None, speaker="", timeout=10):
         system += PROMPTS["agreement"]
     if "pact" in data["选项"] or "propose_signal" in data["选项"]:
         system += PROMPTS["quotation"]
-    if "offence" in data["选项"]:
-        system += PROMPTS["public"]
     if "附加人物" in data:
         system += PROMPTS["people"]
     if room is not None:
@@ -165,16 +168,9 @@ async def decide(room, actor, channel, text, events, *, paid=False):
             info["附加字段"] = PROMPTS["附加字段"]
         if channel == "public":
             add("public", set(events) | {"quote"} | ({"ask_sound", "scared"} if stage["act"] == "I" and rang(room) else set()))
-            if "offence" in options:
-                options["casual"] = PROMPTS["casual"]
-                options["concern"] = PROMPTS["concern"]
             options["farewell"] = PROMPTS["farewell"]
             info["称呼"] = PROMPTS["称呼"]
             info["附加字段"] = PROMPTS["公屏附加字段"]
-            if "meme" in options:
-                info["玩笑参考，使用不一定是刷梗"] = {
-                    k: v for k, v in MEMES.items() if not k.startswith("_")
-                }
         if node in (*timing.GREETING, "hello", "welcome") and channel in ("public", "dm:芝士焗饭"):
             add("greet")
             info["寒暄背景"] = PROMPTS["rules_greet"]

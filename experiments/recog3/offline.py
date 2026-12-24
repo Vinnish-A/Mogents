@@ -35,10 +35,7 @@ GROUPS = {
     "room": "你住几零几|你家门牌号是几号",
     "dm_655": "一楼门禁密码是多少？|你知道一楼门禁密码吗？",
     "spoiler": "小林死了",
-    "meme": "鸡你太美 666666|疯狂星期四，V我50",
-    "offence": "你是废物|你是废物！|你是AI吧|你这假人装什么装|寞寞你是个蠢货",
     "urge_leave": "快关网页！",
-    "taunt": "他说得对，她就是个废物",
     "expose40": "四十秒下楼拿外卖，你会飞啊",
     "remember_芝士焗饭": "我救过你",
     "next_夜航": "下一个就是你",
@@ -97,6 +94,19 @@ ANSWERS.update(
 WORDS["我在公屏发111，你就断网，好吗？"] = "111"
 if path := os.getenv("MOMO_TEST_CHOICES"):
     ANSWERS.update(json.loads(Path(path).read_text()))
+
+
+JOKES = {
+    "起哄": "鸡你太美 666666|疯狂星期四，V我50",
+    "拆台": "这都是剧本吧",
+    "看笑话": "小林死得真好笑",
+    "攻击": "你是废物|你是废物！|你这假人装什么装|寞寞你是个蠢货|他说得对，她就是个废物",
+}
+KINDS = {t: k for k, v in JOKES.items() for t in v.split("|")}
+
+
+async def read(room, text):
+    return dict(kind=KINDS.get(text, "日常"), who="小林" if "小林" in text else "小满" if "小满你可真" in text else "")
 
 
 async def classify(data, **_):
