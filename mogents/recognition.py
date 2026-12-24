@@ -10,6 +10,22 @@ def asks(line):
     return line["channel"] == "qbox" and not line.get("actor")
 
 
+PEN = re.compile("笔|旧东西|旧物|那件东西|原主")
+DOOR = re.compile("(?<![敲开])门(?!铃|外)|进去|进得|送进|送过去|送到|怎么送|怎么还|走到")
+
+
+def on_the_box(session, actor, text, events):
+    """提问箱人人看得见。玩家问到了、又跟他说起这件事，他自己就翻得到，不用玩家把原话再递一遍。"""
+    def open_for(key):
+        return key in session.state.qa and key + "_" + actor in events
+
+    pen, door = PEN.search(text), DOOR.search(text)
+    if door and open_for("inside") and (pen or session.state.counts.get("old_pen_" + actor)):
+        if session.state.counts.get("old_pen_" + actor) or not open_for("old_pen"):
+            return "qa:inside"
+    return "qa:old_pen" if pen and open_for("old_pen") else ""
+
+
 def forwarded_key(session, req):
     """None means absent, an empty key means genuine but not registered evidence."""
     rows = session.dialogue

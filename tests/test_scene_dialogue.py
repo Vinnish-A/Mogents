@@ -119,7 +119,7 @@ def test_returned_pen_is_in_tablemate_context(room):
     prepare(r, "stay1")
     asyncio.run(dialogue.speak(r, "寞寞", "tablemate"))
     data = json.loads(model.chat.call_args.kwargs["user_prompt"])
-    assert "他还了笔" in data["掉笔那会儿"]
+    assert "他捡起来递给你" in data["掉笔那会儿"]
 
 
 def test_personal_cards_and_private_roles(room):

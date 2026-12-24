@@ -75,11 +75,11 @@ def test_forward_in_any_beat(room, node):
     assert s.state.values["trust27"] == points
     out = send(r, "转发", "dm:27", forwarded_qbox=dict(q=q, a=a))
     assert out["decision"] == "old_pen_27"
-    assert s.state.values["trust27"] == points + 10
+    assert s.state.values["trust27"] == points + 20
     if node == "ask_868":
         send(r, "小林是哪天走的？", "qbox")
         send(r, "转发", "dm:27", forwarded_qbox=dict(q=q, a=a))
-        assert s.state.values["trust27"] == points + 10
+        assert s.state.values["trust27"] == points + 20
 
 
 @pytest.mark.parametrize(
@@ -134,3 +134,47 @@ def test_negative_appeals_are_not_proof(room):
         r = before(key)
         send(r, text, ch)
         assert not r.session.state.counts.get(key)
+
+
+def test_residents_never_place_the_old_pen_with_someone_else():
+    from mogents.dialogue import stray_pen
+
+    assert stray_pen("小林走那天，桌上也放着一支笔，我没动过。")
+    assert stray_pen("小林桌上那支笔一直搁着。")
+    assert stray_pen("那支笔是小林的。")
+    for ok in ("是不是小林的，她没说。", "笔在你手里，我反倒不敢往下想。", "那支笔不是小林的。", "小林的号还亮着。你那支笔她怎么说？"):
+        assert not stray_pen(ok), ok
+
+
+def test_a_lapsed_agreement_is_said_out_loud(monkeypatch):
+    from experiments.recog3.bench import setup
+
+    r = setup("pact")
+    s = r.session
+    s.apply(dict(op="choice", name="bind_27"))
+    s.state.values[s.script.actors["27"].score] = 60
+    before = dict(s.state.counts)
+    s.report(dict(type="asked_27", source="qbox", message_id="a", origin="test", confidence=1))
+    assert "27" in s.state.broken
+    r.sting(before)
+    said = [x["text"] for x in r.followups]
+    assert "说好的暗号不算了" in said
+    r.sting(dict(s.state.counts))
+    assert [x["text"] for x in r.followups] == said
+
+
+def test_residents_look_up_what_the_box_already_said():
+    from types import SimpleNamespace
+    from mogents.recognition import on_the_box
+
+    def look(text, qa=("old_pen", "inside"), done=()):
+        state = SimpleNamespace(qa=dict.fromkeys(qa, "x"), counts=dict.fromkeys(done, 1))
+        events = [k + "_27" for k in ("old_pen", "inside") if k + "_27" not in done]
+        return on_the_box(SimpleNamespace(state=state), "27", text, events)
+
+    assert look("那件旧东西会不会就是那支笔") == "qa:old_pen"
+    assert look("我进去送？我连门在哪都不知道", done=("old_pen_27",)) == "qa:inside"
+    assert look("笔怎么送到她跟前", qa=("inside",)) == "qa:inside"
+    assert look("那支笔呢", qa=()) == ""
+    assert look("芝士那边有人敲门", done=("old_pen_27",)) == ""
+    assert look("今晚吃什么") == ""

@@ -1,5 +1,6 @@
 """Interpret a single submitted message against the open Monet vocabulary."""
 
+import re
 import asyncio
 import secrets
 import time
@@ -177,9 +178,12 @@ async def play(current, req, *, target="", task=""):
         ):
             req = req.model_copy(update={"channel": "tablemate", "paid": False})
             target = task = ""
-        current.followups.clear()
+        current.chatted[req.channel] = current.elapsed()
+        # 他自己找来说的话还没送到，就多留一轮
+        current.followups = [x for x in current.followups if x.pop("own", False)]
         current.wipe, current.pressed = False, False
         before = set(current.called)
+        counts = dict(current.session.state.counts)
         asked, ticket = time.monotonic(), current.ticket
         post_events = []
         response = await handle(
@@ -192,6 +196,7 @@ async def play(current, req, *, target="", task=""):
             current.since += max(0, time.monotonic() - asked - 3)
         for event in post_events:
             report(current, event, req.message_id)
+        current.sting(counts)
         if rules.hesitation(current.session, set(current.called) - before):
             deferred.notify(
                 current,
@@ -291,6 +296,14 @@ async def jested(current, req, kind, who, selected):
     current.jests.append(dict(at=at, t=current.elapsed(), he=line["text"], you=said, fact=fact))
     return outcome(current, [said] if said else [], event or "chat", silent=not said, speaker="寞寞",
                    rung=0 if kind == "看笑话" else rung, failure=failure or None, extra_lines=extra)
+
+
+WHEN = re.compile("怎么.{0,8}(?:知道|通知|告诉|联系|说|约)|什么时候|啥时候|几时|何时|信号|暗号|口令|说一声|喊一声")
+EXPOSES = re.compile("27[^。！？!?]{0,12}(?:私聊|私下|小林|868|查|截图|截到|画面不|画面跟|画面和|喝水|告诉我|跟我说|对过|回放)|(?:私聊|私下|截图|小林)[^。！？!?]{0,8}27")
+MOVED = (
+    "line 说这件事让你一下子想到了什么，要让他看出你变了；别复述它写了什么，别说“我看到了”“看过了”。"
+    "extra 用你自己的话露出“你心里过不去的”里还没说过的那一截；都说过了就留空。不补写以前的经历。"
+)
 
 
 async def handle(current, req, *, target="", task="", post_events):
@@ -602,6 +615,12 @@ async def handle(current, req, *, target="", task="", post_events):
             intent = selected
         elif selected in events:
             event = selected
+    if private and stage["act"] == "IV" and req.forwarded_qbox is None and not (proposal or wait_kind or intent) and event in (
+        "", "told_pen_" + actor
+    ):
+        if found := rec.on_the_box(s, actor, text, events):
+            event, proof = rec.evidence(s, req, events, found)
+            selected = found
     callouts = []
     if stage["act"] == "IV" and not ordered:
         if channel in ("qbox", "public"):
@@ -610,6 +629,8 @@ async def handle(current, req, *, target="", task="", post_events):
                     callouts.append(who)
                     if who == "27" and result.get("comfort"):
                         current.comforted27 = True
+                if who == "27" and not box and not EXPOSES.search(text):
+                    continue  # 喊他一声不算把他抖出去
                 report(current, ("asked_" if box else "name_") + who, req.message_id)
         if private and (event == "callout_夜航" or result.get("callout")):
             callouts.append(actor)
@@ -664,7 +685,7 @@ async def handle(current, req, *, target="", task="", post_events):
                 "这条是真实证据，已经看过或暂时缺少佐证。本次没有新进展。承接证据内容，不要再索要这一条。",
             )
         return await negotiate("irrelevant", "irrelevant")
-    if event in ("panic", "wake_reply", "wake_clip"):
+    if event in ("panic", "wake_reply", "wake_clip", "wake_reason"):
         return outcome(current, [], event)
     if event == "open_door":
         current.opened = s.state.node == "returned"
@@ -691,11 +712,18 @@ async def handle(current, req, *, target="", task="", post_events):
     if proposal:
         bind = "bind_" + actor
         if actor in s.state.bound:
+            if word and actor in current.offered:
+                current.offered.discard(actor)
+                current.signals[actor] = mutations["signal"] = word
+                return await negotiate("custom", "bind")
             return await negotiate("unchanged", "bound")
         if not timing.private_open(s, actor):
             return outcome(current, [], "silent")
         if bind not in s.stage()["choices"]:
             return await negotiate("pending", "no_proof")
+        # 他肯了，玩家只问怎么让他知道、几时断：默认那句“救我”由他来说。
+        if not word and not result.get("misheard") and WHEN.search(text) and not re.search("别|不用|先不|算了", text):
+            word = "救我"
         if not word:
             return await negotiate("clarify", "discuss")
         current.apply(dict(op="choice", name=bind))
@@ -925,7 +953,17 @@ async def handle(current, req, *, target="", task="", post_events):
             source = "你刚按他说的翻到了提问箱里的原话。"
         else:
             source = "你刚按他说的去翻了回放。只有回放能证明的部分才算数。"
-        task = source + "你们隔着屏幕私聊。告诉他这件事让你怎么想，不补写以前的经历，不追问他在场时的细节。"
+        task = source + "你们隔着屏幕私聊。这一条你信了。" + MOVED
+    elif private and stage["act"] == "IV" and event and (s.script.events[event].points > 0 or event.startswith("told_pen_")):
+        task = ("他说旧笔在他那边。" if event.startswith("told_pen_") else "他这话说到点子上了，你信了几分。") + MOVED
+    if private and s.state.node == "negotiate":
+        if task or intent or action or proof or event:
+            current.stuck.pop(actor, None)
+        else:
+            current.stuck[actor] = current.stuck.get(actor, 0) + 1
+            if current.stuck[actor] > 2:
+                current.stuck.pop(actor)
+                task = "先短短接一句他说的。然后你憋不住了，自己把“你心里过不去的”里还没说过的那一截说给他听。"
     # On the public feed the merged call also said who picks the line up: the host, one resident, or nobody.
     draft = current.draft or {}
     picked = draft.get("who", actor) if channel == "public" and draft.get("actor") == actor else actor

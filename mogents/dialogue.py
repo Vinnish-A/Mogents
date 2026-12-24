@@ -153,6 +153,17 @@ def invalid_line(actor, line, text, action, *, recollection=None):
     return ""
 
 
+STRAY_PEN = re.compile(
+    "(?:小林|阿柚|橘子汽水|他)[^。！？\n]{0,10}(?:桌上|手里|手边|留下|留着|搁着)[^。！？\n]{0,8}笔"
+    "|笔[^。！？，\n]{0,4}(?<!不)(?:是|像是)(?:小林|阿柚|橘子汽水)的"
+)
+
+
+def stray_pen(line):
+    """常驻谁都没见过旧笔。他说谁那儿有支笔，玩家就会一路查歪。"""
+    return "你没见过谁那儿有过旧笔，别说小林他们桌上、手里留着笔，也别猜笔是他们的。" if STRAY_PEN.search(line) else ""
+
+
 def context_issue(line, evidence, intent, pending_throw=False):
     if pending_throw and re.search(
         "扔(?:出去|掉|完)?了|笔.{0,4}(?:滚|落)|接住|归谁|就是谁的", line
@@ -706,6 +717,8 @@ async def review(data, line, timeout):
     material = {k: data[k] for k in (
         "角色", "频道", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
         "证据含义", "要表达的意思", "此刻", "掉笔那会儿", "今晚的事", "原文引用",
+        "你心里过不去的", "今晚人人看见的", "椅子空着那几分钟你的画面", "今晚的实话",
+        "你在回放底下留过的评论",
     ) if k in data}
     result = await ask(REVIEW, dict(material, 待发台词=line), timeout)
     issue = result["issue"]
@@ -834,8 +847,14 @@ async def speak(
                 and session.script.tables["vod"]["868:chat"] in line
             ):
                 issue = "你没见过这条原文，不要替他引用。"
+            if not issue and channel == "qbox" and example:
+                must = session.script.tables["must_say"].get(example.get("qa") or "")
+                if must and must not in line and not any(must in old for old in prior):
+                    issue = f"这句要紧的话没说出来：{example['text']}。换个说法可以，但要留着“{must}”。"
             if not issue:
                 issue = grounding.conflict(actor, basis, line)
+            if not issue and actor in rules.RESIDENTS and session.stage()["act"] == "IV":
+                issue = stray_pen(line)
             if issue:
                 reason = "validation"
                 data["重写"] = dict(上次=line, 原因=issue)
@@ -887,6 +906,9 @@ async def speak(
     # A line the fact check never saw stays unsent once that check has refused its rewrites.
     if spare and not (reason == "validation" and grounding.needs_review(data, spare[0])):
         return deliver(*spare)
+    # 私聊里不能让玩家的话石沉大海：审核都没过，也应他一声。
+    if reason == "validation" and channel.startswith("dm:") and (nod := session.script.tables["nods"].get(actor)):
+        return deliver(nod, "none", "")
     return dict(
         line="", react="none", action=action, memory="", silent=True, failure=reason
     )

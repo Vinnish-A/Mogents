@@ -98,6 +98,13 @@ class Room:
         self.answered = {}
         self.early_questions = {}
         self.followups = []
+        self.back_at = None  # 第四幕她坐回来的时刻
+        self.chatted = {}  # 每个私聊里玩家最后一次说话是第几秒
+        self.voided = set()  # 已经说过约定作废的人
+        self.stuck = {}  # 跟谁连着几句没说到点上
+        self.willing = {}  # 谁肯了，从第几秒起
+        self.offered = set()  # 暗号是他自己定的，玩家还能换一个
+        self.reached = set()  # 之后主动来找过玩家的常驻
         self.asked = set()  # 30 秒从她要完笔、或者「救我」落到她身上的那一刻起算，各算一次
         self.pending_speech=[]
         self.reaction=None
@@ -278,6 +285,73 @@ class Room:
         elif node == "hiding" and not s.state.active and self.elapsed() >= self.still_at + timing.STILL:
             self.say_dm("still")
 
+    def sting(self, before):
+        """玩家这一步得罪了谁、惊动了谁，那个人马上私聊他一句，好让他明白错在哪。只说一次。"""
+        s = self.session
+        if s.script.beats[s.state.node].act != "IV":
+            return
+        for key, text in s.script.tables["stung"].items():
+            event, _, who = key.partition(":")
+            actor = who or event.split("_")[1]
+            if before.get(event) or not s.state.counts.get(event) or s.state.values["state" + actor] == "dead":
+                continue
+            if actor == "27" and not (s.state.values["saved"] or s.state.values["awake"]):
+                continue
+            self.push(actor, text)
+        for actor in s.state.broken.keys() - self.voided:  # 约好的事作废了，要当场告诉玩家
+            self.voided.add(actor)
+            if s.state.values["state" + actor] != "dead":
+                self.push(actor, s.script.tables["void"][actor])
+
+    def push(self, actor, text):
+        for line in text.split("\n"):
+            self.session.apply(None, dict(actor=actor, channel="dm:" + actor, text=line))
+            self.followups.append(dict(speaker=actor, channel="dm:" + actor, text=line,
+                                       at=len(self.session.dialogue), own=True))
+
+    def reach_out(self):
+        """她坐回来以后，沉不住气的人先来找玩家，把心事说出一截。正聊着的，等话停下来再说。"""
+        s = self.session
+        if s.state.node != "negotiate":
+            return None
+        if self.back_at is None:
+            self.back_at = self.elapsed()
+        since = self.elapsed() - self.back_at
+        waiting = []
+        for actor, after in timing.REACH_OUT.items():
+            channel = "dm:" + actor
+            if actor in self.reached or not timing.private_open(s, actor) or (
+                actor == "27" and not s.state.values["saved"] and not s.state.values["awake"]
+            ):
+                continue
+            if since < after:
+                waiting.append(after - since)
+                continue
+            quiet = self.elapsed() - self.chatted.get(channel, -99)
+            if quiet < 20:  # 正聊着，等这一阵话停下来
+                waiting.append(20 - quiet)
+                continue
+            self.reached.add(actor)
+            if actor == "27" and s.state.values["awake"]:  # 刚被回放叫醒，换一段话
+                if rules.knot(s, actor) == s.script.tables["knot_27"]["pen"]:
+                    self.push(actor, s.script.tables["reach_out"]["27_醒了"])
+            elif rules.knot(s, actor) == s.script.tables["knot_" + actor]["stay"]:  # 心事已经往后走了，就不说开头那句
+                self.push(actor, s.script.tables["reach_out"][actor])
+        for actor in rules.RESIDENTS:
+            if actor in s.state.bound or "bind_" + actor not in s.stage()["choices"] or not timing.private_open(s, actor):
+                continue
+            # 他肯了。玩家要是没接着约，过一阵他自己来把暗号说定。
+            left = timing.OFFER - (self.elapsed() - max(
+                self.willing.setdefault(actor, self.elapsed()), self.chatted.get("dm:" + actor, -99)))
+            if left > 0:
+                waiting.append(left)
+                continue
+            s.apply(dict(op="choice", name="bind_" + actor))
+            self.signals[actor] = "救我"
+            self.offered.add(actor)
+            self.push(actor, s.script.tables["offer"][actor])
+        return min(waiting, default=None)
+
     def excuse(self):
         """芝士自己骗自己的那两句，只说一次。"""
         if any(e["type"] == "excuse" for e in self.session.stage()["events"]):
@@ -342,6 +416,7 @@ class Room:
         if self.deadline(stall) is not None:
             timing.tick(s, self.elapsed(), stall, bell=self.bell or 0, quiet=self.talked)
         self.at_the_door()
+        self.reach_out()
         if s.state.node != old[0]:
             self.arrived()
         if old != (s.state.node, s.state.active):
@@ -412,13 +487,17 @@ class Room:
     async def farewells(self):
         from .dialogue import speak
 
+        silent = [a for a in self.outcome()["broken"] if a not in self.called]
+
         async def farewell(actor):
             if actor in self.last_words:
                 return
             point = self.session.script.tables["broken_messages"][actor]
             status = (
                 "你答应过一看到口令就退网，可他一直没在公屏喊，所以你没退。不能说他喊过，也别让他再喊。"
-                if actor not in self.called
+                if actor in silent[:1]
+                else "你答应过一看到口令就退网，可一直没等到。别的人已经告诉他没喊口令了，你不用再说这件事，也别说他喊过，只说你自己那会儿怎么了。"
+                if actor in silent
                 else "他在公屏喊了口令，你看见了，但临到头没敢退。"
             )
             out = await speak(
@@ -428,7 +507,7 @@ class Room:
                 decision="death",
                 message="",
                 record=False,
-                task=status + "你当时的心思：" + point + "。现在用一句话告诉他你为什么没退，别只发标点，说完就不再吭声。"
+                task=status + "你当时的心思：" + (self.session.script.tables["uncalled"][actor] if actor in silent else point) + "。现在用一句话告诉他你为什么没退，别只发标点，说完就不再吭声。"
             )
             self.last_words[actor] = out["line"]
 
@@ -528,6 +607,8 @@ class Room:
                 remaining = min(remaining, stage["remaining"])
             stage["timeout"] = max(1, int(remaining + 0.999))
             stage["remaining"] = remaining
+        if (soon := self.reach_out()) is not None:
+            stage["soon"] = soon
         if self.followups:
             stage["followups"] = self.followups.copy()
         if node in timing.NOT_BEFORE:
@@ -694,6 +775,9 @@ class Room:
                 answered=self.answered,
                 early_questions=self.early_questions,
                 greeted=self.greeted,
+                reached=sorted(self.reached),
+                offered=sorted(self.offered),
+                voided=sorted(self.voided),
                 signals=self.signals,
                 proposed_words=self.proposed_words,
                 comforted27=self.comforted27,
@@ -728,6 +812,9 @@ class Room:
         self.answered = meta["answered"]
         self.early_questions = meta["early_questions"]
         self.greeted = meta.get("greeted", "")
+        self.reached, self.offered = set(meta.get("reached", [])), set(meta.get("offered", []))
+        self.voided = set(meta.get("voided", []))
+        self.willing, self.back_at = {}, None
         self.sound = meta["sound"]
         for item in meta["pending"]:
             keep(self, **item)

@@ -158,6 +158,35 @@ def test_pact_from_model_must_quote_actual_words(
     assert not r.signals
 
 
+@pytest.mark.parametrize(
+    "text,decision", [("到时候怎么让你知道我进去了？", "bind"), ("先别断网，算了", "discuss")]
+)
+def test_willing_resident_offers_the_default_signal(room, monkeypatch, text, decision):
+    from experiments.recog3.bench import setup
+
+    r = setup("pact")
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="discuss")))
+    assert send(r, text, "dm:27")["decision"] == decision
+    assert r.signals == ({"27": "救我"} if decision == "bind" else {})
+
+
+def test_willing_resident_settles_the_signal_himself(room, monkeypatch):
+    from experiments.recog3.bench import setup
+
+    r, now = setup("pact"), [500]
+    monkeypatch.setattr(r, "elapsed", lambda: now[0])
+    r.reached = set(critical.rules.RESIDENTS)
+    r.reach_out()
+    assert "27" not in r.signals
+    now[0] += 60
+    r.reach_out()
+    assert r.signals["27"] == "救我"
+    assert "27" in r.session.state.bound
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="pact", word="下雨了", action="exit", confidence="high")))
+    assert send(r, "换一句，我说下雨了你就退", "dm:27")["decision"] == "bind"
+    assert r.signals["27"] == "下雨了"
+
+
 def test_custom_only_calls_its_signatory(room):
     r = Room("mixed")
     s = r.session
