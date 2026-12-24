@@ -263,8 +263,9 @@ def test_late_signal_cannot_reset_deadline(room):
 
 
 def test_greeting_in_private(room):
-    r = Room("private")
-    assert send(r, "我是来考研的，你们呢？", "dm:芝士焗饭")["stage"]["node"] == "exam"
+    from .test_reasoning_player import before
+
+    assert send(before("welcome"), "我是来考研的，你们呢？", "dm:芝士焗饭")["stage"]["node"] == "exam"
 
 
 @pytest.mark.parametrize(

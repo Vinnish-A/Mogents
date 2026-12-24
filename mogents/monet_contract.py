@@ -108,6 +108,7 @@ class Room:
         self.playing_game = False
         self.jump_grace = False  # 断点直接跳进第四幕 empty 以后的节点时，补上 empty 那 2 分钟宽限
         self.left_at = None
+        self.greeted = ""  # 芝士还没问，他先说了是考研、期末还是来看看
         self.probe = ""
         self.tainted = self.store.meta.with_name("asked-room").exists()
         self.reset_clock()
@@ -423,7 +424,7 @@ class Room:
         stage["live_reaction"]=bool(self.reaction and self.reaction[0]==node)
         stage["remaining"] = (
             max(0, stage["timeout"] - (time.monotonic() - self.since))
-            if stage["timeout"]
+            if stage["timeout"] and node not in timing.GREETING  # 这几级由页面停表，到点只听它报
             else None
         )
         stall = self.fourth_clock()
@@ -504,6 +505,11 @@ class Room:
         previous = self.session.state.node
         self.followups.clear()
         self.session.apply(command)
+        if self.greeted and self.session.state.node == "welcome":
+            # 他早说过了，芝士不再问一遍
+            self.session.apply(dict(op="choice", name=self.greeted))
+            self.greeted = ""
+            self.reaction = (self.session.state.node, [])
         if command["op"] == "leave":
             self.playing_game = False
             self.left_at = time.monotonic()
@@ -570,6 +576,7 @@ class Room:
                 pending=list(self.pending.values()),
                 answered=self.answered,
                 early_questions=self.early_questions,
+                greeted=self.greeted,
                 signals=self.signals,
                 proposed_words=self.proposed_words,
                 comforted27=self.comforted27,
@@ -601,6 +608,7 @@ class Room:
         self.reaction=None
         self.answered = meta["answered"]
         self.early_questions = meta["early_questions"]
+        self.greeted = meta.get("greeted", "")
         for item in meta["pending"]:
             keep(self, **item)
         self.proposed_words = meta.get("proposed_words", {})

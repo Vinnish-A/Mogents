@@ -155,7 +155,7 @@ async def decide(room, actor, channel, text, events, *, paid=False):
                 info["玩笑参考，使用不一定是刷梗"] = {
                     k: v for k, v in MEMES.items() if not k.startswith("_")
                 }
-        if node == "welcome" and channel in ("public", "dm:芝士焗饭"):
+        if node in (*timing.GREETING, "hello", "welcome") and channel in ("public", "dm:芝士焗饭"):
             add("greet")
             info["寒暄背景"] = PROMPTS["rules_greet"]
         for topic in knowledge.recollections(s, actor, channel, text):

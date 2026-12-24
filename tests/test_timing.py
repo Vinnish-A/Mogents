@@ -232,10 +232,9 @@ def test_refresh_keeps_deadline_and_round(room, node, seconds):
     assert after["ticket"] != before["ticket"]
 
 
-def test_entrance_clock_starts_after_naming(room, monkeypatch):
+def test_entrance_clock_starts_at_the_greeting(room, monkeypatch):
     import time
     from mogents.monet_contract import room as get_room
-    from .test_language_audit import prepare
 
     api, sid = room[0], "slow-namer"
     path = "/api/mogents/story/" + sid
@@ -246,14 +245,52 @@ def test_entrance_clock_starts_after_naming(room, monkeypatch):
     r = get_room(sid)  # the page opens a session while the name box is still up
     late[0] = 600
     assert r.elapsed() < 1
-    first = api.get(path).json()
+    api.get(path)
+    late[0] += 50  # nor while he chats without saying 在吗
+    assert r.elapsed() < 1
+    api.post(path + "/choose/zaima", json={})
+    api.get(path)
+    late[0] += 3
+    first = api.post(path + "/settle", json=dict(name="hello", ticket=api.get(path).json()["ticket"])).json()
     assert first["remaining"] == pytest.approx(first["timeout"], abs=2)
-    assert r.elapsed() < 2
+    assert 2 < r.elapsed() < 5
     late[0] += 100  # reloading does not start it again
     api.get(path)
-    assert 99 < r.elapsed() < 103
-    prepare(r, "rooster")
-    assert 76 < api.get(path).json()["not_before"] < 81
+    assert 102 < r.elapsed() < 106
+    r.apply(dict(op="choice", name="exam"))
+    for name in ("exam", "delivery"):
+        r.apply(dict(op="action_settled", name=name))
+    assert 73 < api.get(path).json()["not_before"] < 78
+
+
+def test_talk_before_entry_waits_for_the_story(room):
+    """Before 在吗 she chats, but nothing moves; what he already told her is not asked again."""
+    from mogents.monet_contract import room as get_room
+
+    api, sid = room[0], "just-in"
+    path = "/api/mogents/story/" + sid
+    assert api.get(path).json()["node"] == "arrival"
+    r = get_room(sid)
+    said = api.post("/api/mogents/turn", json=dict(sid=sid, msgs=[dict(text="我在准备考研")])).json()
+    assert said["beat"]["reply"] or said["beat"]["viewers"]
+    assert r.session.state.node == "arrival" and r.greeted == "exam"
+    r.since -= 60
+    assert api.post(path + "/timeout", json={}).json()["node"] == "poke"
+    assert api.post(path + "/choose/zaima", json={}).json()["node"] == "hello"
+    first = api.post(path + "/settle", json=dict(name="hello", ticket=api.get(path).json()["ticket"])).json()
+    assert first["node"] == "exam" and first.get("lines", []) == []
+
+
+def test_never_greeting_ends_the_run(room):
+    from mogents.monet_contract import room as get_room, timing
+
+    api, sid = room[0], "silent"
+    path = "/api/mogents/story/" + sid
+    for node in timing.GREETING:
+        assert api.get(path).json()["node"] == node
+        get_room(sid).since -= 60
+        api.post(path + "/timeout", json={})
+    assert api.get(path).json()["ending"]
 
 
 def test_return_accounts_for_missed_deadline_only_once(room):

@@ -11,7 +11,8 @@ def test_look_retains_one_receipt_across_welcome_timeout(room):
         assert response.status_code == 200, response.text
         return response.json()
 
-    start = client.get(url).json()
+    hello = post("/choose/zaima", client.get(url).json()["ticket"])
+    start = post("/settle", hello["ticket"], name="hello")
     first = post("/screen", start["ticket"])
     assert first["active"] == ["insert", "look"]
     ticket = first["ticket"]

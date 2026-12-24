@@ -129,7 +129,7 @@ def test_abstain_and_error(room, caplog):
     client, model = room
     model.chat.side_effect = TimeoutError("不能进日志")
     out = submit(client, "你考研吗？")
-    assert out["stage"]["node"] == "welcome" and out["failure"] == "TimeoutError"
+    assert out["stage"]["node"] == "arrival" and out["failure"] == "TimeoutError"
     assert out["silent"] and not out["reply"] and model.chat.call_count == 3
     assert "TimeoutError" in caplog.text and "不能进日志" not in caplog.text
     model.chat.side_effect = [speech("密码是7391")] * 3

@@ -681,6 +681,8 @@ async def handle(current, req, *, target="", task="", post_events):
         and not plan
         and stage["node"]
         in (
+            *timing.GREETING,
+            "hello",
             "welcome",
             "exam",
             "finals",
@@ -736,6 +738,9 @@ async def handle(current, req, *, target="", task="", post_events):
                 choice = "early_" + called[0]
             if choice == "signal" or s.state.node in ("called", "ready"):
                 current.called = list(dict.fromkeys(current.called + called))
+    if stage["node"] in (*timing.GREETING, "hello") and selected in ("exam", "finals", "visiting"):
+        current.greeted = selected
+        return await answer(selected, "接住这句回答，承认他刚才说的。")
     if choice:
         current.apply(dict(op="choice", name=choice))
         if choice.startswith("early_"):

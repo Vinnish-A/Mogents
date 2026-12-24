@@ -17,6 +17,7 @@ from .monet_contract import (
     rooms,
     script,
     rules,
+    timing,
     world,
 )
 from .nickname import NicknameGatekeeper, NicknameSessionState
@@ -96,9 +97,9 @@ if os.environ.get("MOMO_DEBUG") == "1":
 @router.get("/story/{sid}")
 async def story(sid: str):
     async with locked(sid) as current:
-        # 会话在打开网页时就建了，页面起好名字才第一次来取剧情：进房时钟从这里起算
-        if current.store.enter():
-            current.reset_clock()
+        # 会话在打开网页时就建了，玩家发出「在吗」才算进房
+        if current.session.state.node not in timing.GREETING:
+            current.store.enter()
         await current.finish_messages()
         return dict(current.view(), scene=current.scene(), lines=stage_lines(current))
 
