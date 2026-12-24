@@ -35,10 +35,12 @@ def prepare(group):
         s.apply(cmd)
     if group in ("stay", "signal"):
         for name in ["clear", "deny", "deny", "memory"] + (
-            ["refuse", "kick", "back", "spill"] if group == "signal" else []
+            ["refuse", "kick", "return", "spill"] if group == "signal" else []
         ):
             s.apply(
-                dict(op="action_settled" if s.state.active else "choice", name=name)
+                dict(op="return", elapsed=0)
+                if name == "return"
+                else dict(op="action_settled" if s.state.active else "choice", name=name)
             )
         if group == "signal":
             r.signals = {"27": "今天雨好大", "小满": "救我"}

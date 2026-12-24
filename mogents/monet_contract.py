@@ -167,6 +167,8 @@ class Room:
             fresh.called = [a for a in self.called if a in w.bound]
         if "landing" in w.visited:
             fresh.landed = time.time()
+        if w.away:
+            fresh.left_at = time.monotonic()
         fresh.ring()
         fresh.lock = self.lock
         self.__dict__.update(vars(fresh))
@@ -257,6 +259,8 @@ class Room:
     def at_the_door(self):
         """芝士家门外那段：先前点过的动作、先前那句「去开吧」，轮到他看的时候一起算。"""
         s = self.session
+        if s.state.away:
+            return
         node = s.state.node
         if node in ("pardon", "downstairs") and self.convinced and not s.state.values["kept"]:
             s.report(dict(type="convince_芝士焗饭", source="dm:芝士焗饭", message_id="convinced",
@@ -322,8 +326,15 @@ class Room:
         self.progress_key = key
         return deadline
 
+    def stay_out(self):
+        """被踢出去，到点没回来。网页还开着就等它演完报上来，多给三秒；关掉了也一样算。"""
+        grace = self.session.stage()["grace"]
+        self.apply(dict(op="return", elapsed=grace + 1))
+
     def advance(self):
         s = self.session
+        if self.outside and time.monotonic() - self.left_at > s.stage()["grace"] + 3:
+            return self.stay_out()
         old = (s.state.node, s.state.active)
         stall = self.fourth_clock()
         if self.deadline(stall) is not None:
@@ -336,6 +347,12 @@ class Room:
             self.reconcile()
         if self.landed is not None:
             rules.advance_visits(self.session, int(time.time() - self.landed))
+
+    @property
+    def outside(self):
+        """被踢出去了，还没回来。"""
+        w = self.session.state
+        return w.away and w.out
 
     def arrived(self):
         self.ring()
@@ -519,6 +536,10 @@ class Room:
         )
         stage["absent"] = node in timing.ABSENT
         w = self.session.state
+        # 第几次、因为什么，只有这一份账，跟着这一局的记录存档读档
+        stage["kick"] = dict(counts=dict(w.kicks), times=sum(w.kicks.values()), cause=w.out)
+        if self.outside:
+            stage["kick"]["remaining"] = max(0, stage["grace"] - (time.monotonic() - self.left_at))
         stage["qbox_closed"] = w.values.get("box") == "locked"
         stage["qbox_quota"] = w.values.get("quota", 0)
         stage["qbox_reveal"] = rules.qbox_reveal(self.session)
@@ -574,13 +595,24 @@ class Room:
 
     def apply(self, command):
         active = self.session.state.active
+        outside = self.outside
         ticket = self.ticket
         previous = self.session.state.node
         self.followups.clear()
         self.session.apply(command)
-        if command == dict(op="finish", name="kick") and previous == "knock":
-            # 犯忌讳把她招了回来，芝士门外也就停了
-            self.session.apply(dict(op="choice", name="recall"))
+        away = self.session.state.away
+        if away and self.left_at is None:
+            self.playing_game = False
+            self.left_at = time.monotonic()
+        elif outside and not away:
+            # 在外面的那段时间不算进这一拍
+            gone, self.left_at = time.monotonic() - self.left_at, None
+            self.since += gone
+            if self.stall_at is not None:
+                self.stall_at += gone
+            if self.session.state.node == "knock":
+                # 犯忌讳把她招了回来，芝士门外也就停了
+                self.session.apply(dict(op="choice", name="recall"))
         if self.session.state.node != previous:
             self.arrived()
         if self.greeted and self.session.state.node == "welcome":
@@ -588,10 +620,7 @@ class Room:
             self.session.apply(dict(op="choice", name=self.greeted))
             self.greeted = ""
             self.reaction = (self.session.state.node, [])
-        if command["op"] == "leave":
-            self.playing_game = False
-            self.left_at = time.monotonic()
-        elif command["op"] == "return":
+        if command["op"] == "return" and not outside:
             self.left_at = None
             if previous == self.session.state.node:
                 self.catch_up()

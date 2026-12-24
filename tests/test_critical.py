@@ -163,8 +163,10 @@ def test_custom_only_calls_its_signatory(room):
     s = r.session
     for cmd in s.script.summaries["IV"].proofs["all_firm"].commands:
         s.apply(cmd)
-    for name in ["clear", "deny", "deny", "memory", "refuse", "kick", "back", "spill"]:
+    for name in ["clear", "deny", "deny", "memory", "refuse", "kick"]:
         s.apply(dict(op="action_settled" if s.state.active else "choice", name=name))
+    s.apply(dict(op="return", elapsed=0))
+    s.apply(dict(op="action_settled", name="spill"))
     r.signals = {"27": "今天雨好大", "夜航": "救我"}
     out = send(r, "今天雨好大！")
     assert out["decision"] == "signal"

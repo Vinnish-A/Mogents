@@ -556,7 +556,8 @@ async def handle(current, req, *, target="", task="", post_events):
         if selected in ("farewell", "quote"):
             intent = selected
         elif selected in events:
-            event = selected
+            # 因为这个被踢过一次，再起哄就跟别的冒犯一样接着算，不会一句就踢
+            event = "offence" if selected == "taunt" and s.state.kicks.get("offence") else selected
     callouts = []
     if stage["act"] == "IV" and not ordered:
         if channel in ("qbox", "public"):
@@ -649,7 +650,7 @@ async def handle(current, req, *, target="", task="", post_events):
                     current, [], event, extra_lines=extras, silent=not extras
                 )
         if active == ("insert", "kick"):
-            return outcome(current, [], event, kick_player=True)
+            return outcome(current, [], event)
         return await answer(event, d.SOFT[event])
     if event == "expose40":
         intent = event

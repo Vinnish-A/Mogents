@@ -98,7 +98,7 @@ if os.environ.get("MOMO_DEBUG") == "1":
 async def story(sid: str):
     async with locked(sid) as current:
         # 会话在打开网页时就建了，玩家发出「在吗」才算进房
-        if current.session.state.node not in timing.GREETING:
+        if current.session.state.node not in (*timing.GREETING, "removed"):
             current.store.enter()
         await current.finish_messages()
         return dict(current.view(), scene=current.scene(), lines=stage_lines(current))
@@ -272,6 +272,9 @@ async def timer(sid: str, op: str, body: dict | None = None):
         if op == "screen":
             report(current, "away_screen", secrets.token_hex(10))
             return current.view()
+        if op == "shots":  # 截图截到第八级，她发疯
+            report(current, "shots", secrets.token_hex(10))
+            return current.view()
         if op == "leave":
             return current.apply(dict(op=op))
         if op in ("timeout", "return"):
@@ -279,6 +282,13 @@ async def timer(sid: str, op: str, body: dict | None = None):
             if op == "return":
                 if current.left_at is None:
                     raise HTTPException(409, "当前没有断线")
+                if current.outside:
+                    if body and body.get("late"):
+                        current.stay_out()
+                    else:
+                        current.apply(dict(op=op, elapsed=0))
+                    await current.finish_messages()
+                    return current.view()
                 start = current.left_at
             current.apply(dict(op=op, elapsed=int(time.monotonic()-start)))
             await current.finish_messages()

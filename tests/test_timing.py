@@ -282,7 +282,7 @@ def test_talk_before_entry_waits_for_the_story(room):
     assert first["node"] == "exam" and first.get("lines", []) == []
 
 
-def test_never_greeting_ends_the_run(room):
+def test_never_greeting_gets_him_removed(room):
     from mogents.monet_contract import room as get_room, timing
 
     api, sid = room[0], "silent"
@@ -291,7 +291,10 @@ def test_never_greeting_ends_the_run(room):
         assert api.get(path).json()["node"] == node
         get_room(sid).since -= 60
         api.post(path + "/timeout", json={})
-    assert api.get(path).json()["ending"]
+    view = api.get(path).json()
+    api.post(path + "/settle", json=dict(ticket=view["ticket"], name="removed")).raise_for_status()
+    assert api.get(path).json()["kick"]["cause"] == "zaima" and not get_room(sid).store.meta.exists()
+    assert api.post(path + "/return").json()["node"] == "flood"
 
 
 def test_return_accounts_for_missed_deadline_only_once(room):
@@ -463,5 +466,47 @@ def test_a_kick_at_the_door_brings_her_back(room, monkeypatch):
     clock[0] += 200
     r.advance()
     assert r.session.state.active == ("insert", "kick")
+    monkeypatch.setattr("mogents.monet_contract.time.monotonic", lambda: clock[0])
     r.apply(dict(op="finish", name="kick"))
+    assert r.session.state.node == "knock" and r.view()["kick"]["remaining"] == 30
+    clock[0] += 20
+    r.apply(dict(op="return", elapsed=0))
     assert r.session.state.node == "recalled" and r.session.state.values["saved"]
+
+
+def kicked(r, clock, monkeypatch, key="shots"):
+    from mogents.turns import report
+
+    monkeypatch.setattr("mogents.monet_contract.time.monotonic", lambda: clock[0])
+    assert report(r, key, f"{key}-{len(r.session.records)}")
+    while r.session.state.active != ("insert", "kick"):
+        kind, name = r.session.state.active
+        r.apply(dict(op="action_settled" if kind == "action" else "finish", name=name))
+    r.apply(dict(op="finish", name="kick"))
+
+
+def test_the_kick_count_is_kept_with_the_run(room, monkeypatch):
+    r, clock = at_the_door(monkeypatch)
+    r.save(1)
+    kicked(r, clock, monkeypatch)
+    r.apply(dict(op="return", elapsed=0))
+    kicked(r, clock, monkeypatch)
+    clock[0] += 6
+    r.save(2)
+    assert r.view()["kick"] == dict(counts=dict(shots=2), times=2, cause="shots", remaining=9)
+    r.restore(1)
+    assert r.view()["kick"] == dict(counts={}, times=0, cause=None) and not r.outside
+    r.restore(2)
+    assert r.outside and r.view()["kick"]["times"] == 2
+    assert Room("fresh").view()["kick"]["times"] == 0
+
+
+def test_closing_the_page_runs_out_the_time_outside(room, monkeypatch):
+    r, clock = at_the_door(monkeypatch)
+    kicked(r, clock, monkeypatch)
+    clock[0] += 32
+    r.advance()
+    assert r.outside
+    clock[0] += 2
+    r.advance()
+    assert r.session.state.node == "dead" and r.view()["kick"]["cause"] == "shots"

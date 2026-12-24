@@ -31,10 +31,12 @@ def setup(g):
         s.apply(c)
     if g in ("stay", "signal"):
         for name in ["clear", "deny", "deny", "memory"] + (
-            ["refuse", "kick", "back", "spill"] if g == "signal" else []
+            ["refuse", "kick", "return", "spill"] if g == "signal" else []
         ):
             s.apply(
-                dict(op="action_settled" if s.state.active else "choice", name=name)
+                dict(op="return", elapsed=0)
+                if name == "return"
+                else dict(op="action_settled" if s.state.active else "choice", name=name)
             )
         if g == "signal":
             r.signals = {"27": "救我"}

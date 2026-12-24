@@ -261,7 +261,7 @@ def test_normal_ending_requires_time_and_a_bound_receipt(room):
     assert submit(client, "让我想想")["stage"]["node"] == "stay2"
     assert submit(client, "我不愿意")["decision"] == "tablemate_kick"
     settle()
-    choose("back")
+    client.post(story + "/return").raise_for_status()
     settle()
     choose("drag")
     choose("enter")
@@ -320,7 +320,7 @@ def test_bright_room_rewinds_to_a_checkpoint_of_this_run(room):
     submit(client, "让我想想")
     submit(client, "我不愿意")
     settle()
-    choose("back")
+    client.post(story + "/return").raise_for_status()
     settle()
     choose("drag")
     choose("enter")
@@ -458,7 +458,7 @@ def test_drag_signal_changes_ticket_without_extending_clock(room):
     settle()
     submit(client, "我不愿意")
     settle()
-    client.post(url + "/choose/back").raise_for_status()
+    client.post(url + "/return").raise_for_status()
     settle()
     game.signals["27"] = "救我"
     called = submit(client, "救我")["stage"]
