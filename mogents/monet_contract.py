@@ -607,8 +607,7 @@ class Room:
                 remaining = min(remaining, stage["remaining"])
             stage["timeout"] = max(1, int(remaining + 0.999))
             stage["remaining"] = remaining
-        if (soon := self.reach_out()) is not None:
-            stage["soon"] = soon
+        stage["soon"] = self.reach_out()  # 没有下一句也要报 None，网页会一直留着上一次的数
         if self.followups:
             stage["followups"] = self.followups.copy()
         if node in timing.NOT_BEFORE:
