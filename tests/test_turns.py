@@ -239,6 +239,7 @@ def test_normal_ending_requires_time_and_a_bound_receipt(room):
 
     client, model = room
     game = current(SID)
+    game.store.enter()
     session = game.session
     for cmd in session.script.summaries["IV"].proofs["all_firm"].commands:
         session.apply(cmd)
@@ -299,6 +300,7 @@ def test_normal_ending_requires_time_and_a_bound_receipt(room):
 def test_bright_room_rewinds_to_a_checkpoint_of_this_run(room):
     client, model = room
     game = current(SID)
+    game.store.enter()
     session = game.session
     for cmd in session.script.summaries["IV"].proofs["all_firm"].commands:
         session.apply(cmd)
@@ -439,6 +441,7 @@ def test_names_and_comfort(room):
 def test_drag_signal_changes_ticket_without_extending_clock(room):
     client, _ = room
     game = current(SID)
+    game.store.enter()
     s = game.session
     for cmd in s.script.summaries["IV"].proofs["all_firm"].commands:
         s.apply(cmd)

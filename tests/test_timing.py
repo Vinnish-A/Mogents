@@ -232,6 +232,30 @@ def test_refresh_keeps_deadline_and_round(room, node, seconds):
     assert after["ticket"] != before["ticket"]
 
 
+def test_entrance_clock_starts_after_naming(room, monkeypatch):
+    import time
+    from mogents.monet_contract import room as get_room
+    from .test_language_audit import prepare
+
+    api, sid = room[0], "slow-namer"
+    path = "/api/mogents/story/" + sid
+    real, mono = time.time_ns, time.monotonic
+    late = [0]
+    monkeypatch.setattr(time, "time_ns", lambda: real() + late[0] * 10**9)
+    monkeypatch.setattr(time, "monotonic", lambda: mono() + late[0])
+    r = get_room(sid)  # the page opens a session while the name box is still up
+    late[0] = 600
+    assert r.elapsed() < 1
+    first = api.get(path).json()
+    assert first["remaining"] == pytest.approx(first["timeout"], abs=2)
+    assert r.elapsed() < 2
+    late[0] += 100  # reloading does not start it again
+    api.get(path)
+    assert 99 < r.elapsed() < 103
+    prepare(r, "rooster")
+    assert 76 < api.get(path).json()["not_before"] < 81
+
+
 def test_return_accounts_for_missed_deadline_only_once(room):
     from .test_language_audit import prepare
 

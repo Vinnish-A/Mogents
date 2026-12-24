@@ -96,6 +96,9 @@ if os.environ.get("MOMO_DEBUG") == "1":
 @router.get("/story/{sid}")
 async def story(sid: str):
     async with locked(sid) as current:
+        # 会话在打开网页时就建了，页面起好名字才第一次来取剧情：进房时钟从这里起算
+        if current.store.enter():
+            current.reset_clock()
         await current.finish_messages()
         return dict(current.view(), scene=current.scene(), lines=stage_lines(current))
 
