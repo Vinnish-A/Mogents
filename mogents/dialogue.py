@@ -166,6 +166,8 @@ def stray_pen(line):
 
 PEN_MINE = re.compile("(?<!不)(?:是|就是|当然是)我(?:自己)?的|我的笔")
 PEN_NOT_MINE = re.compile("不是我(?:自己)?的")
+ZAIMA = re.compile("在吗[，,、：: ]+[^，,？?！!。 ]{2}|(?:叫|找|喊|问|还给|跟|就是|是)在吗")
+ANSWERS_FOR_HIM = re.compile("^(?:我)?(?:一直)?在(?:呢|的|啊|呀|这)|没装死|(?:跟|和)(?:它|他|她|在吗)[^，。\n]{0,4}(?:没关系|无关)")
 
 
 def pen_claim(line, text):
@@ -236,6 +238,8 @@ def context_issue(line, evidence, intent, pending_throw=False):
 
 
 def speaker_issue(actor, channel, text, line):
+    if actor == "寞寞" and channel == "public" and ZAIMA.search(text) and ANSWERS_FOR_HIM.search(line):
+        return "他说的是榜上那个叫「在吗」的号，不是问你在不在。别替它应声，也别说跟它有没有关系，轻轻带一句它从来不说话。"
     if actor == "夜航" and (line.count("\n") > 3 or max(map(len, line.split("\n"))) > 16):
         return "太长了。拆成两三个短句，中间空一格，不打标点。"
     if actor in rules.RESIDENTS and channel.startswith("dm:") and len(core(line)) < 2 and line != "嗯" and len(text) > 10:
@@ -304,13 +308,13 @@ def echoed(line, others):
     return ""
 
 
-def said_before(line, prior):
-    """A clause the box already answered with, word for word."""
+def said_before(line, prior, run=6):
+    """A clause this speaker already used, word for word."""
     a = core(line)
     for old in prior:
         b = core(old)
         m = SequenceMatcher(None, a, b, autojunk=False).find_longest_match(0, len(a), 0, len(b))
-        if m.size >= 6:
+        if m.size >= run:
             return b[m.b : m.b + m.size]
     return ""
 
@@ -546,6 +550,8 @@ def prepare(
         data["本局行为"] = actions_for(current, actor)
     if veiled(session, actor):
         system += "\n" + BOX
+    if actor == "夜航":
+        system += "\n你一次只打一两截短话。line 最多两截，extra 最多两截，挑最要紧的说。"
     system += "\n只在对方问起那段往事时回忆。换话题就放下，不主动重提或编造身世。"
     if recollection:
         system += "\n只从本轮依据里的往事参考挑一个细节来答。别另编一段经历，别把别人做的事说成自己做的。像平时聊天一样把话说顺，三十字左右就够。别故弄玄虚或感慨，extra 和 memory 留空。"
@@ -736,7 +742,7 @@ async def review(data, line, timeout):
         "角色", "频道", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
         "证据含义", "要表达的意思", "此刻", "掉笔那会儿", "今晚的事", "原文引用",
         "你心里过不去的", "今晚人人看见的", "椅子空着那几分钟你的画面", "今晚的实话",
-        "你在回放底下留过的评论",
+        "你在回放底下留过的评论", "小林走的那晚", "你号上那句话", "旧笔的事", "身份",
     ) if k in data}
     result = await ask(REVIEW, dict(material, 待发台词=line), timeout)
     issue = result["issue"]
@@ -893,6 +899,10 @@ async def speak(
             )
             if not style and channel == "qbox" and (old := said_before(line, prior)):
                 style = f"「{old}」你在提问箱已经回过，别再说一遍；只答这次新问的，没新的就短短确认一句。"
+            if not style and actor in rules.RESIDENTS and channel.startswith("dm:") and (
+                old := said_before(line, prior, 10)
+            ):
+                style = f"「{old}」你跟他说过了，别再发一遍；只答他这次说的，没新的就短短应一句。"
             if not style and (line == task or any(x["text"] in (line, extra) for x in ctx["examples"])):
                 style = "不能照搬给定要点，请用你自己的话。"
             if not style and recollection and "你们" in line:

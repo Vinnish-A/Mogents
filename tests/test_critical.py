@@ -5,8 +5,10 @@ from unittest.mock import AsyncMock
 import pytest
 
 from mogents import critical, dialogue, turns
-from mogents.monet_contract import Room
+from mogents.monet_contract import Room, rules
 from .test_language_audit import prepare
+
+REVIEW_FOR_REAL = dialogue.review  # conftest 把它换成了空壳
 
 
 def send(room, text, channel="public", **kw):
@@ -544,3 +546,41 @@ def test_a_question_about_someone_else_blames_nobody(room, monkeypatch):
     assert not r.session.state.counts.get("asked_小满")
     send(r, "考研的那位还好吗", "qbox")
     assert r.session.state.counts.get("asked_小满")
+
+
+def test_the_pen_clue_moves_him_on_even_before_a_reason_does(room):
+    r = Room("moved")
+    prepare(r, "negotiate")
+    s, t = r.session, r.session.script.tables["knot_27"]
+    assert rules.knot(s, "27") == t["stay"]
+    s.state.counts["old_pen_27"] = 1
+    assert rules.knot(s, "27") == t["door"]
+
+
+def test_the_fact_check_sees_what_he_remembers(room, monkeypatch):
+    r = Room("remember")
+    prepare(r, "negotiate")
+    seen = []
+
+    async def ask(system, data, timeout, **kw):
+        if system == dialogue.REVIEW:
+            seen.append(data)
+            return dict(issue="")
+        return dict(line="那晚我守着直播，没看见他出门", react="none", memory="")
+
+    monkeypatch.setattr(dialogue, "ask", ask)
+    monkeypatch.setattr(dialogue.grounding, "needs_review", lambda *a: True)
+    monkeypatch.setattr(dialogue, "review", REVIEW_FOR_REAL)
+    asyncio.run(dialogue.speak(r, "27", "dm:27", message="小林走那天你干嘛去了"))
+    assert seen and "小林别关页面" in seen[0]["小林走的那晚"]
+
+
+def test_she_does_not_answer_for_the_silent_account():
+    assert dialogue.speaker_issue("寞寞", "public", "在吗，别装死，出来", "在呢，没装死")
+    assert not dialogue.speaker_issue("寞寞", "public", "在吗", "在呢")
+
+
+def test_a_resident_is_asked_not_to_repeat_a_whole_clause():
+    old = ["我走不了，我走了后面还会有人跟他一样。"]
+    assert dialogue.said_before("最怕的是我走了后面还会有人跟他一样", old, 10)
+    assert not dialogue.said_before("橘子汽水和阿柚的号还亮着", ["橘子汽水和阿柚的号也不说话"], 10)
