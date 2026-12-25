@@ -114,7 +114,7 @@ def conflict(actor, facts, line):
         ):
             return "对方在问你退网的风险。退出的人是你，玩家留在直播间发信号。"
         if "尚未" in facts["约定"] and re.search(
-            r"我(?:就|会|马上|立刻|一定)(?:断|退|拔|关掉?网页)|说定了|答应你了", line
+            r"我(?:就|会|马上|立刻|一定)(?:断|退|拔|关掉?网页)|说定了|答应你了|(?:之前|刚才)说的.{0,3}算数", line
         ):
             return facts["约定"]
         if "已经" in facts["约定"] and re.search(

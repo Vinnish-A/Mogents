@@ -511,7 +511,7 @@ class Room:
         async def farewell(actor):
             if actor in self.last_words:
                 return
-            point = self.session.script.tables["broken_messages"][actor]
+            mood = self.session.script.tables["uncalled" if actor in silent else "broken_messages"][actor]
             status = (
                 "你答应过一看到口令就退网，可他一直没在公屏喊，所以你没退。不能说他喊过，也别让他再喊。"
                 if actor in silent[:1]
@@ -526,7 +526,7 @@ class Room:
                 decision="death",
                 message="",
                 record=False,
-                task=status + "你当时的心思：" + (self.session.script.tables["uncalled"][actor] if actor in silent else point) + "。现在用一句话告诉他你为什么没退，别只发标点，说完就不再吭声。"
+                task=status + "你当时的心思：" + secrets.choice(mood.split("\n")) + "。现在用一句话告诉他你为什么没退，只说你当时心里怎么想的，不添别的事。别只发标点，说完就不再吭声。"
             )
             self.last_words[actor] = out["line"]
 
