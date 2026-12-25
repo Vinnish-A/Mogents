@@ -986,7 +986,7 @@ async def handle(current, req, *, target="", task="", post_events):
         if selected == "qa:old_pen" and "inside" in s.state.qa:
             task += "她那边有门，她也当众认过了，别再问他问过没有；要问就问他是不是真肯自己进去。"
     elif private and stage["act"] == "IV" and event and (s.script.events[event].points > 0 or event.startswith("told_pen_")):
-        task = ("他说旧笔在他那边。" if event.startswith("told_pen_") else "他这话说到点子上了，你信了几分。") + MOVED
+        task = ("他自己把旧东西跟请她来的事连上了。东西在哪，照他说的算，他没说就别提。" if event.startswith("told_pen_") else "他这话说到点子上了，你信了几分。") + MOVED
     whose = channel == "public" and s.state.node == "negotiate" and not ordered and WHOSE.search(text)
     if whose:
         task = "他当众问那支旧笔是不是你的。你认一句笔不是你的，别的叫他去提问箱问你。"

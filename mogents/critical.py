@@ -310,7 +310,7 @@ async def decide(room, actor, channel, text, events, *, paid=False):
     ):
         return {}
     # 只喊大家快走不算说漏。话里得有怎么走、怎么送她走。
-    if choice == "plan" and not re.search("信号|暗号|救我|一起|同时|到时|待会|等我|笔|第.?[0零]天|进去|进楼|进门|送走|送她|送回|散局", text):
+    if choice == "plan" and not re.search("信号|暗号|救我|一起|同时|到时|待会|等我|笔|第.?[0零]天|进去|进楼|进门|送走|送她|送回|还给", text):
         choice = "none"
     if choice == "pact":
         word = result.get("word")

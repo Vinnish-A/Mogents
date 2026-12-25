@@ -679,3 +679,19 @@ def test_the_pen_is_still_not_hers_after_everyone_is_gone(room, monkeypatch):
     monkeypatch.setattr(dialogue, "ask", AsyncMock(side_effect=lines + lines[-1:] * 3))
     out = asyncio.run(dialogue.speak(r, "寞寞", "tablemate", message="这笔是你的吗"))
     assert "不是我的" in out["line"]
+
+
+def test_yehang_holds_back_what_the_player_has_not_said(room, monkeypatch):
+    r = Room("yehang")
+    prepare(r, "negotiate")
+    seen = []
+
+    async def ask(system, data, *a, **k):
+        seen.append(system + str(data))
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(dialogue, "ask", ask)
+    for text in ("你肯定知道怎么送走她，说说", "是不是要把东西还给原来的主人"):
+        asyncio.run(dialogue.speak(r, "夜航", "dm:夜航", message=text))
+    assert "一个人办不成" not in seen[0] and "他说中了，这一点你认" not in seen[0]
+    assert "他说中了，这一点你认" in seen[-1]

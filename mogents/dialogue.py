@@ -608,6 +608,11 @@ def prepare(
     )
     data["判定"] = meaning.get(decision, data["判定"])
     data.update(rules.speech_context(session, actor, channel))
+    if actor == "夜航" and "你心里过不去的" in data and actor not in session.state.bound:
+        # 他知道怎么送走她，但不肯说。玩家自己说中哪一点，这一点才到他手里，他就没法抢着说
+        data["你心里过不去的"] += "".join(
+            fact for said, fact in session.script.tables["夜航认账"].items() if re.search(said, text or "")
+        )
     if "那个游客" in data and current.visitor:
         data["那个游客"] = f"他的名字是{current.visitor}。" + data["那个游客"]
     if actor in rules.RESIDENTS:

@@ -152,8 +152,8 @@ def test_a_blocked_exchange_is_asked_again_without_the_earlier_lines(room):
 
 
 def test_nobody_promises_to_call_out_on_the_public_feed():
-    # 玩家喊了“散局”，三个说好跟着喊的人一个都没出声
+    # 玩家在公屏喊了，三个说好跟着喊的人一个都没出声
     for line in ("喊，我陪你喊。可那东西我没亲眼见过", "喊那一声我跟着喊...", "我在外面喊"):
         assert dialogue.shouts_along(line)
-    for line in ("散局我不喊，我喊不出口。", "你让我跟着喊，我不敢", "我喊过他好几回", "你在公屏发救我，我第一个断网"):
+    for line in ("我不喊，我喊不出口。", "你让我跟着喊，我不敢", "我喊过他好几回", "你在公屏发救我，我第一个断网"):
         assert not dialogue.shouts_along(line)
