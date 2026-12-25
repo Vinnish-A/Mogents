@@ -15,6 +15,11 @@ from mogents.systems.orders import live_order
         ("翻书", "page_turn"),
         ("起来跳一小段舞", "M85"),
         ("回头看", "perk_turn"),
+        ("来个凑企鹅飞踢", "penguin_flying_kick_live"),
+        ("凑企鹅", "penguin_sway_live"),
+        ("学咕咕嘎嘎", "penguin_gugugaga_live"),
+        ("左右摇摆", "penguin_sway_live"),
+        ("没事你继续刷吧", "penguin_scroll_live"),
     ],
 )
 def test_order_identity(text, clip):

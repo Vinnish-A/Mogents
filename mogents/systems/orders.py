@@ -14,6 +14,15 @@ MENU = {
     "look": ("perk_look", "face", ""),
 }
 ORDERS = [
+    (r"飞踢|飞踹|踹(?:我|镜头|屏幕)", "penguin_flying_kick_live", "stand", ""),
+    (r"咕+嘎+|咕咕嘎", "penguin_gugugaga_live", "stand", ""),
+    (r"继续刷吧", "penguin_scroll_live", "stand", ""),
+    (r"追给|新晋新星", "penguin_chase_live", "stand", ""),
+    (r"隐形女特务|拷打.*特务", "penguin_spy_live", "stand", ""),
+    (r"糖哭|唐哭", "penguin_cry_live", "stand", ""),
+    (r"唐笑|糖笑", "penguin_laugh_live", "stand", ""),
+    (r"甲沟炎", "penguin_toe_live", "stand", ""),
+    (r"凑企鹅|左右摇摆", "penguin_sway_live", "stand", ""),
     (r"(?:站起|起身|^起来).*(?:懒腰|伸展)|^站起来$", "self_stretch", "stand", ""),
     (r"伸个?懒腰", *MENU["stretch"]),
     (r"喝(?:一?口|点)?(?:热可可|可可|水|茶)", *MENU["sip"]),
