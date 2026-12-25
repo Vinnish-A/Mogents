@@ -83,6 +83,7 @@ class LLMResponse:
     content: str
     metrics: CallMetrics
     raw: dict[str, Any] = field(default_factory=dict)
+    filtered: bool = False      # the provider blocked it and content is its own refusal
 
 
 _JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
@@ -245,8 +246,11 @@ class MinimalLLMClient:
         )
         with self._metrics_lock:
             self.history_metrics.append(metrics)
-        content = data["choices"][0]["message"]["content"] or ""
-        return LLMResponse(content=content, metrics=metrics, raw=data)
+        choice = data["choices"][0]
+        return LLMResponse(
+            content=choice["message"]["content"] or "", metrics=metrics, raw=data,
+            filtered=choice.get("finish_reason") == "content_filter",
+        )
 
     def chat_structured(
         self,

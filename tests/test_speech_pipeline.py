@@ -135,3 +135,15 @@ def test_public_line_can_go_to_a_resident_or_nobody(room, monkeypatch):
     assert "你是芝士焗饭" in spoken[0][0]
     out = send(game, "刚来，大家好")
     assert out["reply"] == [] and out["silent"] and len(spoken) == 1
+
+
+def test_a_blocked_exchange_is_asked_again_without_the_earlier_lines(room):
+    # The provider's filter refuses the same bytes every time, so the box retried one question forever.
+    model = room[1]
+    model.chat.side_effect = [
+        LLMResponse("作为一个人工智能语言模型", CallMetrics(1), filtered=True),
+        LLMResponse('{"choice":"zero"}', CallMetrics(1)),
+    ]
+    data = {"最近对话": [{"text": "小林最后去哪了"}], "玩家的话": "那天椅子上坐的是谁"}
+    assert asyncio.run(dialogue.ask("s", data)) == {"choice": "zero"}
+    assert json.loads(model.chat.call_args.kwargs["user_prompt"]) == {"玩家的话": "那天椅子上坐的是谁"}

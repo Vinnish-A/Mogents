@@ -77,17 +77,23 @@ async def ask(system, data, timeout=4.8, *, speech=False, effort=None):
         SEM,
         usage.track("response" if speech else "review"),
     ):
-        response = await asyncio.to_thread(
-            client().chat,
-            system_prompt=system,
-            user_prompt=json.dumps(data, ensure_ascii=False),
-            temperature=0.7 if speech else 0.05,
-            # With thinking on, max_tokens would also cut the reasoning and then the line.
-            max_tokens=None if speech or effort else 160,
-            json_mode=True,
-            disable_thinking=effort is None,
-            effort=effort,
-        )
+        def send(data):
+            return client().chat(
+                system_prompt=system,
+                user_prompt=json.dumps(data, ensure_ascii=False),
+                temperature=0.7 if speech else 0.05,
+                # With thinking on, max_tokens would also cut the reasoning and then the line.
+                max_tokens=None if speech or effort else 160,
+                json_mode=True,
+                disable_thinking=effort is None,
+                effort=effort,
+            )
+        response = await asyncio.to_thread(send, data)
+        if response.filtered:
+            # The provider refused the exchange as a whole, and would refuse the same bytes again.
+            # Ask about this line alone, or the player's question stays unanswered for good.
+            log.warning("provider filter, asking again without the earlier lines")
+            response = await asyncio.to_thread(send, {k: v for k, v in data.items() if k != "最近对话"})
         result = json.loads(response.content)
         if not isinstance(result, dict):
             raise ValueError("expected object")

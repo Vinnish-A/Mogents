@@ -2,12 +2,12 @@
 
 import asyncio
 import json
-from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 
 from mogents import dialogue, jest, router, turns
+from mogents.llm_client import CallMetrics, LLMResponse
 from mogents.monet_contract import Room, rules, timing
 
 from .conftest import speech
@@ -69,7 +69,7 @@ def model_says(model, *lines, pick=0):
     def chat(**kw):
         picking = "备选" in json.loads(kw["user_prompt"])
         out = dict(why="", pick=pick) if picking else dict(under="", line=lines[0], drafts=list(lines))
-        return SimpleNamespace(content=json.dumps(out, ensure_ascii=False))
+        return LLMResponse(json.dumps(out, ensure_ascii=False), CallMetrics(1))
 
     model.chat.side_effect = chat
 
