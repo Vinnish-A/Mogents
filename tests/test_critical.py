@@ -558,6 +558,29 @@ def test_proofs_and_a_plan_in_one_breath_all_count(room, monkeypatch):
     assert "芝士焗饭" in r.session.state.bound or any(x["kind"] == "pact" for x in r.pending.values())
 
 
+def test_someone_tells_the_player_what_an_early_call_cost(room, monkeypatch):
+    from experiments.recog3.bench import setup
+
+    r, now = setup("pact"), [500]
+    monkeypatch.setattr(r, "elapsed", lambda: now[0])
+    r.apply(dict(op="choice", name="bind_27"))
+    r.signals["27"] = "救我"
+    send(r, "救我")
+    while r.session.state.active:
+        r.apply(dict(op="finish", name=r.session.state.active[1]))
+    assert r.session.state.values["state27"] == "dead"
+    assert any("喊早了" in x for x in critical.rules.tonight(r.session))
+    r.view()
+    assert not any("27的号" in x["text"] for x in r.followups)
+    now[0] += critical.timing.LAMP_BACK
+    r.view()
+    told = [x for x in r.followups if "27" in x["text"] and x["speaker"] != "27"]
+    assert told and len({x["speaker"] for x in told}) == 1
+    count = len(r.followups)
+    r.view()
+    assert len(r.followups) == count
+
+
 def test_a_door_that_is_not_hers_or_not_there_proves_nothing(room):
     r = Room("nodoor")
     prepare(r, "negotiate")

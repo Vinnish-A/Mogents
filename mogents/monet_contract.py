@@ -332,6 +332,17 @@ class Room:
             self.back_at = self.elapsed()
         since = self.elapsed() - self.back_at
         waiting = []
+        if "lost" not in self.reached and (lost := rules.called_too_soon(s)):
+            # 暗号喊早了：等那盏灯又亮起来，看见的人来告诉玩家出了什么事
+            left = timing.LAMP_BACK - (self.elapsed() - self.willing.setdefault("lost", self.elapsed()))
+            if left > 0:
+                waiting.append(left)
+            else:
+                self.reached.add("lost")
+                for actor, line in s.script.tables["early_loss"].items():
+                    if timing.private_open(s, actor):
+                        self.push(actor, line.format("、".join(lost)))
+                        break
         for actor, after in timing.REACH_OUT.items():
             channel = "dm:" + actor
             if actor in self.reached or not timing.private_open(s, actor) or (
