@@ -533,6 +533,8 @@ def test_her_public_admission_counts_like_the_box(room, monkeypatch):
 
 def test_she_never_takes_the_pen_back():
     assert dialogue.pen_claim("嗯，是我的。刚才说不是，是怕你问起来没完", "在吗，这支笔是你的对不对")
+    assert dialogue.pen_claim("是，帮我递一下就行", "这笔是你的吗")
+    assert not dialogue.pen_claim("不是我的笔，递给我一下", "这不是你的笔吧")
     assert not dialogue.pen_claim("不是我的，刚才说过了", "这支笔是你的吗")
     assert not dialogue.pen_claim("是我的杯子呀", "那杯可可是谁的")
 
@@ -555,6 +557,15 @@ def test_the_pen_clue_moves_him_on_even_before_a_reason_does(room):
     assert rules.knot(s, "27") == t["stay"]
     s.state.counts["old_pen_27"] = 1
     assert rules.knot(s, "27") == t["door"]
+
+
+def test_yehang_opens_up_once_27_has_pointed_at_him(room):
+    r = Room("pointed")
+    prepare(r, "negotiate")
+    s, t = r.session, r.session.script.tables["knot_夜航"]
+    assert rules.knot(s, "夜航") == t["stay"]
+    s.state.counts["reason_27"] = 1
+    assert rules.knot(s, "夜航") == t["pen"]
 
 
 def test_the_fact_check_sees_what_he_remembers(room, monkeypatch):
@@ -584,3 +595,12 @@ def test_a_resident_is_asked_not_to_repeat_a_whole_clause():
     old = ["我走不了，我走了后面还会有人跟他一样。"]
     assert dialogue.said_before("最怕的是我走了后面还会有人跟他一样", old, 10)
     assert not dialogue.said_before("橘子汽水和阿柚的号还亮着", ["橘子汽水和阿柚的号也不说话"], 10)
+
+
+def test_the_pen_is_still_not_hers_after_everyone_is_gone(room, monkeypatch):
+    r = Room("alone")
+    prepare(r, "clear")
+    lines = [dict(line=x, react="none", memory="") for x in ("是我的，一直用的那支，帮我递过来吧", "不是我的，帮我递过来吧")]
+    monkeypatch.setattr(dialogue, "ask", AsyncMock(side_effect=lines + lines[-1:] * 3))
+    out = asyncio.run(dialogue.speak(r, "寞寞", "tablemate", message="这笔是你的吗"))
+    assert "不是我的" in out["line"]

@@ -164,7 +164,8 @@ def stray_pen(line):
     return "你没见过谁那儿有过旧笔，别说小林他们桌上、手里留着笔，也别猜笔是他们的。" if STRAY_PEN.search(line) else ""
 
 
-PEN_MINE = re.compile("(?<!不)(?:是|就是|当然是)我(?:自己)?的|我的笔")
+PEN_MINE = re.compile("(?<!不)(?:是|就是|当然是)我(?:自己)?的|(?<!不是)我的笔|^我的(?=[，,。\\s]|$)")
+YES = re.compile("^(?:嗯|对|当然)?[，, ]*(?:是|对)(?:的|呀|啊)?(?=[，,。\\s]|$)")
 PEN_NOT_MINE = re.compile("不是我(?:自己)?的")
 ZAIMA = re.compile("在吗[，,、：: ]+[^，,？?！!。 ]{2}|(?:叫|找|喊|问|还给|跟|就是|是)在吗")
 ANSWERS_FOR_HIM = re.compile("^(?:我)?(?:一直)?在(?:呢|的|啊|呀|这)|没装死|(?:跟|和)(?:它|他|她|在吗)[^，。\n]{0,4}(?:没关系|无关)")
@@ -172,7 +173,8 @@ ANSWERS_FOR_HIM = re.compile("^(?:我)?(?:一直)?在(?:呢|的|啊|呀|这)|没
 
 def pen_claim(line, text):
     """旧笔不是她的，这是全剧的根。当众认过又反口，玩家推对了也白推。"""
-    return "那支旧笔不是你的，你也从没说过是。" if "笔" in text + line and PEN_MINE.search(line) else ""
+    mine = PEN_MINE.search(line) or (re.search("(?<!不)是你的", text) and YES.search(line))
+    return "那支旧笔不是你的，你也从没说过是。" if "笔" in text + line and mine else ""
 
 
 def owned_up(actor, channel, ctx, text, line):
@@ -882,7 +884,7 @@ async def speak(
                 issue = grounding.conflict(actor, basis, line)
             if not issue and actor in rules.RESIDENTS and session.stage()["act"] == "IV":
                 issue = stray_pen(line)
-            if not issue and actor in ("寞寞", "提问箱") and session.stage()["act"] == "IV":
+            if not issue and actor in ("寞寞", "提问箱") and session.stage()["act"] in ("IV", "V"):
                 issue = pen_claim(line, text)
             if issue:
                 reason = "validation"
