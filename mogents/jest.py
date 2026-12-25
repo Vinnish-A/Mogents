@@ -80,7 +80,7 @@ def so_far(room, text, seen):
     if times_out(room) > max((x["out"] for x in room.jests), default=0):
         return dict(back=f"他被你请出了直播间，自己又点了重新进入，回来又冲你来了一句“{text}”")
     if last and before == last:
-        told = any(x["fact"] == "alone" for x in room.jests)
+        told = any(x["fact"] in ("alone", "lull") for x in room.jests)
         nobody = "" if told or set(since) - {"寞寞"} else "，观众里没有一个人接"
         if (gap := round(room.elapsed() - room.jests[-1]["t"])) >= 30:
             out["gap"] = f"他说完“{last}”{nobody}，隔了{gap}秒，又来了一句“{text}”"
