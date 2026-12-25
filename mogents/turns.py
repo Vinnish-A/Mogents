@@ -542,7 +542,7 @@ async def handle(current, req, *, target="", task="", post_events):
         elif selected in events:
             event = selected
         elif selected == "zero":
-            task = "对方在问第零天。只解释试播不算第一天，不替对方解锁回放。"
+            task = "对方在问第零天。试播不算第一天。他问那天椅子上坐的是谁，你就说那会儿你还没坐上来，坐的是别人；不说是哪个号，也不替对方解锁回放。"
         elif selected in context(s, actor, channel, 0)["intents"]:
             intent = selected
         elif selected in timing.REPLAYS + timing.QUESTIONS:
@@ -1021,7 +1021,7 @@ async def handle(current, req, *, target="", task="", post_events):
         # Evidence that counted always gets an answer.
         fallback=s.script.tables["evidence_ack"][
             "qa" if req.forwarded_qbox or selected.startswith("qa:") else "vod"
-        ] if proof else "笔不是我的\n别的你去提问箱问我" if whose else "门是有的\n你找不到呀" if way_in else "",
+        ] if proof else "笔不是我的\n别的你去提问箱问我" if whose else "门是有的\n你找不到呀" if way_in else "那会儿我还没坐上来呢" if selected == "zero" else "",
     )
     if intent in ("help", "quote", "night_greeting"):
         intent = ""

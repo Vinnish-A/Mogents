@@ -181,6 +181,17 @@ ZAIMA = re.compile("在吗[，,、：: ]+[^，,？?！!。 ]{2}|(?:叫|找|喊|�
 ANSWERS_FOR_HIM = re.compile("^(?:我)?(?:一直)?在(?:呢|的|啊|呀|这)|没装死|(?:跟|和)(?:它|他|她|在吗)[^，。\n]{0,4}(?:没关系|无关)")
 
 
+DAY_ZERO = re.compile("第 ?[0零〇] ?天|试播|开播前")
+SAT = re.compile("(?<!不)(?:是|就)我(?:呀|啊|坐|自己|本人|$|[，。！\\s])|我(?:自己)?坐(?:着|在|的)|(?:没|没有)人坐|没坐人|椅子.{0,4}(?:空|没人)")
+
+
+def seat_claim(line, text):
+    """第 0 天坐在那儿的是原主播。她不认成自己，也不说没人。"""
+    if DAY_ZERO.search(text) and re.search("坐|谁|椅", text) and SAT.search(line):
+        return "第0天椅子上坐的不是你，那会儿你还没坐上来。别说是你，也别说没人坐。"
+    return ""
+
+
 def pen_claim(line, text):
     """旧笔不是她的，这是全剧的根。当众认过又反口，玩家推对了也白推。"""
     mine = PEN_MINE.search(line) or (re.search("(?<!不)是你的", text) and YES.search(line))
@@ -906,7 +917,7 @@ async def speak(
             if not issue and actor in rules.RESIDENTS and session.stage()["act"] == "IV":
                 issue = stray_pen(line)
             if not issue and actor in ("寞寞", "提问箱") and session.stage()["act"] in ("IV", "V"):
-                issue = pen_claim(line, text)
+                issue = pen_claim(line, text) or seat_claim(line, text)
             if issue:
                 reason = "validation"
                 data["重写"] = dict(上次=line, 原因=issue)

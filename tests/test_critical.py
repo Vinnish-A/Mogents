@@ -568,6 +568,15 @@ def test_she_never_takes_the_pen_back():
     assert not dialogue.pen_claim("是我的杯子呀", "那杯可可是谁的")
 
 
+def test_she_was_not_the_one_in_the_chair_on_day_zero():
+    asked = "第0天椅子上坐的是谁"
+    for line in ("我记得是我", "坐的是我呀", "椅子上没坐人", "那天椅子是空的"):
+        assert dialogue.seat_claim(line, asked)
+    for line in ("那会儿我还没坐上来呢", "不是我，她比我早", "我那时候还没坐在这儿"):
+        assert not dialogue.seat_claim(line, asked)
+    assert not dialogue.seat_claim("是我呀", "刚才说话的是你吗")
+
+
 def test_a_question_about_someone_else_blames_nobody(room, monkeypatch):
     r = Room("blamed")
     prepare(r, "negotiate")
