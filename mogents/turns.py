@@ -193,7 +193,10 @@ async def play(current, req, *, target="", task=""):
             current.talked = current.elapsed()  # 有人跟他说着话，他就先不去开
         # 模型想得久，不占玩家的倒计时。
         if current.ticket == ticket:
-            current.since += max(0, time.monotonic() - asked - 3)
+            thought = max(0, time.monotonic() - asked - 3)
+            current.since += thought
+            if response["stage"]["remaining"] is not None:  # 页面照着这个数倒计时，也得把这几秒还给他
+                response["stage"]["remaining"] += thought
         for event in post_events:
             report(current, event, req.message_id)
         current.sting(counts)
