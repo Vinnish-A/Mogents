@@ -176,6 +176,9 @@ PEN_NOT_MINE = re.compile("不是我(?:自己)?的")
 HAS_DOOR = re.compile(r"(?<!没有)(?<!没)门(?![口外铃牌])[^。！？?\n]{0,10}(?:有|找不|开着|在)|(?<!没)有[^，。！？?\n]{0,3}门|找不[到着][^，。！？?\n]{0,4}门")
 WAY = re.compile("门|几楼|进|过来|过去|找你|去你|坐")
 STALLS = re.compile("(?:现在|眼下|暂时|这会儿)[^，。！？?\\n]{0,3}(?:不能|不敢|不行|没法|答应不了|给不了)|还(?:不能|不敢)答应|先(?:别|不)(?:算|答应|定)|先搁")
+# 公屏上她全看得见，常驻不会在那儿跟着喊；答应了又没人出声，玩家等于被放鸽子。
+SHOUT = re.compile("(?:我|咱|一起)(?:也|就|会|肯定|一定|陪你|跟着|跟你|帮你|一起|在外面|在外头)+喊(?!不|过|了)|^(?:喊[，,]?)?(?:陪你|跟着|跟你)(?:一起)?喊")
+NO_SHOUT = re.compile("不敢|不喊|不跟|不陪|不会|别|喊不|怎么|凭什么|[让要叫]我")
 PLEA = re.compile("帮|答应|说定|行不行|行吗|好吗|敢不敢|敢吗")
 ZAIMA = re.compile("在吗[，,、：: ]+[^，,？?！!。 ]{2}|(?:叫|找|喊|问|还给|跟|就是|是)在吗")
 ANSWERS_FOR_HIM = re.compile("^(?:我)?(?:一直)?在(?:呢|的|啊|呀|这)|没装死|(?:跟|和)(?:它|他|她|在吗)[^，。\n]{0,4}(?:没关系|无关)")
@@ -729,13 +732,18 @@ def unbracket(line):
     return bare or re.sub(r"[（()）]", "", line).strip()
 
 
+# Where 夜航 would have hit send, when a long line comes back with no gap in it.
+TURN = re.compile("(?<=.{4})(?=不过|可是|但是|是不是|要是|我不|我也|只是|所以|那件|没有它)")
+
+
 def tidy(line, actor):
     """Typing habits, not content. 夜航 uses short messages without punctuation,
     芝士焗饭 types half-width ? and ..., 小满 full-width ？, nobody spaces between Chinese characters."""
     line = unbracket(line.strip())
     if actor == "夜航":
         # Keep the consequence of a conditional, and check every clause before display.
-        return "\n".join(x for x in re.split(r"[，。？！、；：,.?!;:\s…~～]+", line) if x)
+        parts = [x for x in re.split(r"[，。？！、；：,.?!;:\s…~～]+", line) if x]
+        return "\n".join(y for x in parts for y in (TURN.split(x) if len(x) > 16 else [x]) if y)
     if actor == "芝士焗饭":
         line = re.sub(r"…+|。。。+", "...", line).replace("？", "?")
         line = re.sub(r"\.{3,}[。.，,]*", "...", line)
@@ -760,6 +768,11 @@ def promises(line):
         re.search(r"^(?:好[啊的吧]?|行|可以|没问题)(?:[，。！\s]|$)", line)
         and not re.search("不|没|别|先|再|但|可是|除非|等", line)
     )
+
+
+def shouts_along(line):
+    """He offers to call out on the public feed with the player. Nobody does."""
+    return bool(SHOUT.search(line)) and not NO_SHOUT.search(line)
 
 
 REVIEW = (DATA / "fact_review.md").read_text()
@@ -896,6 +909,8 @@ async def speak(
                 actor not in session.state.bound and PLEA.search(text)
             ) and (promises(line) or re.match("(?:我)?帮(?:你)?(?:[，。！\\s]|$)", line)) and not re.search("但|可|先|得|不过|除非", line):
                 issue = "你还没跟他约定，别让他以为你答应了。直说你不肯，再说你在怕什么。"
+            if not issue and actor in rules.RESIDENTS and session.stage()["act"] == "IV" and shouts_along(line):
+                issue = "公屏上她全看得见，你不会在那儿跟着他喊，别答应。直说你不喊，再说你在怕什么。"
             if not issue and decision == "hesitate" and re.search(r"(?<![没不])(?:断网|关|退|断)了", line):
                 issue = "你没敢退，现在还在线。不能说自己已经断网。"
             if not issue and channel == "public":

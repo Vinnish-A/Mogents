@@ -105,6 +105,8 @@ def test_typing_habits_are_tidied_not_rejected():
     assert dialogue.tidy("嗯", "夜航") == "嗯"
     assert dialogue.tidy("没看懂就再说一遍，有证据私聊发", "夜航") == "没看懂就再说一遍\n有证据私聊发"
     assert dialogue.tidy("真的吗？我等了……", "芝士焗饭") == "真的吗?我等了..."
+    assert dialogue.tidy("那号一直亮着不说话是不是最早那个我不敢说不过它今晚开口了", "夜航").split("\n") == [
+        "那号一直亮着不说话", "是不是最早那个", "我不敢说", "不过它今晚开口了"]
     assert dialogue.tidy("脚都软了...。不敢开……，", "芝士焗饭") == "脚都软了...不敢开..."
     assert dialogue.tidy("我看了 这支笔", "27") == "我看了，这支笔"
 
@@ -147,3 +149,11 @@ def test_a_blocked_exchange_is_asked_again_without_the_earlier_lines(room):
     data = {"最近对话": [{"text": "小林最后去哪了"}], "玩家的话": "那天椅子上坐的是谁"}
     assert asyncio.run(dialogue.ask("s", data)) == {"choice": "zero"}
     assert json.loads(model.chat.call_args.kwargs["user_prompt"]) == {"玩家的话": "那天椅子上坐的是谁"}
+
+
+def test_nobody_promises_to_call_out_on_the_public_feed():
+    # 玩家喊了“散局”，三个说好跟着喊的人一个都没出声
+    for line in ("喊，我陪你喊。可那东西我没亲眼见过", "喊那一声我跟着喊...", "我在外面喊"):
+        assert dialogue.shouts_along(line)
+    for line in ("散局我不喊，我喊不出口。", "你让我跟着喊，我不敢", "我喊过他好几回", "你在公屏发救我，我第一个断网"):
+        assert not dialogue.shouts_along(line)
