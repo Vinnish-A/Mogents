@@ -118,7 +118,11 @@ class Room:
         self.stuck = {}  # 跟谁连着几句没说到点上
         self.willing = {}  # 谁肯了，从第几秒起
         self.offered = set()  # 暗号是他自己定的，玩家还能换一个
-        self.reached = set()  # 之后主动来找过玩家的常驻
+        self.reached = set()  # 只来一次的话，说过的记在这里
+        self.tried = {}  # 常驻自己拿主意做过的事，见 wish
+        self.weighed, self.weighed_at, self.idled = {}, {}, {}  # 各人看到第几条、上次拿主意是第几秒
+        self.posted = {}  # 常驻匿名投进提问箱的问题：她回答的那条记录 → 问题
+        self.spoken_row, self.spoken_at, self.moved_at, self.stirring = 0, 0, -99, None
         self.asked = set()  # 30 秒从她要完笔、或者「救我」落到她身上的那一刻起算，各算一次
         self.pending_speech=[]
         self.reaction=None
@@ -323,15 +327,24 @@ class Room:
             self.followups.append(dict(speaker=actor, channel="dm:" + actor, text=line,
                                        at=len(self.session.dialogue), own=True))
 
+    def did(self, actor, channel):
+        """他今晚自己主动做过的事。别人不知道提问箱里那条是他投的，他自己知道。"""
+        return [
+            ("匿名往提问箱投了：" if x["在哪"] == "提问箱" else x["在哪"] + "说了：") + x["话"]
+            for x in self.tried.get(actor, []) if channel != "public" or x["在哪"] == "公屏"
+        ]
+
     def reach_out(self):
-        """她坐回来以后，沉不住气的人先来找玩家，把心事说出一截。正聊着的，等话停下来再说。"""
+        """暗号喊早了有人来骂，肯了的人自己把暗号说定。别的开口都由各人自己拿主意，见 wish。返回网页隔几秒再来取。"""
+        from . import wish
+
         s = self.session
         if s.state.node != "negotiate":
             return None
         if self.back_at is None:
             self.back_at = self.elapsed()
-        since = self.elapsed() - self.back_at
-        waiting = []
+            self.weighed = dict.fromkeys(rules.RESIDENTS, max(0, len(s.records) - 6))  # 只看她坐回来前后的动静
+        waiting = [wish.POLL] if wish.free(self) else []
         if "lost" not in self.reached and (lost := rules.called_too_soon(s)):
             # 暗号喊早了：等那盏灯又亮起来，看见的人来告诉玩家出了什么事
             left = timing.LAMP_BACK - (self.elapsed() - self.willing.setdefault("lost", self.elapsed()))
@@ -343,25 +356,6 @@ class Room:
                     if timing.private_open(s, actor):
                         self.push(actor, line.format("、".join(lost)))
                         break
-        for actor, after in timing.REACH_OUT.items():
-            channel = "dm:" + actor
-            if actor in self.reached or not timing.private_open(s, actor) or (
-                actor == "27" and not s.state.values["saved"] and not s.state.values["awake"]
-            ):
-                continue
-            if since < after:
-                waiting.append(after - since)
-                continue
-            quiet = self.elapsed() - self.chatted.get(channel, -99)
-            if quiet < 20:  # 正聊着，等这一阵话停下来
-                waiting.append(20 - quiet)
-                continue
-            self.reached.add(actor)
-            if actor == "27" and s.state.values["awake"]:  # 刚被回放叫醒，换一段话
-                if rules.knot(s, actor) == s.script.tables["knot_27"]["pen"]:
-                    self.push(actor, s.script.tables["reach_out"]["27_醒了"])
-            elif rules.knot(s, actor) == s.script.tables["knot_" + actor]["stay"]:  # 心事已经往后走了，就不说开头那句
-                self.push(actor, s.script.tables["reach_out"][actor])
         for actor in rules.RESIDENTS:
             if actor in s.state.bound or "bind_" + actor not in s.stage()["choices"] or not timing.private_open(s, actor):
                 continue
@@ -801,6 +795,8 @@ class Room:
                 greeted=self.greeted,
                 reached=sorted(self.reached),
                 offered=sorted(self.offered),
+                tried=self.tried,
+                posted=self.posted,
                 voided=sorted(self.voided),
                 signals=self.signals,
                 proposed_words=self.proposed_words,
@@ -839,6 +835,9 @@ class Room:
         self.reached, self.offered = set(meta.get("reached", [])), set(meta.get("offered", []))
         self.voided = set(meta.get("voided", []))
         self.willing, self.back_at = {}, None
+        self.tried, self.posted = meta["tried"], {int(k): v for k, v in meta["posted"].items()}
+        self.weighed, self.weighed_at, self.idled = {}, {}, {}
+        self.spoken_row, self.spoken_at, self.moved_at, self.stirring = 0, 0, -99, None
         self.sound = meta["sound"]
         for item in meta["pending"]:
             keep(self, **item)

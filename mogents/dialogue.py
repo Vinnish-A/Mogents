@@ -608,6 +608,12 @@ def prepare(
     )
     data["判定"] = meaning.get(decision, data["判定"])
     data.update(rules.speech_context(session, actor, channel))
+    if node == "negotiate" and channel == "dm:" + actor and actor not in session.state.bound and (
+        want := session.script.tables["wish"].get(actor)
+    ):
+        data["你想办成的事"] = want + "他的话碰到这件事，你就顺着往下追。"
+    if done := current.did(actor, channel):
+        data["你今晚主动做过的事"] = done
     if actor == "夜航" and "你心里过不去的" in data and actor not in session.state.bound:
         # 他知道怎么送走她，但不肯说。玩家自己说中哪一点，这一点才到他手里，他就没法抢着说
         data["你心里过不去的"] += "".join(
@@ -790,7 +796,7 @@ async def review(data, line, timeout):
         "角色", "频道", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
         "证据含义", "要表达的意思", "此刻", "掉笔那会儿", "今晚的事", "原文引用",
         "你心里过不去的", "今晚人人看见的", "椅子空着那几分钟你的画面", "今晚的实话",
-        "你在回放底下留过的评论", "小林走的那晚", "你号上那句话", "旧笔的事", "身份",
+        "你在回放底下留过的评论", "小林走的那晚", "你号上那句话", "旧笔的事", "身份", "你今晚主动做过的事", "你想办成的事",
     ) if k in data}
     result = await ask(REVIEW, dict(material, 待发台词=line), timeout)
     issue = result["issue"]

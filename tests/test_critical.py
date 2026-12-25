@@ -512,11 +512,11 @@ def test_wavering_names_who_is_about_to_give_in(room):
     assert r.view()["wavering"] == []
 
 
-def test_the_page_is_told_when_no_one_else_is_coming(room):
+def test_the_page_is_told_when_no_one_else_is_coming(room, monkeypatch):
     r = Room("quiet")
     prepare(r, "negotiate")
     assert r.view()["soon"] > 0
-    r.reached.update(critical.rules.RESIDENTS)
+    monkeypatch.setattr("mogents.wish.free", lambda room: [])
     assert r.view()["soon"] is None
 
 

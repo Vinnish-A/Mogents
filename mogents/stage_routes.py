@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from . import dialogue
+from . import dialogue, wish
 from .monet_contract import (
     Session,
     forget,
@@ -101,6 +101,7 @@ async def story(sid: str):
         if current.session.state.node not in (*timing.GREETING, "removed"):
             current.store.enter()
         await current.finish_messages()
+        wish.stir(current)
         return dict(current.view(), scene=current.scene(), lines=stage_lines(current))
 
 
