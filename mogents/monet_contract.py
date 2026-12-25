@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import pickle
 import re
 import secrets
 import shutil
@@ -45,10 +46,23 @@ def script():
     return load(SCRIPT)
 
 
+def witnesses():
+    """走一遍整张剧情图要四十多秒：按剧本和代码的内容存一份，剧本没改就直接用。"""
+    code = sorted([*ROOT.glob("monet/*.py"), *SCRIPT.rglob("*.py"), *SCRIPT.rglob("*.json")])
+    key = sha256(b"".join(f.read_bytes() for f in code)).hexdigest()[:16]
+    saved = Path.home() / ".cache/momo" / f"witnesses-{key}.pickle"
+    if not saved.exists():
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        fresh = saved.with_suffix(f".{os.getpid()}")
+        fresh.write_bytes(pickle.dumps(check(script())["witnesses"]))
+        fresh.replace(saved)
+    return pickle.loads(saved.read_bytes())
+
+
 @cache
 def jump_graph():
     story = script()
-    paths = check(story)["witnesses"]
+    paths = witnesses()
     # A death after the call shows the frozen list and unfulfilled pacts.
     paths["dead"] = paths["ready"] + [
         dict(op="timeout", elapsed=story.beats["ready"].timeout.seconds)
