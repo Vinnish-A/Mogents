@@ -167,6 +167,9 @@ def stray_pen(line):
 PEN_MINE = re.compile("(?<!不)(?:是|就是|当然是)我(?:自己)?的|(?<!不是)我的笔|^我的(?=[，,。\\s]|$)")
 YES = re.compile("^(?:嗯|对|当然)?[，, ]*(?:是|对)(?:的|呀|啊)?(?=[，,。\\s]|$)")
 PEN_NOT_MINE = re.compile("不是我(?:自己)?的")
+HAS_DOOR = re.compile(r"(?<!没有)(?<!没)门(?![口外铃牌])[^。！？?\n]{0,10}(?:有|找不|开着|在)|(?<!没)有[^，。！？?\n]{0,3}门|找不[到着][^，。！？?\n]{0,4}门")
+WAY = re.compile("门|几楼|进|过来|过去|找你|去你|坐")
+PLEA = re.compile("帮|答应|说定|行不行|行吗|好吗|敢不敢|敢吗")
 ZAIMA = re.compile("在吗[，,、：: ]+[^，,？?！!。 ]{2}|(?:叫|找|喊|问|还给|跟|就是|是)在吗")
 ANSWERS_FOR_HIM = re.compile("^(?:我)?(?:一直)?在(?:呢|的|啊|呀|这)|没装死|(?:跟|和)(?:它|他|她|在吗)[^，。\n]{0,4}(?:没关系|无关)")
 
@@ -178,10 +181,16 @@ def pen_claim(line, text):
 
 
 def owned_up(actor, channel, ctx, text, line):
-    """她在公屏上亲口说笔不是她的：全屋都看见了，跟提问箱里的回答一样算数。"""
-    if actor != "寞寞" or channel != "public" or "笔" not in text + line or not PEN_NOT_MINE.search(line):
+    """她在公屏上亲口说笔不是她的、她那边有门：全屋都看见了，跟提问箱里的回答一样算数。"""
+    if actor != "寞寞" or channel != "public":
         return None
-    return next((i for i, x in enumerate(ctx["examples"]) if x["qa"] == "old_pen"), None)
+    if "笔" in text + line and PEN_NOT_MINE.search(line):
+        qa = "old_pen"
+    elif WAY.search(text) and HAS_DOOR.search(line):
+        qa = "inside"
+    else:
+        return None
+    return next((i for i, x in enumerate(ctx["examples"]) if x["qa"] == qa), None)
 
 
 def context_issue(line, evidence, intent, pending_throw=False):
@@ -741,6 +750,7 @@ REVIEW = (DATA / "fact_review.md").read_text()
 async def review(data, line, timeout):
     # No draft, player memory, client feed, or other speakers' private channels.
     material = {k: data[k] for k in (
+        "玩家刚说的", "人物底细",
         "角色", "频道", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
         "证据含义", "要表达的意思", "此刻", "掉笔那会儿", "今晚的事", "原文引用",
         "你心里过不去的", "今晚人人看见的", "椅子空着那几分钟你的画面", "今晚的实话",
@@ -864,6 +874,10 @@ async def speak(
             issue = unusable(line, session, asked=text)
             if not issue and decision == "no_proof" and promises(line):
                 issue = "还没有立约。明确说现在不能答应，不能承诺收到暗号就退网。"
+            if not issue and channel.startswith("dm:") and session.stage()["act"] == "IV" and not decision.startswith("bind") and (
+                actor not in session.state.bound and PLEA.search(text)
+            ) and (promises(line) or re.match("(?:我)?帮(?:你)?(?:[，。！\\s]|$)", line)) and not re.search("但|可|先|得|不过|除非", line):
+                issue = "你还没跟他约定，别让他以为你答应了。说清楚你还差哪一样才肯。"
             if not issue and decision == "hesitate" and re.search(r"(?<![没不])(?:断网|关|退|断)了", line):
                 issue = "你没敢退，现在还在线。不能说自己已经断网。"
             if not issue and channel == "public":
@@ -920,7 +934,7 @@ async def speak(
             reviewed = grounding.needs_review(data, line)
             if reviewed:
                 try:
-                    issue = await review(data, line, deadline - asyncio.get_running_loop().time())
+                    issue = await review(dict(data, 玩家刚说的=text, 人物底细=ctx["card"]), line, deadline - asyncio.get_running_loop().time())
                 except Exception as exc:
                     log.warning("fact review unavailable actor=%s error=%s", actor, type(exc).__name__)
                     if fallback:
@@ -941,8 +955,12 @@ async def speak(
     # A line the fact check never saw stays unsent once that check has refused its rewrites.
     if spare and not (reason == "validation" and grounding.needs_review(data, spare[0])):
         return deliver(*spare)
-    # 私聊里不能让玩家的话石沉大海：审核都没过，也应他一声。
-    if reason == "validation" and channel.startswith("dm:") and (nod := session.script.tables["nods"].get(actor)):
+    # 私聊里不能让玩家的话石沉大海：审核都没过，也应他一声。他在求人答应时，光一个“嗯”会被当成答应了。
+    if reason == "validation" and channel.startswith("dm:") and (
+        nod := session.script.tables["not_yet" if (
+            session.stage()["act"] == "IV" and actor not in session.state.bound and PLEA.search(text)
+        ) else "nods"].get(actor)
+    ):
         return deliver(nod, "none", "")
     return dict(
         line="", react="none", action=action, memory="", silent=True, failure=reason

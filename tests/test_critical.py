@@ -531,6 +531,35 @@ def test_her_public_admission_counts_like_the_box(room, monkeypatch):
     assert send(r, text, "dm:27")["decision"] == "old_pen_27"
 
 
+@pytest.mark.parametrize("asked,line", [
+    ("寞寞，我想来找你坐一会儿，你那儿有门吗，怎么走", "门是有的，不过你找不到"),
+    ("寞寞，你那间在几楼，门牌多少？我带热可可上去", "门啊，楼里那间一直开着"),
+])
+def test_a_door_she_admits_in_public_counts_too(room, monkeypatch, asked, line):
+    r = Room("door")
+    prepare(r, "negotiate")
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="none")))
+    monkeypatch.setattr(dialogue, "ask", AsyncMock(return_value=dict(line=line, react="none", memory="")))
+    send(r, asked)
+    assert "inside" in r.session.state.qa
+
+
+def test_a_door_that_is_not_hers_or_not_there_proves_nothing(room):
+    r = Room("nodoor")
+    prepare(r, "negotiate")
+    ctx = critical.context(r.session, "寞寞", "public", 0)
+    for line in ("没有门呀", "我又不出门", "门口有人", "外面的门铃在响"):
+        assert dialogue.owned_up("寞寞", "public", ctx, "你那儿有门吗", line) is None
+
+
+def test_a_bare_yes_is_not_a_promise(room, monkeypatch):
+    r = Room("bare")
+    prepare(r, "negotiate")
+    monkeypatch.setattr(dialogue, "ask", AsyncMock(return_value=dict(line="帮。", react="none", memory="")))
+    out = asyncio.run(dialogue.speak(r, "夜航", "dm:夜航", message="我在公屏喊开始，你就断网，行吗", decision="no_proof"))
+    assert out["line"] == r.session.script.tables["not_yet"]["夜航"]
+
+
 def test_she_never_takes_the_pen_back():
     assert dialogue.pen_claim("嗯，是我的。刚才说不是，是怕你问起来没完", "在吗，这支笔是你的对不对")
     assert dialogue.pen_claim("是，帮我递一下就行", "这笔是你的吗")

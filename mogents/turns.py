@@ -299,6 +299,11 @@ async def jested(current, req, kind, who, selected):
 
 
 WHOSE = re.compile("笔[^，。！？?]{0,10}(?:谁|你的|哪来)|谁的?[^，。！？?]{0,4}笔")
+WAY_IN = re.compile(
+    "(?:你|寞寞)[^，。！？?]{0,6}(?:门|几楼|哪间|屋子|房间)|门在哪|有(?:没有)?门|门呢"
+    "|(?:怎么|怎样|能不能|可以|让我|想)[^，。！？?]{0,8}(?:进去|进来|进到|到你那|去找你|来找你|去你那|坐过来|坐过去)"
+)
+CLOSED_DOOR = re.compile("(?:别|不要|不准|千万)[^，。！？?]{0,4}(?:开门|出门|出去|去看)|门外|敲门")
 WHEN = re.compile("怎么.{0,8}(?:知道|通知|告诉|联系|说|约)|什么时候|啥时候|几时|何时|信号|暗号|口令|说一声|喊一声")
 EXPOSES = re.compile("27[^。！？!?]{0,12}(?:私聊|私下|小林|868|查|截图|截到|画面不|画面跟|画面和|喝水|告诉我|跟我说|对过|回放)|(?:私聊|私下|截图|小林)[^。！？!?]{0,8}27")
 MOVED = (
@@ -616,13 +621,15 @@ async def handle(current, req, *, target="", task="", post_events):
             intent = selected
         elif selected in events:
             event = selected
-    if private and stage["act"] == "IV" and req.forwarded_qbox is None and not (proposal or intent) and (
+    if private and stage["act"] == "IV" and s.state.node == "negotiate" and intent == "warn" and not CLOSED_DOOR.search(text):
+        intent = ""  # 他在讲自己的打算，不是劝人别开门
+    if private and stage["act"] == "IV" and req.forwarded_qbox is None and proposal in ("", "keep", None) and not intent and (
         wait_kind in ("", "appeal") and event in ("", "told_pen_" + actor)
     ):
         if found := rec.on_the_box(s, actor, text, events):
             event, proof = rec.evidence(s, req, events, found)
             selected = found
-            wait_kind = waiting = ""  # 证据和求他帮忙写在一句里，先认证据
+            wait_kind = waiting = proposal = ""  # 证据和求他帮忙写在一句里，先认证据
     callouts = []
     if stage["act"] == "IV" and not ordered:
         if channel in ("qbox", "public"):
@@ -709,6 +716,9 @@ async def handle(current, req, *, target="", task="", post_events):
                 fallback=clue,
             )
     if proposal == "keep":
+        if stage["act"] == "IV":
+            return await answer(
+                "warn", "他叫你今晚别走、守在这儿，或者替他看着。接住他这句，说你肯守到什么地步，再说你眼下还卡在哪。别只说听见了，也没有立约。")
         return await answer(
             "warn",
             "玩家在拦你，结合他担心的具体危险回应。说清你听见提醒、此刻不会去做那件事，不能说危险已经解除，也没有立约。",
@@ -955,18 +965,25 @@ async def handle(current, req, *, target="", task="", post_events):
             source = "新人把提问箱的原件转给了你。"
         elif selected.startswith("qa:"):
             source = (
-                "寞寞刚在公屏当众认了笔不是她的，你自己也看见了。"
+                ("寞寞刚在公屏当众认了她那边有门，你自己也看见了。"
+                 if selected == "qa:inside" else "寞寞刚在公屏当众认了笔不是她的，你自己也看见了。")
                 if any(x.channel == "public" and x.text == proof["content"] for x in s.script.beats["negotiate"].examples)
                 else "你刚按他说的翻到了提问箱里的原话。"
             )
         else:
             source = "你刚按他说的去翻了回放。只有回放能证明的部分才算数。"
         task = source + "你们隔着屏幕私聊。这一条你信了。" + MOVED
+        if selected == "qa:old_pen" and "inside" in s.state.qa:
+            task += "她那边有门，她也当众认过了，别再问他问过没有；要问就问他是不是真肯自己进去。"
     elif private and stage["act"] == "IV" and event and (s.script.events[event].points > 0 or event.startswith("told_pen_")):
         task = ("他说旧笔在他那边。" if event.startswith("told_pen_") else "他这话说到点子上了，你信了几分。") + MOVED
     whose = channel == "public" and s.state.node == "negotiate" and not ordered and WHOSE.search(text)
     if whose:
         task = "他当众问那支旧笔是不是你的。你认一句笔不是你的，别的叫他去提问箱问你。"
+    way_in = not whose and channel == "public" and s.state.node == "negotiate" and not ordered and "密码" not in text and WAY_IN.search(text)
+    if way_in:
+        intent = ""  # 问的是门，不是密码
+        task = "他当众问你那边有没有门、怎么过去。你认一句门是有的，他找不到。不说几楼、门牌、怎么走，不说门开着，也不请他过来坐。"
     if private and s.state.node == "negotiate":
         if task or intent or action or proof or event:
             current.stuck.pop(actor, None)
@@ -1004,7 +1021,7 @@ async def handle(current, req, *, target="", task="", post_events):
         # Evidence that counted always gets an answer.
         fallback=s.script.tables["evidence_ack"][
             "qa" if req.forwarded_qbox or selected.startswith("qa:") else "vod"
-        ] if proof else "笔不是我的\n别的你去提问箱问我" if whose else "",
+        ] if proof else "笔不是我的\n别的你去提问箱问我" if whose else "门是有的\n你找不到呀" if way_in else "",
     )
     if intent in ("help", "quote", "night_greeting"):
         intent = ""
