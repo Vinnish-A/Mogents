@@ -175,6 +175,7 @@ YES = re.compile("^(?:嗯|对|当然)?[，, ]*(?:是|对)(?:的|呀|啊)?(?=[，
 PEN_NOT_MINE = re.compile("不是我(?:自己)?的")
 HAS_DOOR = re.compile(r"(?<!没有)(?<!没)门(?![口外铃牌])[^。！？?\n]{0,10}(?:有|找不|开着|在)|(?<!没)有[^，。！？?\n]{0,3}门|找不[到着][^，。！？?\n]{0,4}门")
 WAY = re.compile("门|几楼|进|过来|过去|找你|去你|坐")
+STALLS = re.compile("(?:现在|眼下|暂时|这会儿)[^，。！？?\\n]{0,3}(?:不能|不敢|不行|没法|答应不了|给不了)|还(?:不能|不敢)答应|先(?:别|不)(?:算|答应|定)|先搁")
 PLEA = re.compile("帮|答应|说定|行不行|行吗|好吗|敢不敢|敢吗")
 ZAIMA = re.compile("在吗[，,、：: ]+[^，,？?！!。 ]{2}|(?:叫|找|喊|问|还给|跟|就是|是)在吗")
 ANSWERS_FOR_HIM = re.compile("^(?:我)?(?:一直)?在(?:呢|的|啊|呀|这)|没装死|(?:跟|和)(?:它|他|她|在吗)[^，。\n]{0,4}(?:没关系|无关)")
@@ -879,11 +880,11 @@ async def speak(
             # Facts, promises and other people's secrets: these lines are never sent.
             issue = unusable(line, session, asked=text)
             if not issue and decision == "no_proof" and promises(line):
-                issue = "还没有立约。明确说现在不能答应，不能承诺收到暗号就退网。"
+                issue = "还没有立约。直说你不肯、你在怕什么，不能承诺收到暗号就退网。"
             if not issue and channel.startswith("dm:") and session.stage()["act"] == "IV" and not decision.startswith("bind") and (
                 actor not in session.state.bound and PLEA.search(text)
             ) and (promises(line) or re.match("(?:我)?帮(?:你)?(?:[，。！\\s]|$)", line)) and not re.search("但|可|先|得|不过|除非", line):
-                issue = "你还没跟他约定，别让他以为你答应了。说清楚你还差哪一样才肯。"
+                issue = "你还没跟他约定，别让他以为你答应了。直说你不肯，再说你在怕什么。"
             if not issue and decision == "hesitate" and re.search(r"(?<![没不])(?:断网|关|退|断)了", line):
                 issue = "你没敢退，现在还在线。不能说自己已经断网。"
             if not issue and channel == "public":
@@ -925,6 +926,10 @@ async def speak(
                 old := said_before(line, prior, 10)
             ):
                 style = f"「{old}」你跟他说过了，别再发一遍；只答他这次说的，没新的就短短应一句。"
+            if not style and actor in rules.RESIDENTS and channel.startswith("dm:") and actor not in session.state.bound and (
+                session.stage()["act"] == "IV" and STALLS.search(line)
+            ):
+                style = "别说“先”“现在”“还不能”，听着像缺了什么条件，他又不知道缺什么。不肯就直说不肯，再说你在怕什么。"
             if not style and (line == task or any(x["text"] in (line, extra) for x in ctx["examples"])):
                 style = "不能照搬给定要点，请用你自己的话。"
             if not style and recollection and "你们" in line:

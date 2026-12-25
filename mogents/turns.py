@@ -718,7 +718,7 @@ async def handle(current, req, *, target="", task="", post_events):
     if proposal == "keep":
         if stage["act"] == "IV":
             return await answer(
-                "warn", "他叫你今晚别走、守在这儿，或者替他看着。接住他这句，说你肯守到什么地步，再说你眼下还卡在哪。别只说听见了，也没有立约。")
+                "warn", "他叫你今晚别走、守在这儿，或者替他看着。接住他这句，说你肯守到什么地步，再说你在怕什么。别只说听见了，也没有立约。")
         return await answer(
             "warn",
             "玩家在拦你，结合他担心的具体危险回应。说清你听见提醒、此刻不会去做那件事，不能说危险已经解除，也没有立约。",
