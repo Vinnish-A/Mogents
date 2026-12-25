@@ -544,6 +544,20 @@ def test_a_door_she_admits_in_public_counts_too(room, monkeypatch, asked, line):
     assert "inside" in r.session.state.qa
 
 
+def test_proofs_and_a_plan_in_one_breath_all_count(room, monkeypatch):
+    r = Room("breath")
+    prepare(r, "negotiate")
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="none")))
+    for asked, line in (("寞寞，你手里那支笔是谁的", "不是我的呀"), ("寞寞，你那边有门吗", "门是有的，不过你找不到")):
+        monkeypatch.setattr(dialogue, "ask", AsyncMock(return_value=dict(line=line, react="none", memory="")))
+        send(r, asked)
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="pact", word="救我", instruction="你就断网", action="exit", confidence="high")))
+    send(r, "她认了笔不是她的，也认了她那边有门。我自己进去，我在公屏发救我，你就断网，行吗", "dm:芝士焗饭")
+    c = r.session.state.counts
+    assert c.get("old_pen_芝士焗饭") and c.get("inside_芝士焗饭")
+    assert "芝士焗饭" in r.session.state.bound or any(x["kind"] == "pact" for x in r.pending.values())
+
+
 def test_a_door_that_is_not_hers_or_not_there_proves_nothing(room):
     r = Room("nodoor")
     prepare(r, "negotiate")

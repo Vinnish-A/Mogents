@@ -623,12 +623,14 @@ async def handle(current, req, *, target="", task="", post_events):
             event = selected
     if private and stage["act"] == "IV" and s.state.node == "negotiate" and intent == "warn" and not CLOSED_DOOR.search(text):
         intent = ""  # 他在讲自己的打算，不是劝人别开门
-    if private and stage["act"] == "IV" and req.forwarded_qbox is None and proposal in ("", "keep", None) and not intent and (
-        wait_kind in ("", "appeal") and event in ("", "told_pen_" + actor)
-    ):
+    if private and stage["act"] == "IV" and req.forwarded_qbox is None and not intent and (
+        proposal in ("", "keep", None) or proposal != "cancel" and "bind_" + actor not in stage["choices"]
+    ) and wait_kind in ("", "appeal", "pact") and event in ("", "told_pen_" + actor):
         if found := rec.on_the_box(s, actor, text, events):
             event, proof = rec.evidence(s, req, events, found)
             selected = found
+            if wait_kind == "pact":  # 约定也在这句里：证据够了，他随后自己答应
+                deferred.keep(current, actor, "pact", waiting, req.message_id)
             wait_kind = waiting = proposal = ""  # 证据和求他帮忙写在一句里，先认证据
     callouts = []
     if stage["act"] == "IV" and not ordered:
@@ -649,6 +651,11 @@ async def handle(current, req, *, target="", task="", post_events):
                 event = "callout_夜航"
     if line:
         report(current, event, req.message_id, line, **proof)
+        if event == "old_pen_" + actor and req.forwarded_qbox is None:  # 笔和门写在一句里，两样都算
+            more = [e["type"] for e in s.stage()["events"] if e["source"] in ("player", channel)]
+            if rec.on_the_box(s, actor, text, more) == "qa:inside":
+                door, seen = rec.evidence(s, req, more, "qa:inside")
+                report(current, door, req.message_id, line, **seen)
         if joke["who"] in rules.RESIDENTS:  # 只阴阳某个常驻：跟她无关，那个人自己记着
             report(current, "sarcasm_" + joke["who"], req.message_id)
         if event == "plan" and "plan_x" in events:
