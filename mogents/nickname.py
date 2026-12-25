@@ -4,7 +4,7 @@ Combines:
 1. Fast local rules (<1ms): Latin-pinyin syllable decoder (`Dashabi` -> `da sha bi`), cast collision (`小林`), junk.
 2. Live Bilibili/Baidu Suggest Probe (`LiveMemeSuggestProbe`): catches brand-new time-sensitive homophone memes
    NOT in any local dictionary (e.g. `酱味大鸡` -> Bilibili suggests `都是铜陵人我原本没想酱味大鸡 / 酱味大鸡是什么梗` -> `joke`!).
-3. Contextual LLM review (`deepseek-v4.1-flash-1214`): distinguishes viral meme/troll names from normal food/poetic names (`半杯热牛奶`).
+3. Contextual LLM review: distinguishes viral meme/troll names from normal food/poetic names (`半杯热牛奶`).
 """
 from __future__ import annotations
 

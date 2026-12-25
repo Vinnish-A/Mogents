@@ -24,7 +24,7 @@ def choose(monkeypatch, name):
 
 def test_only_cheese_points_to_the_box(room, monkeypatch):
     client, model = room
-    prepare(current(SID), "request")
+    prepare(current(SID), "visitor")
     choose(monkeypatch, "ask_sound")
     out = submit(client, "刚才那是什么声音")
     assert out["reply"] == [] and out["viewers"] == [dict(name="芝士焗饭", text="你去提问箱问问呗")]
@@ -35,7 +35,10 @@ def test_only_cheese_points_to_the_box(room, monkeypatch):
 
 def test_the_box_gives_way_one_step_at_a_time(room, monkeypatch):
     client, model = room
-    prepare(current(SID), "request")
+    # 还在第一幕时可以连续追问。下一幕的提问箱每轮只有三次。
+    game = current(SID)
+    prepare(game, "rooster")
+    game.store.write(game.store.meta, {"started": time.time_ns() - 440 * 10**9})
     choose(monkeypatch, "sound")
     assert submit(client, "刚才那是什么声音", "qbox")["reply"] == ["哪一声呀"]
     choose(monkeypatch, "last_sound")
@@ -48,14 +51,14 @@ def test_the_box_gives_way_one_step_at_a_time(room, monkeypatch):
 
 def test_naming_the_scream_skips_the_first_step(room, monkeypatch):
     client, _ = room
-    prepare(current(SID), "request")
+    prepare(current(SID), "visitor")
     choose(monkeypatch, "last_sound")
     assert submit(client, "谁在尖叫", "qbox")["reply"] == ["你也听见啦"]
 
 
 def test_the_question_exists_only_after_the_video(room, monkeypatch):
     client, _ = room
-    prepare(current(SID), "delivery")
+    prepare(current(SID), "request")
     seen = choose(monkeypatch, "none")
     submit(client, "刚才什么声音")
     assert "ask_sound" not in seen["选项"]
@@ -70,7 +73,7 @@ def test_the_question_exists_only_after_the_video(room, monkeypatch):
 
 def test_nobody_picks_up_a_fright(room, monkeypatch):
     client, model = room
-    prepare(current(SID), "request")
+    prepare(current(SID), "visitor")
     choose(monkeypatch, "scared")
     out = submit(client, "吓死我了")
     assert out["reply"] == [] and not out.get("viewers") and not model.chat.called
@@ -78,7 +81,7 @@ def test_nobody_picks_up_a_fright(room, monkeypatch):
 
 def test_how_far_she_gave_way_is_saved(room):
     game = Room("saved")
-    prepare(game, "request")
+    prepare(game, "visitor")
     game.sound["qbox"] = 2
     game.save(1)
     game.sound = dict(public=0, qbox=0)

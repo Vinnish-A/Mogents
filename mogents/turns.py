@@ -25,6 +25,7 @@ class Step(BaseModel):
     text: str = Field(default="", max_length=2000)
     player_name: str | None = None
     paid: bool = False
+    seance: bool = False
     forwarded_qbox: dict[str, str] | None = None
     # An old post, or somebody else's: on the wall for everyone, never evidence.
     forwarded_post: bool = False
@@ -159,6 +160,25 @@ async def reaction_lines(current, decision, text):
     current.reaction = (node, lines)
 
 
+def pen_answer(text, reply):
+    """同桌的笔先答，嘴里说的未必和纸上一样。只决定笔迹，不判留不留。"""
+    if re.fullmatch(r"你(?:真|真的|到底)?是(?:不是)?寞寞(?:吗|么|嘛)?[？?。！!]*", text.strip()):
+        return "identity"
+    if re.search(r"你是谁|你到底是谁|叫什么名字", text):
+        return "who"
+    if re.search(r"你在哪|你在哪里|你在哪儿", text):
+        return "here"
+    if re.search(r"请回|我能走吗|可以走吗|能离开吗", text):
+        return "no"
+    if re.search(r"小林.*在|你在吗|看得见我|能看到我", text):
+        return "present"
+    if re.match(r"^(不|没|别|哪有|才没)", reply):
+        return "no"
+    if re.match(r"^(是|嗯|能|对|好|可以|有|当然)", reply):
+        return "yes"
+    return "here"
+
+
 async def play(current, req, *, target="", task=""):
     if req.forwarded_qbox:
         req = req.model_copy(update={"forwarded_qbox": {
@@ -189,6 +209,8 @@ async def play(current, req, *, target="", task=""):
         response = await handle(
             current, req, target=target, task=task, post_events=post_events
         )
+        if req.seance and req.channel == "tablemate" and current.session.state.node == "memory":
+            response["pen_answer"] = pen_answer(req.text, "".join(response["reply"]))
         if req.channel == "dm:芝士焗饭" and current.session.state.node == "knock":
             current.talked = current.elapsed()  # 有人跟他说着话，他就先不去开
         # 模型想得久，不占玩家的倒计时。
@@ -481,6 +503,12 @@ async def handle(current, req, *, target="", task="", post_events):
             understood["双方已立约"] = actor in s.state.bound
     if result.get("address"):
         understood["在叫谁"] = result["address"]
+    if (req.seance and channel == "tablemate" and stage["node"] == "memory"
+            and selected != "refuse" and pen_answer(text, "") == "identity"):
+        report(current, "", req.message_id, line)
+        spoken_answer = s.script.tables["seance"]["identity"]
+        display(s, context(s, actor, channel, 0), spoken_answer)
+        return outcome(current, [spoken_answer], speaker=actor)
     if channel == "tablemate" and selected == "clarify":
         report(current, "", req.message_id, line)
         return await answer("clarify", "")
@@ -804,7 +832,7 @@ async def handle(current, req, *, target="", task="", post_events):
         choice = "refuse"
     if (
         ordered
-        and not plan
+        and (not plan or stage["node"] in ("heart_plea", "cheese_order"))
         and stage["node"]
         in (
             *timing.GREETING,
@@ -814,7 +842,8 @@ async def handle(current, req, *, target="", task="", post_events):
             "finals",
             "visiting",
             "delivery",
-            "rooster",
+            "heart_plea",
+            "cheese_order",
         )
     ):
         return await answer(
@@ -875,8 +904,6 @@ async def handle(current, req, *, target="", task="", post_events):
             report(current, "premature", req.message_id)
             current.willing.setdefault("lost", current.elapsed())   # 灯亮和有人来说破，都从喊出来这一刻数
             return outcome(current, [], choice)
-        if choice == "paid_action" and stage["node"] == "request":
-            await reaction_lines(current, choice, text)
         if choice == "paid_action" and plan:
             return outcome(
                 current, [], choice, action="照做", fallback=False, motions_v2_plan=plan

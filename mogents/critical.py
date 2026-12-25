@@ -132,6 +132,9 @@ async def decide(room, actor, channel, text, events, *, paid=False):
 
     stay = channel == "tablemate" and "evade" in stage["choices"]
     signal = channel == "public" and node in ("pen", "lit", "called", "ready")
+    # 手机是第一幕最后一拍，等下一次铃响时仍能追问刚才的尖叫。
+    heard = channel in ("public", "qbox") and not paid and rang(room)
+    recent_sound = heard and (stage["act"] == "I" or node == "visitor")
     if paid:
         options["stretch"] = PROMPTS["stretch"]
     elif stay:
@@ -159,15 +162,15 @@ async def decide(room, actor, channel, text, events, *, paid=False):
             )
             if stage["act"] == "I":
                 allowed.update(timing.REPLAYS)
-            if rang(room):
+            if heard:
                 allowed.add("last_sound")
-                if stage["act"] == "I":
+                if recent_sound:
                     allowed |= {"sound", "startled"}
             add("box", allowed | {"zero"})
             info["上次追问"] = room.probe
             info["附加字段"] = PROMPTS["附加字段"]
         if channel == "public":
-            add("public", set(events) | {"quote"} | ({"ask_sound", "scared"} if stage["act"] == "I" and rang(room) else set()))
+            add("public", set(events) | {"quote"} | ({"ask_sound", "scared"} if recent_sound else set()))
             options["farewell"] = PROMPTS["farewell"]
             info["称呼"] = PROMPTS["称呼"]
             info["附加字段"] = PROMPTS["公屏附加字段"]
@@ -216,8 +219,8 @@ async def decide(room, actor, channel, text, events, *, paid=False):
     if channel in ("public", "qbox") and not paid and stage["act"] == "I":
         if channel == "public":
             add("signal", {"propose_signal"})
-        if rang(room):
-            info["不久前"] = PROMPTS["怪叫"]
+    if recent_sound:
+        info["不久前"] = PROMPTS["怪叫"]
     if not options or not text:
         return {}
     history = [

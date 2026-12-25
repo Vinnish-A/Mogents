@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from mogents.monet_contract import Room
+from mogents.turns import stage_lines
 from .test_critical import send
 from .test_language_audit import prepare
 
@@ -44,9 +45,10 @@ def test_reasoning_player(room, step, expected, ch, text):
         assert result["action"] == "照做"
         assert not result["fallback"]
         assert s.state.node == "paid_action"
-        room[1].chat.assert_called_once()
-        assert r.reaction[1][0]["speaker"] == "芝士焗饭"
-        assert r.reaction[1][0]["channel"] == "public"
+        room[1].chat.assert_not_called()
+        assert stage_lines(r) == [
+            dict(speaker="芝士焗饭", channel="public", text="还真点了啊w")
+        ]
         assert result["motions_v2_plan"]["requested_action"]["clip_name"] == "stretch"
         return
     result = send(r, text, ch)

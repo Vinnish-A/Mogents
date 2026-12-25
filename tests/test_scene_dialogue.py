@@ -43,6 +43,15 @@ def test_replay_separate_and_number_not_echoed(room):
     assert submit(client, "人呢")["react"] == "none"
 
 
+def test_heart_plea_cannot_be_interrupted_by_a_paid_order(room):
+    client, model = room
+    prepare(current(SID), "heart_plea")
+    model.chat.return_value = speech("先等我一下w")
+    out = submit(client, "比心", paid=True)
+    assert out["decision"] == "early_order" and not out.get("motions_v2_plan")
+    assert current(SID).session.state.node == "heart_plea"
+
+
 def test_paid_drink_receipt_and_missing_pen(room):
     client, model = room
     r = current(SID)

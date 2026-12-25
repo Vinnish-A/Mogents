@@ -24,7 +24,7 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel
 
-from .config import LLMConfig
+from .config import KIMI_FLASH, LLMConfig
 from .usage import record_completion
 
 T = TypeVar("T", bound=BaseModel)
@@ -198,8 +198,10 @@ class MinimalLLMClient:
         payload: dict[str, Any] = {
             "model": self.config.model,
             "messages": messages,
-            "temperature": temperature,
         }
+        # Kimi Flash fixes temperature by mode (0.6 without thinking, 1 with it).
+        if self.config.model != KIMI_FLASH:
+            payload["temperature"] = temperature
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
         if json_mode:

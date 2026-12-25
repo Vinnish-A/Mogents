@@ -165,7 +165,7 @@ class Room:
             fresh.landed = time.time()
         # Use the entrance clock, not a pause inside the new performance.
         seconds = 0
-        for beat, at in (("rooster", 300), ("request", 360), ("visitor", 600),
+        for beat, at in (("heart_plea", timing.FIRST_FOCUS - 22), ("cheese_order", 320), ("request", 332), ("rooster", 440), ("visitor", 600),
                          ("archive", 780), ("pardon", 1020), ("lazy", 1080),
                          ("early_bell", 1080), ("returned", 1125), ("knock", 1140), ("woken", 1200),
                          ("taken", 1200), ("round", 1380), ("empty", 1440), ("negotiate", 1500),
@@ -246,7 +246,7 @@ class Room:
             elapsed=int(self.elapsed()), seed=session.seed & 0xffffffff,
             residents=people, saved=bool(flags["saved"]), camera=camera,
             checkpoint=node if node in BUILDING else None,
-            mic="request" in w.visited, caught="catch_pen" in w.visited,
+            mic="rooster" in w.visited and node != "rooster", caught="catch_pen" in w.visited,
             pen="player" if pocket else "desk", spent=bool(flags["spent"]),
             dialogue=list(self.visible_dialogue())[-150:],
         )
@@ -578,6 +578,7 @@ class Room:
             stage["post"] = [tables["posts"]["forgive"], answer]
         if node == "memory":
             stage["named"] = rules.pen_named(self.session)
+            stage["seance"] = tables["seance"]
         if node == "shadow":
             stage["clip"] = tables["vod"]["868:end"]
         if node == "screenshot":
@@ -607,6 +608,8 @@ class Room:
                     text=tables["interruptions"][name],
                 )
         stage.pop("events")
+        if node == "cheese_order":
+            stage["cheese_spent"] = self.session.state.values["cheese_spent"]
         stage["ticket"] = self.ticket
         stage["live_reaction"]=bool(self.reaction and self.reaction[0]==node)
         stage["remaining"] = (
