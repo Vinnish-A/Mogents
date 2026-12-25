@@ -424,8 +424,11 @@ async def handle(current, req, *, target="", task="", post_events):
     if channel == "public" and not ordered and not target:
         if stage["act"] == "V" and stage["node"] in ("pen", "lit", "called", "ready"):
             literal = critical.literal(text, words)
-        elif active and text in words:
-            literal = text
+        elif active:
+            literal = critical.literal(text, words)
+        if stage["node"] == "negotiate" and not literal and critical.literal(text, {"救我"}) and "unheard" not in current.reached:
+            current.reached.add("unheard")   # 没人约过这一声：她替他听一听，没人应
+            return outcome(current, [], "unheard")
     result = {}
     joke = dict(kind="日常", who="")
     if ordered and req.channel == "public" and stage["node"] == "request" and not live_order(req):
@@ -857,7 +860,7 @@ async def handle(current, req, *, target="", task="", post_events):
         if called:
             if "signal" in choices:
                 choice = "signal"
-            elif "early_" + called[0] in choices:
+            elif called := [a for a in called if "early_" + a in choices]:   # 喊过一次已经没了的人不再算
                 choice = "early_" + called[0]
             if choice == "signal" or s.state.node in ("called", "ready"):
                 current.called = list(dict.fromkeys(current.called + called))
@@ -870,6 +873,7 @@ async def handle(current, req, *, target="", task="", post_events):
             for other in called[1:]:
                 report(current, "also_" + other, req.message_id)
             report(current, "premature", req.message_id)
+            current.willing.setdefault("lost", current.elapsed())   # 灯亮和有人来说破，都从喊出来这一刻数
             return outcome(current, [], choice)
         if choice == "paid_action" and stage["node"] == "request":
             await reaction_lines(current, choice, text)
@@ -907,7 +911,10 @@ async def handle(current, req, *, target="", task="", post_events):
             )
             return out
         if choice == "signal" and not s.state.bound:
-            intent = "unanswered"
+            # 录好的原话：她会真的笑着说出声，字和声音要对得上
+            line = next(x.text for x in s.script.beats[s.state.node].examples if x.intent == "unanswered")
+            display(s, context(s, actor, channel, history_limit=0), line)
+            return outcome(current, [line], choice, speaker=actor)
         elif choice == "signal":
             return outcome(
                 current,

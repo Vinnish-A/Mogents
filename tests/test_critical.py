@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from mogents import critical, dialogue, turns
+from mogents import critical, dialogue, monet_contract, turns
 from mogents.monet_contract import Room, rules
 from .test_language_audit import prepare
 
@@ -679,6 +679,28 @@ def test_the_pen_is_still_not_hers_after_everyone_is_gone(room, monkeypatch):
     monkeypatch.setattr(dialogue, "ask", AsyncMock(side_effect=lines + lines[-1:] * 3))
     out = asyncio.run(dialogue.speak(r, "寞寞", "tablemate", message="这笔是你的吗"))
     assert "不是我的" in out["line"]
+
+
+def test_a_call_nobody_agreed_to_is_mocked_once(room):
+    from experiments.recog3.bench import setup
+
+    r, _ = setup("pact"), None
+    assert send(r, "救我！")["decision"] == "unheard"
+    assert not any(r.session.state.values["state" + a] == "dead" for a in ("27", "小满", "夜航"))
+    r.apply(dict(op="choice", name="bind_27"))
+    r.signals["27"] = "救我"
+    assert send(r, "救我！！")["decision"] == "early_27"
+
+
+def test_nobody_lets_go_and_she_says_so(room):
+    r = Room("nobody")
+    path = monet_contract.witnesses()["pen"]
+    for cmd in path:
+        if not cmd.get("name", "").startswith("bind_"):
+            r.session.apply(cmd)
+    assert r.session.state.node == "pen" and not r.session.state.bound
+    out = send(r, "救我")
+    assert out["decision"] == "signal" and out["reply"] == ["没人理你呀"]
 
 
 def test_yehang_holds_back_what_the_player_has_not_said(room, monkeypatch):
