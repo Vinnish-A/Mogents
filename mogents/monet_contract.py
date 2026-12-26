@@ -15,8 +15,6 @@ from pathlib import Path
 from random import Random
 
 from monet import Session, Store, check, context, jump, load, ring, validate_line
-from monet.glory import CAST as GLORY_CAST, NAMES as GLORY_NAMES, Game as GloryGame
-from monet.glory_evidence import admissions as glory_admissions
 from scripts.momo import knowledge, rules, timing
 from scripts.momo.rules import world
 
@@ -37,11 +35,6 @@ __all__ = [
     "display",
     "rooms",
     "forget",
-    "glory_view",
-    "glory_admissions",
-    "GLORY_CAST",
-    "GLORY_NAMES",
-    "GloryGame",
 ]
 
 ROOT = Path(__file__).resolve().parents[2] / "Monet"
@@ -1005,8 +998,3 @@ def display(session, ctx, text, index=None, facts=None):
             )
             command = dict(op="display", index=original)
     session.apply(command, line)
-
-
-def glory_view(game, actor):
-    """Read one independent Glory actor's current view, never a main-story Room."""
-    return game.view(actor)
