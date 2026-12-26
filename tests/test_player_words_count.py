@@ -85,7 +85,9 @@ def test_paid_robot_dance_is_performed(room):
     "第一位死者是412吧", "第1位走的是汽水，412天", "第2位是小林，第3位6级", "他密码试了一百遍",
     "2333你也怕啊", "6666", "1314", "我是2004的", "我手机尾号9527", "五六七八",
 ])
-def test_everyday_numbers_reach_the_speaker_and_stay_in_history(room, text):
+def test_everyday_numbers_reach_the_speaker_and_stay_in_history(room, text, monkeypatch):
+    # 断言用的号码和本轮保持一致，免得随机抽到的门禁密码恰好就是样例。
+    monkeypatch.setattr(dialogue, "world", lambda seed: (PIN, DOOR))
     assert hide_solution(text, PIN, DOOR) == text and not leaks_solution(text, PIN, DOOR)
     client, model = room
     submit(client, text)
@@ -172,6 +174,7 @@ def test_a_slow_volunteer_means_nobody_spoke(room, monkeypatch, caplog):
 
     model.chat.side_effect = slow
     sid = client.post("/api/session").json()["sid"]
+    prepare(current(sid), "archive")
     out = client.post("/api/regs/tick", json=dict(
         sid=sid, pid="p" * 20, alive=["小满", "芝士焗饭"],
         card=dict(lines=[dict(user="寞寞", her=True, text="小满你写到哪了", new=True)]),

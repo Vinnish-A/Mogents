@@ -175,7 +175,6 @@ YES = re.compile("^(?:嗯|对|当然)?[，, ]*(?:是|对)(?:的|呀|啊)?(?=[，
 PEN_NOT_MINE = re.compile("不是我(?:自己)?的")
 HAS_DOOR = re.compile(r"(?<!没有)(?<!没)门(?![口外铃牌])[^。！？?\n]{0,10}(?:有|找不|开着|在)|(?<!没)有[^，。！？?\n]{0,3}门|找不[到着][^，。！？?\n]{0,4}门")
 WAY = re.compile("门|几楼|进|过来|过去|找你|去你|坐")
-STALLS = re.compile("(?:现在|眼下|暂时|这会儿)[^，。！？?\\n]{0,3}(?:不能|不敢|不行|没法|答应不了|给不了)|还(?:不能|不敢)答应|先(?:别|不)(?:算|答应|定)|先搁")
 # 公屏上她全看得见，常驻不会在那儿跟着喊；答应了又没人出声，玩家等于被放鸽子。
 SHOUT = re.compile("(?:我|咱|一起)(?:也|就|会|肯定|一定|陪你|跟着|跟你|帮你|一起|在外面|在外头)+喊(?!不|过|了)|^(?:喊[，,]?)?(?:陪你|跟着|跟你)(?:一起)?喊")
 NO_SHOUT = re.compile("不敢|不喊|不跟|不陪|不会|别|喊不|怎么|凭什么|[让要叫]我")
@@ -273,7 +272,7 @@ def speaker_issue(actor, channel, text, line):
     if actor == "寞寞" and channel == "public" and ZAIMA.search(text) and ANSWERS_FOR_HIM.search(line):
         return "他说的是榜上那个叫「在吗」的号，不是问你在不在。别替它应声，也别说跟它有没有关系，轻轻带一句它从来不说话。"
     if actor == "夜航" and (line.count("\n") > 3 or max(map(len, line.split("\n"))) > 16):
-        return "太长了。拆成两三个短句，中间空一格，不打标点。"
+        return "你平常话少。想分两次发，就在说完一个意思的地方换行。"
     if actor in rules.RESIDENTS and channel.startswith("dm:") and len(core(line)) < 2 and line != "嗯" and len(text) > 10:
         return "他跟你说了这么多，别只回一个字。"
     if actor in ("寞寞", "提问箱") and re.search(
@@ -351,6 +350,18 @@ def said_before(line, prior, run=6):
     return ""
 
 
+def echoed_answer(basis, text, line):
+    """他问的是你的意见，而且自己已经说出了原话。问原文、求证、纠错时仍可引用。"""
+    if not re.search("你觉得|你看呢|你怎么想|你怎么看|你愿|你肯|帮我|陪我", text):
+        return False
+    if re.search("原话|原文|到底说|说的是|说过吗|核实|对不对", text) or re.search("没说|说错|记错", line):
+        return False
+    for quote in basis.get("你已核实", {}).values():
+        if isinstance(quote, dict) and core(quote["原话"]) in core(line) and said_before(text, [quote["原话"]]):
+            return True
+    return False
+
+
 def public_issue(current, actor, line):
     """No copying what someone else just said on the feed."""
     said = [x["内容"] for x in current.feed if x["发言人"] != actor]
@@ -387,9 +398,9 @@ UNDERSTAND = (DATA / "understand.md").read_text()
 BOX = (DATA / "qbox.md").read_text()
 BOX_UNDERSTAND = UNDERSTAND
 for plain, sly in (
-    ("他问了问题就正面回答或者明确说不知道；一句里问了两三件事，每件都简短答到，别漏。他重复问说明你上次没答，这次要答。",
-     "他问了问题就答，怎么答按【你怎么在提问箱里说话】。他重复问，就换一半真话给他。"),
-    ("看他是没看懂还是不信你上一句，接着把话说清楚。", "顺着上一句再露半句。"),
+    ("他问了几件事，就把这几件事说清楚。你不知道的可以说不知道，不想说的也可以不说。他又问了一遍，想想他还有哪儿没听懂，还是根本不信。",
+     "这里是提问箱。有人追问，就想想上一句里还有哪件事是你愿意承认的。"),
+    ("看他是没看懂还是不信你上一句，接着把话说清楚。", "看看他在追问上一句里的哪件事。"),
     ("再写 who（材料里有“谁接”时）、line", "再写 real、line"),
 ):
     assert plain in BOX_UNDERSTAND
@@ -481,6 +492,30 @@ def veiled(session, actor):
     return actor == "提问箱" and session.stage()["act"] != "I"
 
 
+# 只把此刻的姿势告诉她自己。其他人的画面可能与玩家不同。
+ACTIVITY = {
+    "desk": "趴在桌上歇着", "desk_phone": "趴在桌上看手机",
+    "desk_cup": "趴在桌上捧着杯子", "desk_pen": "趴在桌上拨笔玩",
+    "phone": "拿着手机在看", "cup": "端着杯子", "heart": "在比心",
+    "writing": "正在动笔写题", "typing": "在敲键盘", "page": "在翻页",
+    "reclining": "靠在椅背上歇着", "rising": "正要坐直",
+    "rest": "在休息", "pause": "手上没在写字", "still": "停着没动",
+    "stretch": "在伸懒腰", "monitor": "在看副屏", "performing": "在做点播的动作",
+}
+
+
+def own_activity(current, actor, channel):
+    if actor != "寞寞" or channel != "public" or current.session.state.node in timing.ABSENT:
+        return None
+    return ACTIVITY.get(current.activity) if isinstance(current.activity, str) else None
+
+
+def study_fact(text, paper, stopped):
+    if stopped:
+        text = text.replace("此刻正写到", "停笔前写到")
+    return text.replace("{写到}", "第%d套第%d题" % paper)
+
+
 def prepare(
     current,
     actor,
@@ -548,6 +583,7 @@ def prepare(
         + "\n"
         + SPEAK
     )
+    doing = own_activity(current, actor, channel)
     data = dict(
         频道=channel,
         角色=actor,
@@ -555,9 +591,11 @@ def prepare(
         幕=session.stage()["act"],
         节点=node,
         已知=[
-            ctx["facts"][k].replace("{写到}", "第%d套第%d题" % current.paper)
+            study_fact(ctx["facts"][k], current.paper, doing and current.activity != "writing")
             for k in ctx["knows"]
-            if k != "study" or ASK_STUDY.search(text) or TALK_STUDY.search(text)
+            if (k != "study" or ASK_STUDY.search(text) or TALK_STUDY.search(text))
+            # 外卖这一拍从匿名帖起，最后才说到防盗门。没演完只读当前公屏。
+            and not (node == "delivery" and k == "takeout")
         ],
         只能暗示=[ctx["facts"][k] for k in ctx["may_hint"]],
         禁谈=ctx["must_not"],
@@ -574,6 +612,8 @@ def prepare(
         动作决定=action,
         此刻=task,
     )
+    if doing:
+        data["收到消息时你在做什么"] = doing
     if actor in rules.RESIDENTS:
         system += "\n" + RESIDENT
         if grounding.PROSPECT.search(text):
@@ -583,12 +623,12 @@ def prepare(
     if veiled(session, actor):
         system += "\n" + BOX
     if actor == "夜航":
-        system += "\n你一次只打一两截短话。line 最多两截，extra 最多两截，挑最要紧的说。"
+        system += "\n你话少。真到了要紧的时候，也得让人听明白你说的是谁，出了什么事。"
     system += "\n只在对方问起那段往事时回忆。换话题就放下，不主动重提或编造身世。"
     if recollection:
-        system += "\n只从本轮依据里的往事参考挑一个细节来答。别另编一段经历，别把别人做的事说成自己做的。像平时聊天一样把话说顺，三十字左右就够。别故弄玄虚或感慨，extra 和 memory 留空。"
+        system += "\n只从本轮依据里的往事参考挑一个细节来答。别另编一段经历，别把别人做的事说成自己做的。说到他问的那件事就好。别故弄玄虚或感慨，extra 和 memory 留空。"
         if actor in ("夜航", "27"):
-            system += "你惜字如金，一口气能说完就停，尽量不超过二十个字。"
+            system += "挑你记得最清楚的那件事说，别的先放下。"
     meaning = session.script.tables["speech_decisions"]
     if basis:
         data["本轮依据"] = basis
@@ -611,10 +651,11 @@ def prepare(
     if node == "negotiate" and channel == "dm:" + actor and actor not in session.state.bound and (
         want := session.script.tables["wish"].get(actor)
     ):
-        data["你想办成的事"] = want + "他的话碰到这件事，你就顺着往下追。"
+        data["你想办成的事"] = want
     if done := current.did(actor, channel):
         data["你今晚主动做过的事"] = done
-    if actor == "夜航" and "你心里过不去的" in data and actor not in session.state.bound:
+    if (actor == "夜航" and "你心里过不去的" in data and actor not in session.state.bound
+            and re.search("笔仙|请.{0,4}来|送.{0,5}走|旧笔|那支笔|原主|原来的主人|还笔", text or "")):
         # 他知道怎么送走她，但不肯说。玩家自己说中哪一点，这一点才到他手里，他就没法抢着说
         data["你心里过不去的"] += "".join(
             fact for said, fact in session.script.tables["夜航认账"].items() if re.search(said, text or "")
@@ -642,6 +683,8 @@ def prepare(
     key = evidence.get("key") if evidence else None
     if evidence:
         data["证据原文"] = evidence
+    if key in session.state.qa:
+        data["原话是谁说的"] = "寞寞答别人的话。原话里的“我”是寞寞，“你”是她当时在回答的人。"
     if key in session.script.tables["subjects"]:
         data["证据含义"] = session.script.tables["subjects"][key]
     if prior:
@@ -676,10 +719,6 @@ async def understand(current, actor, channel, text, rules_prompt, material, hint
     guide = BOX_UNDERSTAND if veiled(current.session, actor) else UNDERSTAND
     out = await ask(p["system"] + "\n\n" + guide, data, 14, speech=True, effort=effort)
     line = out.get("line")
-    if isinstance(line, str) and out.get("next") == "新问" and out.get("asks") in (0, 1):
-        # He asked one thing; a second message that turns the question back on him
-        # or opens a new topic is padding.
-        line = line.strip().split("\n")[0]
     who = out.get("who", actor) if "谁接" in data else actor
     if who != actor:
         line = ""
@@ -743,10 +782,6 @@ def unbracket(line):
     return bare or re.sub(r"[（()）]", "", line).strip()
 
 
-# Where 夜航 would have hit send, when a long line comes back with no gap in it.
-TURN = re.compile("(?<=.{4})(?=不过|可是|但是|是不是|要是|我不|我也|只是|所以|那件|没有它)")
-
-
 def tidy(line, actor):
     """Typing habits, not content. 夜航 uses short messages without punctuation,
     芝士焗饭 types half-width ? and ..., 小满 full-width ？, nobody spaces between Chinese characters."""
@@ -754,7 +789,7 @@ def tidy(line, actor):
     if actor == "夜航":
         # Keep the consequence of a conditional, and check every clause before display.
         parts = [x for x in re.split(r"[，。？！、；：,.?!;:\s…~～]+", line) if x]
-        return "\n".join(y for x in parts for y in (TURN.split(x) if len(x) > 16 else [x]) if y)
+        return "\n".join(parts)
     if actor == "芝士焗饭":
         line = re.sub(r"…+|。。。+", "...", line).replace("？", "?")
         line = re.sub(r"\.{3,}[。.，,]*", "...", line)
@@ -792,9 +827,9 @@ REVIEW = (DATA / "fact_review.md").read_text()
 async def review(data, line, timeout):
     # No draft, player memory, client feed, or other speakers' private channels.
     material = {k: data[k] for k in (
-        "玩家刚说的", "人物底细",
-        "角色", "频道", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
-        "证据含义", "要表达的意思", "此刻", "掉笔那会儿", "今晚的事", "原文引用",
+        "玩家刚说的", "人物底细", "收到消息时你在做什么",
+        "角色", "频道", "那个游客", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
+        "原话是谁说的", "证据含义", "要表达的意思", "此刻", "掉笔那会儿", "今晚的事", "原文引用",
         "你心里过不去的", "今晚人人看见的", "椅子空着那几分钟你的画面", "今晚的实话",
         "你在回放底下留过的评论", "小林走的那晚", "你号上那句话", "旧笔的事", "身份", "你今晚主动做过的事", "你想办成的事",
     ) if k in data}
@@ -822,6 +857,7 @@ async def speak(
     understood=None,
     split=False,
     fallback="",
+    peer="",
 ):
     """fallback: signed wording to say when no checked line is available.
     split: the caller shows each line of the answer as its own message."""
@@ -831,10 +867,13 @@ async def speak(
     if actor == "寞寞" and channel == "public" and node in timing.ABSENT:
         current.draft = None  # 她人在门外，公屏上一个字不打
         return dict(line="", react="none", action=action, memory="", silent=True)
-    p = prepare(
-        current, actor, channel, intent=intent, task=task, action=action,
-        evidence=evidence, recollection=recollection, decision=decision, message=message, understood=understood,
-    )
+    if peer:
+        p = prepare_peer(current, actor, peer, message)
+    else:
+        p = prepare(
+            current, actor, channel, intent=intent, task=task, action=action,
+            evidence=evidence, recollection=recollection, decision=decision, message=message, understood=understood,
+        )
     system, data, ctx, text, prior = p["system"], p["data"], p["ctx"], p["text"], p["prior"]
     example, reference, key, task = p["example"], p["reference"], p["key"], p["task"]
     if channel == "qbox" and example:
@@ -852,7 +891,7 @@ async def speak(
         if record:
             display(session, ctx, line)
         return dict(line=line, react="none", action="", memory="")
-    draft = current.draft
+    draft = None if peer else current.draft
     if (
         draft
         and (draft["actor"], draft["channel"]) == (actor, channel)
@@ -893,6 +932,8 @@ async def speak(
                 out = await ask(
                     system, data, min(12, deadline - asyncio.get_running_loop().time()), speech=True
                 )
+            if peer and out.get("line") == "":
+                return dict(line="", react="none", action="", memory="", silent=True)
             # Keep optional story material separate from the player's answer.
             extra = out.get("extra")
             if (
@@ -914,14 +955,16 @@ async def speak(
                 memory = ""
             # Facts, promises and other people's secrets: these lines are never sent.
             issue = unusable(line, session, asked=text)
+            if not issue and peer:
+                issue = peer_issue(current, actor, text, line)
             if not issue and decision == "no_proof" and promises(line):
-                issue = "还没有立约。直说你不肯、你在怕什么，不能承诺收到暗号就退网。"
+                issue = "你们没有约好，收到暗号后你未必会退网。别让他误以为你已经答应了。"
             if not issue and channel.startswith("dm:") and session.stage()["act"] == "IV" and not decision.startswith("bind") and (
                 actor not in session.state.bound and PLEA.search(text)
             ) and (promises(line) or re.match("(?:我)?帮(?:你)?(?:[，。！\\s]|$)", line)) and not re.search("但|可|先|得|不过|除非", line):
-                issue = "你还没跟他约定，别让他以为你答应了。直说你不肯，再说你在怕什么。"
+                issue = "你还没答应他。你可以有顾虑，也可以不愿细说。"
             if not issue and actor in rules.RESIDENTS and session.stage()["act"] == "IV" and shouts_along(line):
-                issue = "公屏上她全看得见，你不会在那儿跟着他喊，别答应。直说你不喊，再说你在怕什么。"
+                issue = "寞寞看得见公屏，你不敢跟着他喊。"
             if not issue and decision == "hesitate" and re.search(r"(?<![没不])(?:断网|关|退|断)了", line):
                 issue = "你没敢退，现在还在线。不能说自己已经断网。"
             if not issue and channel == "public":
@@ -950,23 +993,22 @@ async def speak(
                 continue
             # Everything else is taste. Ask once for a better line, then say this one.
             style = (
-                invalid_line(actor, line, text, action, recollection=recollection)
+                ("他在跟你说话，直接叫他你。" if peer == "芝士焗饭" and "芝士焗饭" in line else "")
+                or invalid_line(actor, line, text, action, recollection=recollection)
                 or context_issue(line, key, intent)
                 or speaker_issue(actor, channel, text, line)
                 or (public_issue(current, actor, line) if channel == "public" else "")
                 or ("和你之前的发言太接近，换一个具体角度。" if repeated(line, prior) else "")
                 or (grounding.direction_issue(line) if actor in rules.RESIDENTS else "")
             )
+            if not style and echoed_answer(basis, text, line):
+                style = "他已经把那句话读给你听了，想听的是你怎么想。把你自己的那部分留下就好。"
             if not style and channel == "qbox" and (old := said_before(line, prior)):
                 style = f"「{old}」你在提问箱已经回过，别再说一遍；只答这次新问的，没新的就短短确认一句。"
             if not style and actor in rules.RESIDENTS and channel.startswith("dm:") and (
                 old := said_before(line, prior, 10)
             ):
                 style = f"「{old}」你跟他说过了，别再发一遍；只答他这次说的，没新的就短短应一句。"
-            if not style and actor in rules.RESIDENTS and channel.startswith("dm:") and actor not in session.state.bound and (
-                session.stage()["act"] == "IV" and STALLS.search(line)
-            ):
-                style = "别说“先”“现在”“还不能”，听着像缺了什么条件，他又不知道缺什么。不肯就直说不肯，再说你在怕什么。"
             if not style and (line == task or any(x["text"] in (line, extra) for x in ctx["examples"])):
                 style = "不能照搬给定要点，请用你自己的话。"
             if not style and recollection and "你们" in line:
@@ -974,7 +1016,7 @@ async def speak(
             if not style and recollection and (
                 len(line) > (32 if actor in ("夜航", "27") else 55) or line.count("\n") > 1
             ):
-                style = "只留一个细节，压到二十字左右，省掉前因后果。"
+                style = "选一件跟他的问题最有关系的事，前因后果讲明白就够了。"
             if style and spare is None:
                 spare = (line, react, memory)
                 data["重写"] = dict(上次=line, 原因=style)
@@ -982,7 +1024,10 @@ async def speak(
             reviewed = grounding.needs_review(data, line)
             if reviewed:
                 try:
-                    issue = await review(dict(data, 玩家刚说的=text, 人物底细=ctx["card"]), line, deadline - asyncio.get_running_loop().time())
+                    check = dict(data, 人物底细=ctx["card"])
+                    if not peer:
+                        check["玩家刚说的"] = text
+                    issue = await review(check, line, deadline - asyncio.get_running_loop().time())
                 except Exception as exc:
                     log.warning("fact review unavailable actor=%s error=%s", actor, type(exc).__name__)
                     if fallback:
@@ -1017,42 +1062,105 @@ async def speak(
 
 TICK = (DATA / "tick.md").read_text()
 # 夜航 and 27 almost never start talking on the public feed; 芝士焗饭 and 小满 sometimes do.
-VOLUNTEERS = ("芝士焗饭", "小满")
-# 偶尔要七八秒才回。再慢就当这会儿没人接话。
+PEER = (DATA / "peer.md").read_text()
 TICK_SECONDS = 12
 
 
-async def volunteer(current, alive, rows, asked=False):
-    """Between turns a resident may pick up a fresh line on the public feed. Mostly
-    nobody does. One call decides who from the feed and the residents' public
-    habits only; the chosen one then speaks with what he alone may know. The
-    player's own lines already had their turn, which may have chosen silence;
-    they count again only when the page held them back during a performance."""
+PUBLIC_MOVES = {
+    "sip": ("喝可可", r"(?:刚才?|刚刚|才|已经|又|我)(?:还|又|就|才|都)?(?:喝|抿|尝)(?:了|过|完)|^(?:喝|抿)了[一两几]口"),
+    "stretch": ("伸懒腰", r"(?:刚|我|又).{0,3}伸了.{0,2}懒腰"),
+    "rub_eyes": ("揉眼睛", r"(?:刚|我|又).{0,3}揉了.{0,3}眼"),
+    "finger_heart": ("比心", r"(?:刚|我|又).{0,3}比[了过].{0,3}心"),
+}
+
+
+def peer_issue(current, actor, text, line):
+    if actor == "寞寞":
+        if getattr(current, "steam", False) and re.search("可可|杯子", text) and re.search(
+            r"(?<!没)(?<!不)(?:凉了|凉透|冷了|没热气|不冒热气)", line
+        ):
+            return "你杯里的可可还冒着热气。"
+        for move, (what, pattern) in PUBLIC_MOVES.items():
+            if move not in getattr(current, "public_moves", ()) and re.search(pattern, line):
+                return f"这会儿你没{what}。只答对方问的事。"
+    if current.session.state.node in ("rest", "visitor") and re.search(r"第.{1,3}[题套]|[做写]到.{1,4}题", line):
+        return "休息铃响了，大家把卷子搁下了。"
+    return ""
+
+
+def prepare_peer(current, actor, peer, message):
+    """Keep the player's turn, evidence, private memories and proposed deals out of small talk."""
+    session = current.session
+    ctx = context(session, actor, "public", history_limit=0)
+    cast = session.script.tables["cast"]
+    system = speech_prompt(f"你是{actor}。{cast['称呼']}{cast[actor]}\n{PEER}")
+    codes = world(session.seed)
+    public = [dict(x, 内容=hide_solution(x["内容"], *codes)) for x in current.feed]
+    prior = [x["内容"] for x in public if x["发言人"] == actor]
+    data = dict(
+        频道="public", 幕=session.stage()["act"], 角色=actor, 收信人=peer,
+        公屏最近=public, 新消息=hide_solution(message, *codes),
+        此刻=at_desk(session), 可选反应=REACTS if actor == "寞寞" else ["none"],
+    )
+    if actor == "寞寞":
+        if doing := own_activity(current, actor, "public"):
+            data["收到消息时你在做什么"] = doing
+        if getattr(current, "steam", False):
+            data["杯子"] = "可可还冒着热气。"
+        data["刚才做过的动作"] = [PUBLIC_MOVES[m][0] for m in getattr(current, "public_moves", ())]
+    return dict(system=system, data=data, ctx=ctx, text=message, prior=prior,
+                example=None, reference=None, key=None, task="", index=None)
+
+
+def at_desk(session):
+    return {
+        "heart_plea": "都在埋头自习。",
+        "visitor": "休息铃响过了，大家还在歇着。",
+        "archive": "大家又坐下来写题了。",
+        "rest": "寞寞说不想学了，大家都在休息。",
+        "negotiate": "寞寞又坐回来了。公屏上说什么，她都看得见。大家话少了。",
+    }.get(session.state.node)
+
+
+async def volunteer(current, alive, rows):
+    """Only a fresh public remark can start an exchange. The player's own turn has its own speaker."""
     s = current.session
-    act = s.stage()["act"]
-    who = [a for a in VOLUNTEERS if a in alive]
-    rows = [dict(r, new=bool(r.get("new")) and (asked or not r.get("self"))) for r in rows]
-    if act not in ("I", "II", "III") or not who or not any(r["new"] for r in rows):
+    scene = at_desk(s)
+    if not scene or not rows or s.state.away or current.held_at is not None:
         return None
-    lines = [
-        dict(发言人=x["发言人"], 内容=x["内容"], 新=r["new"])
-        for r in rows
-        for x in heard([r])
-    ][-12:]
-    cast = s.script.tables["cast"]
+    row = rows[-1]
+    if not row.get("new") or row.get("self") or row.get("ago", 0) > 12:
+        return None
+    last = heard([row])
+    if not last:
+        return None
+    peer, text = last[0]["发言人"], last[0]["内容"]
+    if peer not in alive:
+        return None
+    who = [a for a in alive if a != peer and a not in s.state.broken
+           and not (a == "27" and s.stage()["act"] in ("III", "IV"))]
+    if not who:
+        return None
     try:
-        out = await ask(TICK, dict(幕=act, 公屏最近=lines, 常驻={a: cast[a] for a in who}), TICK_SECONDS)
+        out = await ask(TICK, dict(此刻=scene, 公屏最近=heard(rows), 可以接话的人=who), TICK_SECONDS)
     except TimeoutError:
         log.warning("volunteer timed out node=%s seconds=%s", s.state.node, TICK_SECONDS)
         return None
-    actor, target = out.get("who"), out.get("reply_to")
-    if actor not in who or not any(
-        x["新"] and x["内容"] == target and x["发言人"] != actor for x in lines
-    ):
+    except Exception as exc:
+        log.warning("volunteer failed node=%s error=%s", s.state.node, type(exc).__name__)
         return None
-    current.draft = None
-    result = await speak(
-        current, actor, "public", message=target,
-        task="公屏上刚有人说了这句。没人找你，你按自己的习惯接一句。",
-    )
-    return dict(name=actor, text=result["line"]) if result["line"] else None
+    actor = out.get("who")
+    if actor not in who or out.get("reply_to") != text:
+        return None
+    if out.get("how") == "拍一拍" and s.stage()["act"] in ("I", "II"):
+        return dict(name=actor, pat=peer)
+    if actor == "27":
+        return dict(name=actor, text="。") if s.stage()["act"] in ("I", "II") else None
+    current.feed = heard(rows)
+    result = await speak(current, actor, "public", message=text, peer=peer, record=False)
+    if not result["line"]:
+        return None
+    line = dict(name=actor, text=result["line"])
+    if actor == "寞寞":
+        line["react"] = result["react"]
+    return line

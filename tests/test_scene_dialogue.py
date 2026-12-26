@@ -19,7 +19,7 @@ def test_mixed_question_and_no_cross_channel_memory(room):
     submit(client, "小林是你室友吗", "dm:27")
     prompt = model.chat.call_args.kwargs
     assert "三月十七" not in prompt["user_prompt"]
-    assert "男室友" in prompt["user_prompt"]
+    assert "小林是你的室友" in prompt["user_prompt"]
 
 
 def test_named_viewer_and_no_repeated_reaction(room):
@@ -49,6 +49,7 @@ def test_heart_plea_cannot_be_interrupted_by_a_paid_order(room):
     model.chat.return_value = speech("先等我一下w")
     out = submit(client, "比心", paid=True)
     assert out["decision"] == "early_order" and not out.get("motions_v2_plan")
+    assert out["silent"] and not out["reply"]
     assert current(SID).session.state.node == "heart_plea"
 
 
@@ -167,3 +168,29 @@ def test_pen_given_name_returns_in_the_ledger(room):
         assert view["node"] == "memory"
         assert (view["named"] == line) == named
         assert (line in [x["text"] for x in view["lines"]]) == named
+
+
+def test_anonymous_forward_then_authorship_question(room):
+    from mogents import dialogue
+
+    client, model = room
+    prepare(current(SID), "request")
+    qa = {"q": "是芝士焗饭问的吗", "a": "不知道哦，提问箱真的匿名，我也看不出是不是他问的"}
+    channel = "dm:芝士焗饭"
+    card = f"【转发提问箱记录】问「{qa['q']}」→ 答「{qa['a']}」"
+    first = "你还真拿去问她了啊w"
+    model.chat.return_value = speech(first)
+    out = submit(client, card, channel, forwarded_qbox=qa, forwarded_post=True)
+    assert out["reply"] == [first]
+    assert "寞寞那句回答" in json.loads(model.chat.call_args.kwargs["user_prompt"])["此刻"]
+    model.chat.return_value = speech("真不是我，怎么就怀疑上我了")
+    answer = submit(client, "是你问的吗", channel)
+    assert answer["reply"] == ["真不是我，怎么就怀疑上我了"]
+    prompt = model.chat.call_args.kwargs
+    rows = json.loads(prompt["user_prompt"])["对话"]
+    dm = [(row["发言人"], row["内容"]) for row in rows if row["频道"] == channel]
+    assert ("玩家", card) in dm and ("芝士焗饭", first) in dm
+    assert "你不肯认" not in prompt["system_prompt"]
+
+    public = dialogue.prepare(current(SID), "芝士焗饭", "public", message="芝士你拿到外卖了吗")
+    assert first not in str(public["data"]) and qa["q"] not in str(public["data"])

@@ -105,8 +105,8 @@ def test_typing_habits_are_tidied_not_rejected():
     assert dialogue.tidy("嗯", "夜航") == "嗯"
     assert dialogue.tidy("没看懂就再说一遍，有证据私聊发", "夜航") == "没看懂就再说一遍\n有证据私聊发"
     assert dialogue.tidy("真的吗？我等了……", "芝士焗饭") == "真的吗?我等了..."
-    assert dialogue.tidy("那号一直亮着不说话是不是最早那个我不敢说不过它今晚开口了", "夜航").split("\n") == [
-        "那号一直亮着不说话", "是不是最早那个", "我不敢说", "不过它今晚开口了"]
+    intact = "我看了三遍也没看清她手里拿的是不是那支笔"
+    assert dialogue.tidy(intact, "夜航") == intact
     assert dialogue.tidy("脚都软了...。不敢开……，", "芝士焗饭") == "脚都软了...不敢开..."
     assert dialogue.tidy("我看了 这支笔", "27") == "我看了，这支笔"
 

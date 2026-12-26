@@ -40,13 +40,13 @@ def test_the_box_gives_way_one_step_at_a_time(room, monkeypatch):
     prepare(game, "rooster")
     game.store.write(game.store.meta, {"started": time.time_ns() - 440 * 10**9})
     choose(monkeypatch, "sound")
-    assert submit(client, "刚才那是什么声音", "qbox")["reply"] == ["哪一声呀"]
+    assert submit(client, "刚才那是什么声音", "qbox", heard_scream=True)["reply"] == ["哪一声呀"]
     choose(monkeypatch, "last_sound")
-    assert submit(client, "最后那一声", "qbox")["reply"] == ["你也听见啦"]
-    assert submit(client, "那到底是什么", "qbox")["reply"] == ["没事呀，已经没有了"]
+    assert submit(client, "最后那一声", "qbox", heard_scream=True)["reply"] == ["你也听见啦"]
+    assert submit(client, "那到底是什么", "qbox", heard_scream=True)["reply"] == ["没事呀，已经没有了"]
     assert not model.chat.called
     model.chat.return_value = speech("别惦记啦")
-    assert submit(client, "你说啊", "qbox")["reply"] == ["别惦记啦"]
+    assert submit(client, "你说啊", "qbox", heard_scream=True)["reply"] == ["别惦记啦"]
 
 
 def test_naming_the_scream_skips_the_first_step(room, monkeypatch):
@@ -68,7 +68,8 @@ def test_the_question_exists_only_after_the_video(room, monkeypatch):
     begin(0)
     assert not critical.rang(game)
     begin(400)
-    assert critical.rang(game)
+    assert not critical.rang(game)
+    assert critical.rang(game, heard_scream=True)
 
 
 def test_nobody_picks_up_a_fright(room, monkeypatch):

@@ -24,17 +24,17 @@ def scene(room, monkeypatch):
     return r, now
 
 
-def decide(monkeypatch, where, line, how=""):
-    monkeypatch.setattr(dialogue, "ask", AsyncMock(return_value=dict(do=where, line=line, how=how, why="")))
+def decide(monkeypatch, where, line):
+    monkeypatch.setattr(dialogue, "ask", AsyncMock(return_value=dict(do=where, line=line)))
     monkeypatch.setattr(dialogue, "speak", AsyncMock(return_value=dict(line=line)))
 
 
 def test_an_unanswered_message_is_not_chased(scene, monkeypatch):
     r, now = scene
-    decide(monkeypatch, "私聊", "别问了", "2")
+    decide(monkeypatch, "私聊", "别问了")
     asyncio.run(wish.step(r, "夜航"))
     assert r.followups[-1]["channel"] == "dm:夜航"
-    assert "2" not in wish.moves(r, "夜航")
+    assert wish.moves(r, "夜航") == ["公屏", "提问箱"]
     now[0] += wish.OWN + 60
     r.session.apply(None, dict(channel="public", text="那你那边有门吗"))
     assert wish.ignored(r, "夜航")
@@ -70,10 +70,29 @@ def test_he_drops_it_when_the_player_comes_to_him_first(scene, monkeypatch):
 
     async def weigh(room, actor):
         room.chatted["dm:" + actor] = now[0]
-        return dict(where="dm", how="", line="你今晚打算待到几点")
+        return dict(where="dm", line="你今晚打算待到几点")
 
     monkeypatch.setattr(wish, "weigh", weigh)
     monkeypatch.setattr(dialogue, "speak", AsyncMock(return_value=dict(line="你今晚打算待到几点")))
     before = len(r.followups)
     asyncio.run(wish.step(r, "芝士焗饭"))
     assert len(r.followups) == before and r.stirring is None
+
+
+def test_planner_separates_news_from_memory_and_tracks_private_replies(scene, monkeypatch):
+    r, _ = scene
+    decide(monkeypatch, "私聊", "小林那句话你看见了吗")
+    asyncio.run(wish.step(r, "27"))
+    r.session.apply(None, dict(channel="dm:夜航", text="别告诉他"))
+    r.session.apply(None, dict(channel="public", text="雨还在下"))
+    dialogue.ask.return_value = {"do": "等着"}
+    assert asyncio.run(wish.weigh(r, "27")) is None
+    _, data, _ = dialogue.ask.call_args.args
+    assert "别告诉他" not in str(data)
+    assert "雨还在下" in str(data["新动静"]) and "雨还在下" not in str(data["先前"])
+    assert data["你试过的"][0]["玩家理你没有"] == "没理"
+    r.session.apply(None, dict(channel="dm:27", text="我看见了"))
+    assert asyncio.run(wish.weigh(r, "27")) is None
+    _, data, _ = dialogue.ask.call_args.args
+    assert data["你试过的"][0]["玩家理你没有"] == "理了"
+    assert "雨还在下" in str(data["先前"]) and "雨还在下" not in str(data["新动静"])

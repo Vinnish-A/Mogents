@@ -3,7 +3,7 @@
 import re
 import unicodedata
 
-from .monet_contract import knowledge
+from .monet_contract import knowledge, rules, timing
 
 DAY = re.compile(
     r"(?<!\d)(412|655|868|四百一十二|六百五十五|八百六十八)(?!\d)|第\s*([0零])\s*天|试播"
@@ -17,6 +17,7 @@ PROSPECT = re.compile(
     r"接下来|下一步|先查|去调查|调查谁|后面会|才能安全|能保证|怎么通关|还缺什么|会去哪|会来找"
 )
 PRIVATE = re.compile(r"私信|私聊|删掉|被删|314|三一四|三幺四")
+ROOM_314 = re.compile(r"(?<![0-9])(?:314|三[一幺]四)(?![0-9])")
 CLAIM = re.compile(
     r"回放|录像|那晚|公屏|弹幕|评论|原主播|还没来|没说过|没发过|我就退|我就断|答应过|没还笔|还给我"
 )
@@ -55,7 +56,7 @@ def plan(session, actor, channel, text, evidence, decision):
         r"你.{0,6}(?:弹幕|喊|发的|说过|说了)|弹幕.{0,5}你.{0,3}(?:发|打|写)", text
     ):
         kind = "弹幕"
-    return knowledge.plan(
+    facts = knowledge.plan(
         session,
         actor,
         channel,
@@ -76,9 +77,51 @@ def plan(session, actor, channel, text, evidence, decision):
         kind=kind,
     )
 
+    if (actor in rules.RESIDENTS and "私信" in facts and ROOM_314.search(text)
+            and re.search("私信|私聊|悄悄话|消息.{0,5}(?:消失|删|撤回)", text)):
+        facts["转述的地点"] = "你没见过他说的那条私信。就说你能不能核实，别把他报的房号又念一遍。"
+
+    # 先在本局登记回放，再让她回答。只告诉她这一场是否公开，试播时长不能进提示词。
+    if channel == "qbox":
+        if decision in timing.REPLAYS:
+            day = decision[4:]
+        elif decision in ("ask_hidden", "ask_hidden_late"):
+            day = "0"
+        if day and day in rules.replay_catalog(session):
+            facts["已经公开"] = f"第{day}天的回放现在谁都能看。"
+    return facts
+
 
 def conflict(actor, facts, line):
     """Hard contradictions reject even if a reviewer would accept the text."""
+    if actor in rules.RESIDENTS:
+        if "转述的地点" in facts and ROOM_314.search(unicodedata.normalize("NFKC", line)):
+            return facts["转述的地点"]
+        known = facts.get("你已核实", {})
+        for quote in known.values():
+            if not isinstance(quote, dict) or quote.get("发言人") != "寞寞":
+                continue
+            # 直接把她的整句回答当成自己的话，和带着署名转述是两回事。
+            words = re.sub(r"\W", "", quote["原话"])
+            if len(words) >= 6 and "我" in words and re.match(
+                r"^(?:那支|这支)?(?:旧笔|笔)?" + re.escape(words), re.sub(r"\W", "", line)
+            ) and not re.search("^[“「『]|这(句|话)是她|是她的原话", line):
+                return "刚才那句话里的“我”是寞寞。你读过她的回答，别把她的话当成自己的。"
+    if actor == "提问箱" and "已经公开" in facts:
+        day, _ = reference(facts["已经公开"])
+        subject = day
+        for clause in re.split(r"[，,。！？!?\n]", line):
+            mentioned, _ = reference(clause)
+            if mentioned:
+                subject = mentioned
+            if subject != day or re.search("以前|之前|当时|原先|那时|曾经|昨天|别的|另一", clause):
+                continue
+            if re.search(
+                r"(?:^|回放|录像|这场|那场|这段|那段|大家|你们?|天的?)"
+                r"(?:现在|还是|还|也|都|已经){0,2}(?:看不了|没法看|不能看|不让看|不公开|没公开|找不到回放|被我收起来了)"
+                r"(?=$|呀|啦|了|哦|啊|呢|的回放)", clause,
+            ):
+                return facts["已经公开"] + "你以前收起过这场回放，现在已经能看了。"
     if actor in ("提问箱", "寞寞") and re.search(
         r"(?:不(?:是|归|属[于於]?)|跟|和)原主播(?:的|无关|没关系)|原主播.{0,5}(?:没用过|没有这支笔)",
         line,
@@ -132,6 +175,8 @@ def conflict(actor, facts, line):
 
 def needs_review(data, line):
     facts = data.get("本轮依据", {})
+    if "本人状态" in data and not data.get("新消息"):
+        return True  # 主动开口时，草稿也可能把事情记反
     if PROSPECT.search(data.get("新消息", "")) and "本人状态" in data:
         return True
     if facts.keys() - {"你已核实", "还笔", "截图"} or data.get("证据原文"):

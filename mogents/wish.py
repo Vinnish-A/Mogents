@@ -68,9 +68,13 @@ def news(room, actor):
 def ignored(room, actor):
     """他上一次私聊，玩家还没回。"""
     last = room.tried.get(actor, [])[-1:]
-    return last and last[0]["在哪"] == "私聊" and not any(
-        at > last[0]["at"] and channel.startswith("dm:") and who == "玩家"
-        for at, channel, who, _ in seen(room, actor)
+    return bool(last and last[0]["在哪"] == "私聊" and not answered(room, actor, last[0]))
+
+
+def answered(room, actor, attempt):
+    return any(
+        x["at"] > attempt["at"] and x["line"]["channel"] == "dm:" + actor and not x["line"].get("actor")
+        for x in room.session.dialogue
     )
 
 
@@ -93,37 +97,40 @@ def next_up(room):
 
 
 def moves(room, actor):
-    """试过的法子划掉，不来第二回。"""
-    used = {x["法子"] for x in room.tried.get(actor, [])}
-    return {str(i): m for i, m in enumerate(room.session.script.tables["moves"][actor].split("\n"), 1) if str(i) not in used}
+    """只记录还没在哪儿开过口。曾经用过的渠道也能继续用。"""
+    used = {row["在哪"] for row in room.tried.get(actor, [])}
+    return [where for where in WHERE if where not in used]
 
 
 async def weigh(room, actor):
     s, t = room.session, room.session.script.tables
+    since = room.weighed.get(actor, 0)
     fresh = news(room, actor)
     room.weighed[actor] = len(s.records)
     room.weighed_at[actor] = room.idled[actor] = room.elapsed()
     ctx = dialogue.context(s, actor, "dm:" + actor, history_limit=0)
-    system = "\n".join((ctx["card"], t["cast"]["称呼"] + t["cast"].get(actor, ""), WISH))
-    since = len(fresh)
-    rows = [x[3] for x in seen(room, actor)]
+    system = dialogue.speech_prompt("\n".join((ctx["card"], t["cast"]["称呼"] + t["cast"].get(actor, ""), WISH)))
+    rows = [line for at, channel, who, line in seen(room, actor)
+            if at <= since or channel.startswith("dm:") or who == actor]
     data = dict(
         你想办成的事=t["wish"][actor],
-        你现在卡在哪=rules.knot(s, actor),
+        **rules.speech_context(s, actor, "dm:" + actor),
         你还没试过的法子=moves(room, actor),
         你试过的=[
-            dict(做了什么=line, 玩家理你没有="没理" if i == len(room.tried[actor]) - 1 and ignored(room, actor) else "理了" if x["在哪"] == "私聊" else "不知道")
-            for i, (x, line) in enumerate(zip(room.tried.get(actor, []), room.did(actor, "dm:" + actor)))
+            dict(做了什么=line, 玩家理你没有=(
+                "不知道" if x["在哪"] != "私聊" else "理了" if answered(room, actor, x) else "没理"
+            ))
+            for x, line in zip(room.tried.get(actor, []), room.did(actor, "dm:" + actor))
         ],
-        先前=rows[-16 - since:],
+        先前=rows[-16:],
         新动静=fresh,
     )
     out = await dialogue.ask(system, data, 20, speech=True, effort="low")
     where, line = WHERE.get(out.get("do")), str(out.get("line") or "").strip()
-    log.info("wish actor=%s do=%s why=%s", actor, out.get("do"), out.get("why"))
+    log.info("wish actor=%s do=%s", actor, where or "wait")
     if not where or not line or not dialogue.acceptable(line, s):
         return None
-    return dict(where=where, how=str(out.get("how") or ""), line=line)
+    return dict(where=where, line=line)
 
 
 async def voice(room, actor, plan):
@@ -133,10 +140,10 @@ async def voice(room, actor, plan):
         answer = await dialogue.speak(room, "提问箱", "qbox", message=question, record=False,
                                         task=f"箱子里刚有人匿名问：「{question}」。就答这一句，他没问笔，你就不提笔。" if "笔" not in question else "")
         return dict(plan, line=question, answer=answer["line"]) if answer["line"] else None
-    task = ("没人问你，是你自己要在公屏上说一句" if plan["where"] == "public" else "他没找你，是你自己来私聊他")
+    task = "这话会发到公屏，寞寞也看得见。" if plan["where"] == "public" else "这条私聊只发给他本人。"
     out = await dialogue.speak(
-        room, actor, "public" if plan["where"] == "public" else "dm:" + actor, message="", record=False,
-        task=f"{task}。你要说的是：{plan['line']}。就说这一件事，用你平时的口气，别添别的。是问他的，就还是问他，别替他答。",
+        room, actor, "public" if plan["where"] == "public" else "dm:" + actor, message="", record=False, split=True,
+        task=f"{task}这是你还没发出去的草稿：“{plan['line']}”\n想想自己记错了没有，尤其是人名、谁说过什么和事情的先后。把你真正想说的话写清楚。",
     )
     return dict(plan, line=out["line"]) if out["line"] and not out.get("failure") else None
 
@@ -157,7 +164,7 @@ def act(room, actor, plan):
     room.moved_at = room.elapsed()
     room.tried.setdefault(actor, []).append(dict(
         在哪={v: k for k, v in WHERE.items()}[where], 话=re.sub(r"\n+", " ", line),
-        法子=plan["how"], at=len(s.records), 秒=room.elapsed()))
+        at=len(s.records), 秒=room.elapsed()))
 
 
 async def step(room, actor):

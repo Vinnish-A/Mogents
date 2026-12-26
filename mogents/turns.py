@@ -11,7 +11,7 @@ from . import critical, deferred, jest
 from . import dialogue as d
 from . import recognition as rec
 from .monet_contract import context, display, rules, speaker, timing
-from .systems.orders import label, live_order
+from .systems.orders import MENU, label, live_order
 from .systems.action_requests import match_player_action_request
 from .systems.small_model_decomposer import decompose_compositional_clauses
 
@@ -26,12 +26,14 @@ class Step(BaseModel):
     player_name: str | None = None
     paid: bool = False
     seance: bool = False
+    heard_scream: bool = False
     forwarded_qbox: dict[str, str] | None = None
     # An old post, or somebody else's: on the wall for everyone, never evidence.
     forwarded_post: bool = False
     dates: dict[str, str] = {}
     visitor: str = Field("", max_length=24)
     dark: float | None = None
+    activity: str | None = None
     paper: tuple[int, int] = (3, 17)  # which set and question she is on, from the page
     seen: jest.Seen = jest.Seen()  # what the page saw him do while writing this one
     message_id: str = Field(
@@ -91,6 +93,23 @@ def action_plan(req, act, selected):
     match = match_player_action_request(req.text, anomaly)
     if match and match.spec.code.startswith("M"):
         return dict(version=2, requested_action=match.to_plan_directive())
+
+
+def recorded_order(session):
+    """The public order immediately before the paid choice is the one that was charged."""
+    pos = next((i for i, row in enumerate(session.records)
+                if row["command"].get("name") == "paid_action"
+                and row["command"]["op"] == "choice"), None)
+    order = next((row["line"] for row in session.dialogue if row["at"] == pos), None)
+    if not order or order.get("actor") or order["channel"] != "public":
+        return None
+    text = order["text"]
+    for clip, _, _ in MENU.values():
+        if text == clip:
+            return dict(id=clip, clip_name=clip)
+    plan = action_plan(Step(sid="order", text=text, paid=True), "I", "")
+    if plan:
+        return plan.get("requested_action") or plan["decomposed_action"]
 
 
 def outcome(current, lines, decision="chat", **more):
@@ -190,6 +209,7 @@ async def play(current, req, *, target="", task=""):
     if req.dates:
         current.dates = req.dates
     current.paper = req.paper
+    current.activity = req.activity
     key = (req.channel, req.message_id)
     if key not in current.replies:
         if (
@@ -331,9 +351,9 @@ WAY_IN = re.compile(
 CLOSED_DOOR = re.compile("(?:别|不要|不准|千万)[^，。！？?]{0,4}(?:开门|出门|出去|去看)|门外|敲门")
 WHEN = re.compile("怎么.{0,8}(?:知道|通知|告诉|联系|说|约)|什么时候|啥时候|几时|何时|信号|暗号|口令|说一声|喊一声")
 EXPOSES = re.compile("27[^。！？!?]{0,12}(?:私聊|私下|小林|868|查|截图|截到|画面不|画面跟|画面和|喝水|告诉我|跟我说|对过|回放)|(?:私聊|私下|截图|小林)[^。！？!?]{0,8}27")
-MOVED = (
-    "line 说这件事让你一下子想到了什么，要让他看出你变了；别复述它写了什么，别说“我看到了”“看过了”。"
-    "extra 用你自己的话露出“你心里过不去的”里还没说过的那一截；都说过了就留空。不补写以前的经历。"
+EVIDENCE_REPLY = (
+    "你现在知道了这件事。想想他为什么特地告诉你，它和你原先相信的事合不合得上。"
+    "只说你此刻愿意让他知道的。"
 )
 
 
@@ -456,7 +476,7 @@ async def handle(current, req, *, target="", task="", post_events):
     if ordered and req.channel == "public" and stage["node"] == "request" and not live_order(req):
         result = await critical.decide(current, actor, channel, text, events, paid=True)
     elif not ordered and req.forwarded_qbox is None and not literal:
-        deciding = critical.decide(current, actor, channel, text, events)
+        deciding = critical.decide(current, actor, channel, text, events, heard_scream=req.heard_scream)
         if channel == "public" and "offence" in events and not critical.NOISE.fullmatch(text):
             result, joke = await asyncio.gather(deciding, jest.read(current, text))
         else:
@@ -734,7 +754,7 @@ async def handle(current, req, *, target="", task="", post_events):
         if key:
             return await answer(
                 "seen",
-                "这条是真实证据，已经看过或暂时缺少佐证。本次没有新进展。承接证据内容，不要再索要这一条。",
+                "他转来的原话你已经看过了。他这次又提起来，是想问你什么？照你自己的意思回他。",
             )
         return await negotiate("irrelevant", "irrelevant")
     if event in ("panic", "wake_reply", "wake_clip", "wake_reason"):
@@ -748,12 +768,12 @@ async def handle(current, req, *, target="", task="", post_events):
         intent = event
     if event in ("ask_hidden", "ask_hidden_late"):
         intent = event
-        task = "他找到了之前没公开的试播。告诉他还有一场试播，别透露时长。"
+        task = "正式开播前确实有过一次试播。那场回放现在又能看了。只说他问到的事。"
     if event.startswith("ask_"):
         clue = s.script.tables.get("clues", {}).get(event[4:])
         if clue and not intent:
             return await answer(
-                event, "只答这次问的。问几月几号就照日历答日期。找回放才给这层关联线索，已经说过的别再带一遍。" + clue,
+                event, "这一场回放现在已经公开了。他问日期就按日历回答，问起那天的事再说那天。你记得的是：" + clue,
                 fallback=clue,
             )
     if proposal == "keep":
@@ -846,9 +866,7 @@ async def handle(current, req, *, target="", task="", post_events):
             "cheese_order",
         )
     ):
-        return await answer(
-            "early_order", "告诉新人先攒着积分，等一会儿大家再一起点。", who="芝士焗饭"
-        )
+        return outcome(current, [], "early_order", silent=True)
     if ordered and not choice:
         if not plan:
             return outcome(
@@ -897,6 +915,8 @@ async def handle(current, req, *, target="", task="", post_events):
         current.greeted = selected
         return await answer(selected, "接住这句回答，承认他刚才说的。")
     if choice:
+        if choice == "paid_action" and plan:
+            current.paid_move = plan.get("requested_action") or plan["decomposed_action"]
         current.apply(dict(op="choice", name=choice))
         if choice.startswith("early_"):
             for other in called[1:]:
@@ -953,8 +973,8 @@ async def handle(current, req, *, target="", task="", post_events):
     extra = []
     if private and intent == "warn":
         task = (
-            "他劝你别开门，或者说门外那个是假的。你听不进去：主播明明还在椅子上坐着。拿这个回他，别答应他不开。"
-            if s.state.node in ("returned", "knock")
+            "他劝你别开门，或者说门外那个是假的。你明明看见主播还在椅子上坐着，想不通他为什么这么说。你还犹豫着要不要开门。"
+            if actor == "芝士焗饭" and s.state.node in ("returned", "knock")
             else "承认已经听到对方的提醒，按眼下实际情况回应，别编敲门或获救。"
         )
     if channel == "dm:芝士焗饭" and s.state.node in ("returned", "knock") and not intent:
@@ -1006,36 +1026,25 @@ async def handle(current, req, *, target="", task="", post_events):
         )
     if proof:
         if req.forwarded_qbox:
-            source = "新人把提问箱的原件转给了你。"
+            source = "新人把提问箱里的问答转给了你，答话的是寞寞。"
         elif selected.startswith("qa:"):
-            source = (
-                ("寞寞刚在公屏当众认了她那边有门，你自己也看见了。"
-                 if selected == "qa:inside" else "寞寞刚在公屏当众认了笔不是她的，你自己也看见了。")
-                if any(x.channel == "public" and x.text == proof["content"] for x in s.script.beats["negotiate"].examples)
-                else "你刚按他说的翻到了提问箱里的原话。"
-            )
+            source = "你刚翻到了寞寞当时的回答。"
         else:
             source = "你刚按他说的去翻了回放。只有回放能证明的部分才算数。"
-        task = source + "你们隔着屏幕私聊。这一条你信了。" + MOVED
-        if selected == "qa:old_pen" and "inside" in s.state.qa:
-            task += "她那边有门，她也当众认过了，别再问他问过没有；要问就问他是不是真肯自己进去。"
+        task = source + EVIDENCE_REPLY
     elif private and stage["act"] == "IV" and event and (s.script.events[event].points > 0 or event.startswith("told_pen_")):
-        task = ("他自己把旧东西跟请她来的事连上了。东西在哪，照他说的算，他没说就别提。" if event.startswith("told_pen_") else "他这话说到点子上了，你信了几分。") + MOVED
+        if event.startswith("told_pen_"):
+            task = "他觉得这支笔跟当初请她来有关。你还没有见过这支笔。"
+        else:
+            task = "他的话让你有点相信他了。"
+        task += "你对他刚才说的事怎么看，就怎么回他。"
     whose = channel == "public" and s.state.node == "negotiate" and not ordered and WHOSE.search(text)
     if whose:
-        task = "他当众问那支旧笔是不是你的。你认一句笔不是你的，别的叫他去提问箱问你。"
+        task = "他当众问那支旧笔是不是你的。你肯承认笔不是你的，可你不愿当着这么多人的面说它的来历。"
     way_in = not whose and channel == "public" and s.state.node == "negotiate" and not ordered and "密码" not in text and WAY_IN.search(text)
     if way_in:
         intent = ""  # 问的是门，不是密码
-        task = "他当众问你那边有没有门、怎么过去。你认一句门是有的，他找不到。不说几楼、门牌、怎么走，不说门开着，也不请他过来坐。"
-    if private and s.state.node == "negotiate":
-        if task or intent or action or proof or event:
-            current.stuck.pop(actor, None)
-        else:
-            current.stuck[actor] = current.stuck.get(actor, 0) + 1
-            if current.stuck[actor] > 2:
-                current.stuck.pop(actor)
-                task = "先短短接一句他说的。然后你憋不住了，自己把“你心里过不去的”里还没说过的那一截说给他听。"
+        task = "他问你那边有没有门。你那边确实有门，也肯当众承认，但你不肯告诉他门在哪儿、怎么走，不打算请他进来。"
     # On the public feed the merged call also said who picks the line up: the host, one resident, or nobody.
     draft = current.draft or {}
     picked = draft.get("who", actor) if channel == "public" and draft.get("actor") == actor else actor
@@ -1065,7 +1074,7 @@ async def handle(current, req, *, target="", task="", post_events):
         # Evidence that counted always gets an answer.
         fallback=s.script.tables["evidence_ack"][
             "qa" if req.forwarded_qbox or selected.startswith("qa:") else "vod"
-        ] if proof else "笔不是我的\n别的你去提问箱问我" if whose else "门是有的\n你找不到呀" if way_in else "那会儿我还没坐上来呢" if selected == "zero" else "",
+        ] if proof else "笔不是我的" if whose else "门是有的\n你找不到呀" if way_in else "那会儿我还没坐上来呢" if selected == "zero" else "",
     )
     if intent in ("help", "quote", "night_greeting"):
         intent = ""

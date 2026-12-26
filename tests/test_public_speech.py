@@ -55,7 +55,7 @@ def test_copies_and_private_lines_are_rejected_on_public(room):
 def test_residents_stay_quiet_unless_someone_picks_up(room):
     model = room[1]
     game = Room("tick")
-    prepare(game, "rooster")
+    prepare(game, "archive")
     model.chat.reset_mock()
     old = [dict(user="寞寞", text="雨好大", her=True)]
     assert asyncio.run(dialogue.volunteer(game, ["小满", "27"], old)) is None
@@ -72,7 +72,7 @@ def test_residents_stay_quiet_unless_someone_picks_up(room):
         return speech("第二十题了")
 
     model.chat.side_effect = reply
-    assert asyncio.run(dialogue.volunteer(game, ["夜航", "27", "小满"], asked)) == dict(name="小满", text="第二十题了")
+    assert asyncio.run(dialogue.volunteer(game, ["夜航", "27", "小满", "寞寞"], asked)) == dict(name="小满", text="第二十题了")
     assert "你是小满" in calls[1]
 
 
@@ -96,3 +96,94 @@ def test_the_page_calendar_reaches_the_host_and_the_box(room):
     game.dates = {"1000": "11月16日", "1030": "12月16日"}
     assert dialogue.prepare(game, "提问箱", "qbox", message="第1000天是几号")["data"]["哪天是几号"]["第1000天"] == "11月16日"
     assert "哪天是几号" not in dialogue.prepare(game, "27", "dm:27", message="几号")["data"]
+
+
+def test_party_sees_only_what_has_happened_so_far():
+    game = Room("order")
+    prepare(game, "delivery")
+    p = dialogue.prepare(game, "芝士焗饭", "public", message="你等多久了")
+    assert "防盗门" not in p["system"] and "防盗门" not in str(p["data"])
+    assert "漏接" not in p["system"]
+    game = Room("before-return")
+    prepare(game, "visitor_return")
+    early = dialogue.prepare(game, "27", "dm:27", message="他怎么了")["data"]
+    assert "那个游客" not in early
+    game = Room("before-pardon")
+    prepare(game, "pardon")
+    p = dialogue.prepare(game, "27", "dm:27", message="你还在等他吗")
+    assert "叫你别惦记" not in p["system"] and "早没事了" not in str(p["data"])
+
+
+def test_peer_reply_uses_the_public_speaker_and_only_visible_moves(room):
+    game = Room("peer")
+    prepare(game, "archive")
+    game.memory["寞寞"] = ["玩家说他叫青枣"]
+    game.signals["寞寞"] = "合上书"
+    game.draft = {"text": "给玩家的草稿"}
+    before = len(game.session.dialogue)
+    calls = []
+
+    def reply(**kw):
+        data = json.loads(kw["user_prompt"])
+        calls.append(data)
+        if kw["system_prompt"] is dialogue.TICK:
+            assert "寞寞" in data["可以接话的人"] and "芝士焗饭" not in data["可以接话的人"]
+            return LLMResponse(json.dumps(dict(who="寞寞", reply_to="主播，可可凉了没")), CallMetrics(1))
+        assert data["收信人"] == "芝士焗饭" and data["角色"] == "寞寞"
+        assert "玩家这句是什么" not in data and "本局行为" not in data
+        assert "合上书" not in str(data) and "青枣" not in str(data)
+        return speech("还热着，刚喝了一口" if "重写" not in data else "还热乎着呢")
+
+    room[1].chat.side_effect = reply
+    feed = [dict(user="芝士焗饭", text="主播，可可凉了没", new=True)]
+    result = asyncio.run(dialogue.volunteer(game, ["寞寞", "芝士焗饭"], feed))
+    assert result == dict(name="寞寞", text="还热乎着呢", react="nod")
+    assert len(calls) == 3 and "喝可可" in calls[-1]["重写"]["原因"]
+    game.public_moves = ["sip"]
+    assert asyncio.run(dialogue.volunteer(game, ["寞寞", "芝士焗饭"], feed))["text"] == "还热着，刚喝了一口"
+    assert len(game.session.dialogue) == before
+    assert game.memory["寞寞"] == ["玩家说他叫青枣"] and game.draft["text"] == "给玩家的草稿"
+
+
+def test_public_pat_and_silence(room):
+    game = Room("pat")
+    prepare(game, "archive")
+    model = room[1]
+    line = dict(user="芝士焗饭", text="困死了", new=True)
+    alive = ["芝士焗饭", "小满", "寞寞"]
+    model.chat.return_value = LLMResponse(json.dumps(dict(who="小满", reply_to="困死了", how="拍一拍")), CallMetrics(1))
+    assert asyncio.run(dialogue.volunteer(game, alive, [line])) == dict(name="小满", pat="芝士焗饭")
+    assert model.chat.call_count == 1
+    for rows in ([dict(line, ago=15)], [line, dict(line, self=True)], [dict(line, user="小林")]):
+        assert asyncio.run(dialogue.volunteer(game, alive, rows)) is None
+    assert model.chat.call_count == 1
+    game = Room("quiet-pardon")
+    prepare(game, "pardon")
+    assert asyncio.run(dialogue.volunteer(game, alive, [line])) is None
+    assert model.chat.call_count == 1
+
+
+def test_tick_does_not_hold_the_room_or_record_an_unsent_line(room, monkeypatch):
+    from mogents.monet_contract import room as get_room
+
+    client, _ = room
+    sid = client.post("/api/session").json()["sid"]
+    game = get_room(sid)
+    prepare(game, "archive")
+    before = len(game.session.dialogue)
+
+    async def slow(snapshot, alive, rows):
+        assert snapshot.session is not game.session
+        assert not game.lock.locked()
+        assert "寞寞" in alive
+        snapshot.session.dialogue.clear()
+        game.ticket = "next"
+        return dict(name="寞寞", text="刚才说什么来着")
+
+    monkeypatch.setattr(dialogue, "volunteer", slow)
+    out = client.post("/api/regs/tick", json=dict(
+        sid=sid, pid="p"*20, ticket=game.ticket, alive=["小满"],
+        card=dict(lines=[dict(user="小满", text="寞寞", new=True)]),
+    ))
+    assert out.json() == dict(ok=True, lines=[])
+    assert len(game.session.dialogue) == before

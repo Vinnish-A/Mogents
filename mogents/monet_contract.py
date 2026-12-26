@@ -15,6 +15,8 @@ from pathlib import Path
 from random import Random
 
 from monet import Session, Store, check, context, jump, load, ring, validate_line
+from monet.glory import CAST as GLORY_CAST, NAMES as GLORY_NAMES, Game as GloryGame
+from monet.glory_evidence import admissions as glory_admissions
 from scripts.momo import knowledge, rules, timing
 from scripts.momo.rules import world
 
@@ -35,6 +37,11 @@ __all__ = [
     "display",
     "rooms",
     "forget",
+    "glory_view",
+    "glory_admissions",
+    "GLORY_CAST",
+    "GLORY_NAMES",
+    "GloryGame",
 ]
 
 ROOT = Path(__file__).resolve().parents[2] / "Monet"
@@ -99,6 +106,7 @@ class Room:
         self.replies = {}
         self.recent = deque()
         self.feed = []  # the public feed as the page last showed it, see dialogue.heard
+        self.activity = None
         self.paper = (3, 17)  # the set and question she is writing
         self.visitor = ""  # the newcomer who was thrown out in act II, as the page named them
         self.dates = {}  # day number -> date, as the page's calendar shows it
@@ -115,7 +123,6 @@ class Room:
         self.back_at = None  # 第四幕她坐回来的时刻
         self.chatted = {}  # 每个私聊里玩家最后一次说话是第几秒
         self.voided = set()  # 已经说过约定作废的人
-        self.stuck = {}  # 跟谁连着几句没说到点上
         self.willing = {}  # 谁肯了，从第几秒起
         self.offered = set()  # 暗号是他自己定的，玩家还能换一个
         self.reached = set()  # 只来一次的话，说过的记在这里
@@ -144,6 +151,12 @@ class Room:
         self.probe = ""
         self.sound = dict(public=0, qbox=0)  # 那声叫，公屏上问过几次，箱子里答到第几步
         self.tainted = self.store.meta.with_name("asked-room").exists()
+        self.paid_move = None
+        self.order_wait = None
+        # 真门用最初进房的时间。直播钟另扣暂停、切屏和存档搁置的时长。
+        clock = self.store.meta
+        self.paused_ns = json.loads(clock.read_text()).get("paused_ns", 0) if clock.exists() else 0
+        self.held_at = None
         self.reset_clock()
 
     def jump(self, node, report):
@@ -177,6 +190,7 @@ class Room:
         fresh.rung = {n: 2880 if n == "clear" else 1080 for n in timing.BELLS if n in w.visited}
         fresh.talked = seconds
         fresh.store.write(fresh.store.meta, {"started": time.time_ns() - seconds * 10**9})
+        fresh.paused_ns = 0
         fresh.lock = self.lock
         fresh.reset_clock()
         fresh.jump_grace = session.script.beats[w.node].act == "IV"
@@ -251,9 +265,15 @@ class Room:
             dialogue=list(self.visible_dialogue())[-150:],
         )
 
+    def beat_elapsed(self):
+        if self.order_wait is not None:
+            return self.order_wait
+        return self.play_now() - self.since
+
     def reset_clock(self):
+        self.order_wait = None
         self.drag_started = None
-        self.since = time.monotonic()
+        self.since = self.play_now()
         self.ticket = secrets.token_hex(12)
 
     @property
@@ -264,8 +284,39 @@ class Room:
     def exited(self):
         return rules.exited(self.session)
 
+    def live_ns(self):
+        now = self.held_at[0] if self.held_at else time.time_ns()
+        return max(0, now - self.store.started - self.paused_ns)
+
     def elapsed(self):
-        return max(0, (time.time_ns() - self.store.started) / 1e9)
+        return self.live_ns() / 1e9
+
+    def set_live_time(self, elapsed_ns):
+        store = self.store
+        started = store.started
+        self.paused_ns = time.time_ns() - started - elapsed_ns
+        store.write(store.meta, dict(started=started, paused_ns=self.paused_ns))
+
+    def play_now(self):
+        return self.held_at[1] if self.held_at else time.monotonic()
+
+    def can_pause(self):
+        w = self.session.state
+        return (not w.away and w.node not in (*timing.GREETING, "removed")
+                and self.session.script.beats[w.node].act != "V")
+
+    def hold_player(self, on):
+        if on:
+            if self.held_at is None and self.can_pause():
+                self.store.enter()
+                self.held_at = (time.time_ns(), time.monotonic())
+        elif self.held_at is not None:
+            at, tick = self.held_at
+            self.held_at = None
+            self.since += time.monotonic() - tick
+            self.paused_ns += max(0, time.time_ns() - at)
+            store = self.store
+            store.write(store.meta, dict(started=store.started, paused_ns=self.paused_ns))
 
     @property
     def bell(self):
@@ -560,6 +611,7 @@ class Room:
             # 网页是叠着更新的，收起时也要明说
             stage["warn27"] = self.gray("warn27") if shield else ""
             stage["wavering"] = rules.wavering(self.session)
+            stage["quiet_residents"] = [a for a in rules.RESIDENTS if timing.closed(self.session, a)]
         tables = self.session.script.tables
         if node in tables["scene_notes"]:
             stage["scene_note"] = tables["scene_notes"][node]
@@ -608,12 +660,17 @@ class Room:
                     text=tables["interruptions"][name],
                 )
         stage.pop("events")
+        if node == "paid_action":
+            if self.paid_move is None:
+                from .turns import recorded_order
+                self.paid_move = recorded_order(self.session)
+            stage["paid_move"] = self.paid_move
         if node == "cheese_order":
             stage["cheese_spent"] = self.session.state.values["cheese_spent"]
         stage["ticket"] = self.ticket
         stage["live_reaction"]=bool(self.reaction and self.reaction[0]==node)
         stage["remaining"] = (
-            max(0, stage["timeout"] - (time.monotonic() - self.since))
+            max(0, stage["timeout"] - self.beat_elapsed())
             if stage["timeout"] and node not in timing.GREETING  # 这几级由页面停表，到点只听它报
             else None
         )
@@ -638,6 +695,8 @@ class Room:
             None if node in (*timing.GREETING, "hello", "removed") or stage["act"] == "V" and node != "clear"
             else timing.pomodoro(self.elapsed(), self.bell)
         )
+        if self.can_pause():
+            stage["player_paused"] = self.held_at is not None
         stage["absent"] = node in timing.ABSENT
         w = self.session.state
         # 第几次、因为什么，只有这一份账，跟着这一局的记录存档读档
@@ -673,7 +732,7 @@ class Room:
             for i, actor in enumerate(stage["departures"])
         }
         stage["bound"] = sorted(w.bound)
-        if stage["act"] in ("IV", "V"):
+        if stage["act"] in ("III", "IV", "V"):
             stage["saved"] = bool(w.values.get("saved"))
         if node == "dead":
             stage["death"] = self.outcome()
@@ -704,6 +763,14 @@ class Room:
         previous = self.session.state.node
         self.followups.clear()
         self.session.apply(command)
+        if self.order_wait is not None and not self.session.state.active:
+            self.since = self.play_now() - self.order_wait
+            self.order_wait = None
+        if command["op"] == "choice" and command["name"] == "zaima":
+            if not self.store.enter():
+                self.set_live_time(0)
+        if self.held_at and not self.can_pause():
+            self.hold_player(False)
         away = self.session.state.away
         if away and self.left_at is None:
             self.playing_game = False
@@ -767,6 +834,9 @@ class Room:
         if before["node"] != after["node"]:
             self.reset_clock()
         elif before["active"] != after["active"]:
+            # 切回来先演她抬头看的那几秒。点播窗口关着，不能算玩家没开口。
+            if after["node"] == "request" and after["active"] and self.order_wait is None:
+                self.order_wait = self.beat_elapsed()
             self.ticket = secrets.token_hex(12)
 
     def save(self, slot):
@@ -788,7 +858,9 @@ class Room:
                 ordered=self.ordered,
                 opened=self.opened,
                 convinced=self.convinced,
-                elapsed=time.monotonic() - self.since,
+                live_ns=self.live_ns(),
+                paid_move=self.paid_move if self.session.state.node == "paid_action" else None,
+                elapsed=self.beat_elapsed(),
                 away_elapsed=time.monotonic() - self.left_at
                 if self.left_at is not None
                 else None,
@@ -810,13 +882,23 @@ class Room:
         )
         return dict(self.view(), slot=slot)
 
-    def restore(self, slot):
+    def restore(self, slot, *, loading=False):
         store = self.store
         session = store.load(slot, script())
         meta = json.loads((store.root / f"memory-{slot}.json").read_text())
         if sha256(store.slot(slot).read_bytes()).hexdigest() != meta["digest"]:
             raise ValueError("memory mismatch")
         self.session = session
+        self.held_at = None
+        self.paid_move = meta.get("paid_move")
+        if session.state.node not in (*timing.GREETING, "removed"):
+            # 没有记下直播秒数的旧档，只能从该槽最后写入的时间估算。
+            elapsed_ns = meta.get("live_ns")
+            if elapsed_ns is None:
+                elapsed_ns = max(0, store.slot(slot).stat().st_mtime_ns - store.started - self.paused_ns)
+            self.set_live_time(elapsed_ns)
+            if loading:
+                self.hold_player(True)
         self.playing_game = False
         self.stall_at = meta["stall_at"]
         self.rung, self.talked, self.still_at = meta["rung"], meta["talked"], meta["still_at"]
@@ -860,6 +942,8 @@ class Room:
         self.replies.clear()
         self.reset_clock()
         self.since -= meta["elapsed"]
+        if session.state.node == "request" and session.state.active:
+            self.order_wait = meta["elapsed"]
         self.left_at = (
             time.monotonic() - meta["away_elapsed"]
             if meta["away_elapsed"] is not None
@@ -921,3 +1005,8 @@ def display(session, ctx, text, index=None, facts=None):
             )
             command = dict(op="display", index=original)
     session.apply(command, line)
+
+
+def glory_view(game, actor):
+    """Read one independent Glory actor's current view, never a main-story Room."""
+    return game.view(actor)

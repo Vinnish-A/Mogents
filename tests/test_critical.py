@@ -125,11 +125,9 @@ def test_missing_proof_cannot_bind(room, actor):
     out = send(r, "我在公屏说“今天雨好大”，你看到就立刻关网页，好吗", "dm:" + actor)
     assert out["decision"] == "no_proof"
     assert not r.signals and not r.session.state.bound
-    assert (
-        r.pending
-        and "尚未同意"
-        in json.loads(room[1].chat.call_args.kwargs["user_prompt"])["此刻"]
-    )
+    prompt = json.loads(room[1].chat.call_args.kwargs["user_prompt"])
+    assert r.pending and prompt["本人状态"]["已经立约"] is False
+    assert "没有答应" in prompt["此刻"]
     room[1].chat.assert_called()
 
 
@@ -529,6 +527,8 @@ def test_her_public_admission_counts_like_the_box(room, monkeypatch):
     text = "她自己认了笔不是她的，你愿不愿意帮我"
     monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="appeal_27")))
     assert send(r, text, "dm:27")["decision"] == "old_pen_27"
+    facts = dialogue.prepare(r, "27", "dm:27", message="你也看到了？")["data"]["本轮依据"]
+    assert facts["你已核实"]["old_pen"] == {"发言人": "寞寞", "出处": "公屏", "原话": "不是我的呀"}
 
 
 @pytest.mark.parametrize("asked,line", [
@@ -634,12 +634,14 @@ def test_the_pen_clue_moves_him_on_even_before_a_reason_does(room):
     assert rules.knot(s, "27") == t["door"]
 
 
-def test_yehang_opens_up_once_27_has_pointed_at_him(room):
+def test_yehang_does_not_know_what_27_heard_in_private(room):
     r = Room("pointed")
     prepare(r, "negotiate")
     s, t = r.session, r.session.script.tables["knot_夜航"]
     assert rules.knot(s, "夜航") == t["stay"]
     s.state.counts["reason_27"] = 1
+    assert rules.knot(s, "夜航") == t["stay"]
+    s.state.counts["reason_夜航"] = 1
     assert rules.knot(s, "夜航") == t["pen"]
 
 
@@ -693,8 +695,8 @@ def test_a_call_nobody_agreed_to_is_mocked_once(room):
 
 
 def test_nobody_lets_go_and_she_says_so(room):
-    r = Room("nobody")
     path = monet_contract.witnesses()["pen"]
+    r = Room("nobody")
     for cmd in path:
         if not cmd.get("name", "").startswith("bind_"):
             r.session.apply(cmd)
@@ -713,7 +715,26 @@ def test_yehang_holds_back_what_the_player_has_not_said(room, monkeypatch):
         raise RuntimeError("stop")
 
     monkeypatch.setattr(dialogue, "ask", ask)
-    for text in ("你肯定知道怎么送走她，说说", "是不是要把东西还给原来的主人"):
+    for text in ("你肯定知道怎么送走她，说说", "你今晚一个人值班吗？", "是不是要把东西还给原来的主人"):
         asyncio.run(dialogue.speak(r, "夜航", "dm:夜航", message=text))
-    assert "一个人办不成" not in seen[0] and "他说中了，这一点你认" not in seen[0]
-    assert "他说中了，这一点你认" in seen[-1]
+    assert all("一个人办不成" not in prompt for prompt in seen)
+    assert "旧物得还给原来的主人" not in seen[0]
+    assert "旧物得还给原来的主人" in seen[-1]
+
+
+@pytest.mark.parametrize("actor", ["夜航", "27", "小满", "芝士焗饭"])
+def test_revisiting_an_old_quote_does_not_award_the_door(room, monkeypatch, actor):
+    from .test_reasoning_player import before
+
+    r = before("inside_" + actor)
+    classify = AsyncMock(return_value={"choice": "qa:old_pen"})
+    monkeypatch.setattr(critical, "classify", classify)
+    text = "她说笔不是她的，早就写不出水了。我想把笔还给原来那个主播，你觉得呢？"
+    score = r.session.state.values["trust" + actor]
+    send(r, text, "dm:" + actor)
+    options = classify.call_args.args[0]["选项"]
+    assert {"qa:old_pen", "qa:inside"} <= options.keys()
+    assert r.session.state.values["trust" + actor] == score
+    assert not r.session.state.counts.get("inside_" + actor)
+    classify.return_value = {"choice": "qa:inside"}
+    assert send(r, "她还说我找不到那扇门。", "dm:" + actor)["decision"] == "inside_" + actor

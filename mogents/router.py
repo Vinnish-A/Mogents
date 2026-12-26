@@ -76,12 +76,14 @@ class Turn(BaseModel):
     to: str | None = ""
     gift: str = ""
     stage_step: dict = {}
+    heard_scream: bool = False
     search: bool = False
     recent: list[dict] = []
     dark: float | None = None
     dates: dict[str, str] = {}
     visitor: str = Field("", max_length=24)
     paper: tuple[int, int] = (3, 17)
+    activity: str | None = None
     seen: Seen = Seen()
 
 
@@ -109,6 +111,8 @@ async def turn(req: Turn):
         if req.dark is not None:
             current.dark = req.dark
         if req.kind in ("crowd", "callback"):
+            current.activity = req.activity
+            current.paper = req.paper
             return await side_turn(current, req)
         target = req.to if req.to in script().actors and req.to != "寞寞" else ""
         if current.session.state.node in ("stay1", "stay2", "stay3"):
@@ -119,9 +123,11 @@ async def turn(req: Turn):
             dates=req.dates,
             visitor=req.visitor,
             paper=req.paper,
+            activity=req.activity,
             player_name=req.name,
             message_id=req.message_id,
             seen=req.seen,
+            heard_scream=req.heard_scream,
         )
         task = "对方想要一份小礼物，你准备递给他。" if req.kind == "gift" else ""
         result = await play(current, step, target=target, task=task)

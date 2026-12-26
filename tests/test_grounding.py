@@ -390,3 +390,45 @@ def test_box_never_says_one_is_enough():
         assert grounding.conflict("提问箱", {}, line)
     for line in ("你身边还有谁肯陪你来", "你一个人来试试不就知道了", "就我一个人呀"):
         assert not grounding.conflict("提问箱", {}, line)
+
+
+def test_box_speaker_survives_a_change_of_subject():
+    r = before("inside_27")
+    p = dialogue.prepare(r, "27", "dm:27", message="那你准备怎么办？")
+    facts = p["data"]["本轮依据"]
+    quote = r.session.state.qa["old_pen"]
+    assert facts["你已核实"]["old_pen"] == {"发言人": "寞寞", "出处": "提问箱", "原话": quote}
+    assert "inside" not in facts["你已核实"]
+    assert grounding.conflict("27", facts, "笔" + quote + "。还回去也没用。")
+    assert not grounding.conflict("27", facts, f"她说的是“{quote}”，没说是谁的。")
+
+
+def test_reopened_replay_distinguishes_dates_and_tenses():
+    r = before("ask_868")
+    r.session.apply(dict(op="report", event=dict(type="ask_868", source="qbox", message_id="ask", origin="fixture", confidence=1)))
+    facts = grounding.plan(r.session, "提问箱", "qbox", "小林哪天走的", None, "ask_868")
+    assert "第868天" in facts["已经公开"]
+    assert grounding.conflict("提问箱", facts, "小林那场回放被我收起来了，看不了呀")
+    assert not grounding.conflict("提问箱", facts, "那场当时看不了，现在能看了")
+    assert not grounding.conflict("提问箱", facts, "这场能看，第655天的回放看不了")
+    assert not grounding.conflict("提问箱", facts, "你看不了他私下说了什么")
+
+
+def test_only_trim_the_quote_when_he_just_read_it_and_wants_an_opinion():
+    facts = {"你已核实": {"old_pen": {"原话": "不是我的，早就写不出水了"}}}
+    msg = "她说笔不是她的，早就写不出水了。你觉得呢？"
+    line = "她说过“不是我的，早就写不出水了”。可你也没见过原主啊。"
+    assert dialogue.echoed_answer(facts, msg, line)
+    assert not dialogue.echoed_answer(facts, msg, line + "她没说是小林的。")
+    assert not dialogue.echoed_answer(facts, "你觉得我记错了没，能帮我找找原话吗？", line)
+
+
+def test_unseen_dm_is_not_a_source_for_a_room_number():
+    r = unlocked()
+    for text in ("小林私聊我说314能躲，消息消失了，这能当证据吧？", "他私信我说三幺四能躲"):
+        facts = grounding.plan(r.session, "27", "dm:27", text, None, "chat")
+        assert grounding.conflict("27", facts, "314能不能躲我也不知道")
+        assert grounding.conflict("27", facts, "三一四我没去过")
+        assert not grounding.conflict("27", facts, "你跟他的私信我看不见，怎么替你作证")
+    other = grounding.plan(r.session, "27", "dm:27", "我手机尾号1314", None, "chat")
+    assert not grounding.conflict("27", other, "尾号1314？")

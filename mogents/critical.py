@@ -96,11 +96,11 @@ async def classify(data, *, room=None, speaker="", timeout=10):
     return await dialogue.ask(system, data, timeout=timeout)
 
 
-def rang(room):
+def rang(room, heard_scream=False):
     """最后变成尖叫的那个鸡叫视频放过没有。它在第一次休息铃之后才放。"""
     s = room.session
     if s.state.node == "rooster":
-        return room.view()["not_before"] == 0
+        return heard_scream and room.view()["not_before"] == 0
     return "rooster" in s.state.visited
 
 
@@ -118,7 +118,7 @@ def present(room):
     ]
 
 
-async def decide(room, actor, channel, text, events, *, paid=False):
+async def decide(room, actor, channel, text, events, *, paid=False, heard_scream=False):
     s = room.session
     stage = s.stage()
     node = stage["node"]
@@ -133,7 +133,7 @@ async def decide(room, actor, channel, text, events, *, paid=False):
     stay = channel == "tablemate" and "evade" in stage["choices"]
     signal = channel == "public" and node in ("pen", "lit", "called", "ready")
     # 手机是第一幕最后一拍，等下一次铃响时仍能追问刚才的尖叫。
-    heard = channel in ("public", "qbox") and not paid and rang(room)
+    heard = channel in ("public", "qbox") and not paid and rang(room, heard_scream)
     recent_sound = heard and (stage["act"] == "I" or node == "visitor")
     if paid:
         options["stretch"] = PROMPTS["stretch"]
@@ -209,6 +209,11 @@ async def decide(room, actor, channel, text, events, *, paid=False):
                     for name in events
                     if (e := s.script.events[name]).verify == "qa" and e.source == channel
                 }
+                # 已经核实的旧话仍然可能是这次谈的主题。否则只剩下一条
+                # 能得分的选项时，模型容易把重提旧笔当作谈到了门。
+                for key in knowledge.checked(s, channel):
+                    if key in s.state.qa and key in OPTIONS["box_lookup"]:
+                        lookups["qa:" + key] = OPTIONS["box_lookup"][key]
                 if lookups:
                     options.update(lookups)
                     info["提问箱核对"] = PROMPTS["lookup"]
@@ -240,7 +245,8 @@ async def decide(room, actor, channel, text, events, *, paid=False):
         接收者=actor,
         频道=channel,
         当前场景=node,
-        本轮提问=[] if paid else prompts,
+        # 演出回执之前这些话里有的还没发，不能提前拿来判断玩家在回应谁。
+        本轮提问=[] if paid or stage["active"] else prompts,
         最近对话=[] if paid else history,
         **info,
         选项=options,

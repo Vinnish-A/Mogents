@@ -164,7 +164,7 @@ async def choose(sid: str, choice: str, body: dict | None = None):
         ):
             raise HTTPException(400, "请通过兑换或验门接口提交")
         current.apply(dict(op="choice", name=choice))
-        if current.session.state.node in ("catch_pen", "good"):
+        if current.session.state.node == "good":
             await reaction_lines(current, choice, "玩家已经把笔还给你了。")
         await current.finish_messages()
         return dict(current.view(), lines=stage_lines(current))
@@ -177,9 +177,9 @@ async def save(sid: str, slot: int):
 
 
 @router.post("/story/{sid}/restore/{slot}")
-async def restore(sid: str, slot: int):
+async def restore(sid: str, slot: int, body: dict | None = None):
     async with locked(sid) as current:
-        return current.restore(slot)
+        return current.restore(slot, loading=bool(body and body.get("loading")))
 
 
 class Receipt(BaseModel):
@@ -225,6 +225,11 @@ async def rewind(sid: str, body: Rewind):
 @router.post("/story/{sid}/{op}")
 async def timer(sid: str, op: str, body: dict | None = None):
     async with locked(sid) as current:
+        if op in ("pause", "resume"):
+            current.hold_player(op == "pause")
+            return current.view()
+        if op == "timeout" and current.held_at is not None:
+            return current.view()
         if op == "timeout" and (
             current.session.state.node in ("archive", "anonymous", "negotiate", "rest", "knock", "hiding", "gone")
             or current.session.state.node == "clear"
