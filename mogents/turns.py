@@ -27,6 +27,7 @@ class Step(BaseModel):
     paid: bool = False
     seance: bool = False
     heard_scream: bool = False
+    ghost_adopted: bool = False
     forwarded_qbox: dict[str, str] | None = None
     # An old post, or somebody else's: on the wall for everyone, never evidence.
     forwarded_post: bool = False
@@ -456,6 +457,7 @@ async def handle(current, req, *, target="", task="", post_events):
     intent = event = ""
     proof = {}
     private = channel.startswith("dm:")
+    adopted = private and stage["act"] == "IV" and req.ghost_adopted
     proposal = word = ""
     wait_kind = waiting = ""
     if private and stage["act"] == "V":
@@ -486,6 +488,20 @@ async def handle(current, req, *, target="", task="", post_events):
         result = await critical.decide(current, actor, channel, box_said, events)
         if result.get("choice") != CONVINCE:
             result = {}
+    if box and not result.get("seen"):
+        selected = rec.resolve_replay(text, result.get("choice", ""))
+        if selected == "zero" and result.get("choice") != "zero":
+            result["choice"] = "zero"
+            current.draft = None
+        elif selected in timing.REPLAYS and (selected in events or stage["act"] == "I"):
+            result["choice"] = selected
+            result.pop("failure", None)
+            current.draft = None
+        elif selected in timing.REPLAYS and selected[4:] in rules.replay_catalog(s):
+            # 已公开的场次没有第二次 ask 事件，不再挂起，也不能错开试播。
+            result["choice"] = ""
+            result.pop("failure", None)
+            current.draft = None
     if result.get("failure"):
         return outcome(current, [], "unavailable", failure=result["failure"])
     selected = result.get("choice", "")
@@ -584,7 +600,6 @@ async def handle(current, req, *, target="", task="", post_events):
         )
     cooldown = box and result.get("attack")
     if box:
-        selected = rec.resolve_replay(text, selected)
         current.probe = topic
         if topic == "room":
             current.tainted = True
@@ -677,7 +692,7 @@ async def handle(current, req, *, target="", task="", post_events):
             event = selected
     if private and stage["act"] == "IV" and s.state.node == "negotiate" and intent == "warn" and not CLOSED_DOOR.search(text):
         intent = ""  # 他在讲自己的打算，不是劝人别开门
-    if private and stage["act"] == "IV" and req.forwarded_qbox is None and not intent and (
+    if private and stage["act"] == "IV" and not adopted and req.forwarded_qbox is None and not intent and (
         proposal in ("", "keep", None) or proposal != "cancel" and "bind_" + actor not in stage["choices"]
     ) and wait_kind in ("", "appeal", "pact") and event in ("", "told_pen_" + actor):
         if found := rec.on_the_box(s, actor, text, events):
@@ -703,6 +718,16 @@ async def handle(current, req, *, target="", task="", post_events):
             callouts.append(actor)
             if actor == "夜航" and "callout_夜航" in events:
                 event = "callout_夜航"
+    # 第四幕照发的私聊灰字照常被听见，但不能凭它取信，也不能留到稍后补分。
+    # 提醒和扣分照旧，能不能立约仍以对方此前核实的事为准。
+    if adopted and (
+        (event and s.script.events[event].points > 0)
+        or wait_kind in ("vod", "forward")
+        or (wait_kind == "appeal" and s.script.events[waiting].points > 0)
+    ):
+        event = selected = wait_kind = waiting = ""
+        proof = {}
+        understood = critical.understanding(s, text, "")
     if line:
         report(current, event, req.message_id, line, **proof)
         if event == "old_pen_" + actor and req.forwarded_qbox is None:  # 笔和门写在一句里，两样都算
@@ -728,13 +753,15 @@ async def handle(current, req, *, target="", task="", post_events):
     if wait_kind or proposal == "cancel":
         if wait_kind:
             deferred.keep(current, actor, wait_kind, waiting, req.message_id)
-        if wait_kind == "question":
+        if wait_kind == "question" and waiting not in timing.REPLAYS:
             current.early_questions[waiting] = len(s.records)
         decision = {"pact": "no_proof", "appeal": waiting}.get(
             wait_kind, "pending" if wait_kind else "cancel"
         )
         if private and not timing.private_open(s, actor):
             return outcome(current, [], decision)
+        if wait_kind == "question" and waiting in timing.REPLAYS:
+            return await answer(decision, "那场是你自己收起来的。还没放回去，别先替他讲那天的事。", fallback="那场我先收起来了")
         return await answer(decision, timing.RECEIVED[wait_kind or "cancel"])
     if event.startswith("clever_"):
         return await answer(
@@ -768,12 +795,12 @@ async def handle(current, req, *, target="", task="", post_events):
         intent = event
     if event in ("ask_hidden", "ask_hidden_late"):
         intent = event
-        task = "正式开播前确实有过一次试播。那场回放现在又能看了。只说他问到的事。"
+        task = "正式开播前确实有过一次试播。你只给了问你的人看，没把那场挂回去。"
     if event.startswith("ask_"):
         clue = s.script.tables.get("clues", {}).get(event[4:])
         if clue and not intent:
             return await answer(
-                event, "这一场回放现在已经公开了。他问日期就按日历回答，问起那天的事再说那天。你记得的是：" + clue,
+                event, "这一场回放现在已经公开了。他找不到这场，就让他知道现在又能看了。问起那天的事再说那天。你记得的是：" + clue,
                 fallback=clue,
             )
     if proposal == "keep":

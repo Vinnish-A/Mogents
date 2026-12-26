@@ -106,3 +106,40 @@ def test_slot_keeps_break_and_order_time_across_restart(room, monkeypatch):
     assert pending["node"] == "paid_action" and pending["paid_move"]["code"] == "M04"
     assert pending["pomodoro"] == {"mode": "break", "left": 259}
     assert again.restore(1)["remaining"] == 23
+
+
+def test_live_restart_keeps_unlocked_day_clock_and_ticket(room):
+    from mogents import monet_contract
+    from .test_critical import send
+
+    client, _ = room
+    r = get_room("live-archive")
+    prepare(r, "archive")
+    path = "/api/mogents/story/live-archive"
+    assert send(r, "868 被隐藏了吗", "qbox")["decision"] == "ask_868"
+    before = client.post(path + "/pause").json()
+    monet_contract.rooms.pop(r.sid)
+    after = client.get(path).json()
+    assert after["node"] == "archive" and after["player_paused"]
+    assert after["ticket"] == before["ticket"]
+    assert after["unlocked"] == before["unlocked"] == ["d0868"]
+    assert after["pomodoro"] == before["pomodoro"]
+    assert after["remaining"] == pytest.approx(before["remaining"])
+
+
+def test_bad_live_archive_does_not_disable_manual_slot(room):
+    from mogents import monet_contract
+
+    api = room[0]
+    r = get_room("invalid-live")
+    prepare(r, "archive")
+    path = "/api/mogents/story/invalid-live"
+    api.post(path + "/save/2").raise_for_status()
+    monet_contract.rooms.pop(r.sid)
+    r.store.write(r.store.root / "live.json", {"story": {}})
+    assert api.get(path).status_code == 400
+    assert api.post(path + "/restore/1").status_code == 400
+    assert api.get(path).status_code == 400
+    assert api.post(path + "/restore/2").json()["node"] == "archive"
+    monet_contract.rooms.pop(r.sid)
+    assert api.get(path).json()["node"] == "archive"

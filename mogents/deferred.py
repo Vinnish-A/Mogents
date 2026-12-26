@@ -99,14 +99,9 @@ def activate(room, actor, kind, value, message_id):
                 return True
             if value not in options:
                 return False
+            # 开场前问过的回放自己回到列表。她当时已答过，不把同一条问题再贴一遍。
             report(value)
-            notify(
-                room,
-                actor,
-                kind,
-                timing.FOLLOWUP[kind] + s.script.tables["clues"][value[4:]],
-                intent=value,
-            )
+            room.early_questions.pop(value, None)
             return True
         ctx = context(s, actor, "qbox", 0)
         example = next(

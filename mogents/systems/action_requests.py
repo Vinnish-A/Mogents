@@ -37,7 +37,7 @@ ACTION_CATALOG: tuple[RequestedActionSpec, ...] = (
     RequestedActionSpec('M01', 'm01_dodge_step', 'dodge_step', '闪身步/蝴蝶步', 'viral_dance', True, True, ('闪身步', '蝴蝶步', '拳击摇闪步', '左右闪身'), ()),
     RequestedActionSpec('M02', 'm02_ronin_kick', 'ronin_kick', '浪子踢球', 'viral_dance', True, True, ('浪子踢球', '空气抽射', '凌空抽射', '浪子抽射', '空气踢球'), ('踢个球', '踢一脚球')),
     RequestedActionSpec('M03', 'm03_shoulder_barge_dance', 'shoulder_barge_dance', '铁山靠', 'viral_dance', True, True, ('铁山靠', '唱跳运球', '唱跳rap', '只因舞', '空气运球靠肩'), ()),
-    RequestedActionSpec('M04', 'm04_flower_hands', 'flower_hands', '摇花手', 'viral_dance', False, True, ('摇花手', '花手摇起来', '转花手'), ('来个花手', '摇个花手')),
+    RequestedActionSpec('M04', 'm04_flower_hands', 'flower_hands', '摇花手', 'viral_dance', True, False, ('摇花手', '花手摇起来', '转花手'), ('来个花手', '摇个花手')),
     RequestedActionSpec('M05', 'm05_subject_three', 'subject_three', '科目三', 'viral_dance', True, True, ('科目三', '广西科目三', '江湖一笑科目三'), ()),
     RequestedActionSpec('M06', 'm06_moonwalk_slide', 'moonwalk_slide', '太空步', 'viral_dance', True, True, ('太空步', '月球漫步', '迈克尔滑步', '后滑太空步'), ('来个滑步', '滑步看看')),
     RequestedActionSpec('M07', 'm07_shuffle_dance', 'shuffle_dance', '鬼步舞/曳步舞', 'viral_dance', True, True, ('鬼步舞', '曳步舞', '奔跑滑步舞'), ()),

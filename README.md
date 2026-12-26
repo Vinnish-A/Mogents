@@ -24,7 +24,7 @@ Mogents 读取同级 Monet 的剧本，解释玩家在公屏、私聊和提问�
 | POST turn | 公屏、@、礼物、背景弹幕、回调和候选梗核对。公屏显示 beat.reply，stage_outcome 用于演出 |
 | POST v6-step | 私聊、提问箱、同桌和已扣分的点播。返回 reply、decision 和 stage。failure 标明未能生成或通过校验的原因 |
 | POST qbox/reopen | 收到暗室完成回执后恢复当前会话的提问箱 |
-| POST ghost-pen | 取当前场面的灰字候选，同一场面重复请求复用结果 |
+| POST ghost-pen | 第二至四幕按 channel 和 recent 取灰字。只传当前窗口已经发出的最近六句，不传草稿。换窗不沿用候选，私聊原样收下并发送时传 ghost_adopted |
 | GET session-state 或 ledger | 查询当前剧情与结算信息 |
 | POST session-state | 同步开局种子和实际退网的角色。不会采用浏览器传入的密码和房号 |
 | POST verify-door | 核对 code 或 entered_room，在门禁和楼梯节点按本局真值提交结果 |

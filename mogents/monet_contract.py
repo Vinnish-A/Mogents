@@ -14,7 +14,7 @@ from hashlib import sha256
 from pathlib import Path
 from random import Random
 
-from monet import Session, Store, check, context, jump, load, ring, validate_line
+from monet import Session, Store, replay, check, context, jump, load, ring, validate_line
 from scripts.momo import knowledge, rules, timing
 from scripts.momo.rules import world
 
@@ -287,7 +287,8 @@ class Room:
     def set_live_time(self, elapsed_ns):
         store = self.store
         started = store.started
-        self.paused_ns = time.time_ns() - started - elapsed_ns
+        now = self.held_at[0] if self.held_at else time.time_ns()
+        self.paused_ns = now - started - elapsed_ns
         store.write(store.meta, dict(started=started, paused_ns=self.paused_ns))
 
     def play_now(self):
@@ -700,16 +701,9 @@ class Room:
         stage["qbox_quota"] = w.values.get("quota", 0)
         stage["qbox_reveal"] = rules.qbox_reveal(self.session)
         stage["comforted27"] = self.comforted27
-        stage["unlocked"] = [
-            d
-            for d, k in (
-                ("d0412", "v412"),
-                ("d0655", "v655"),
-                ("d0868", "v868"),
-                ("d0001", "day0"),
-            )
-            if w.values.get(k)
-        ]
+        access = rules.replay_access(self.session, "player")
+        stage["unlocked"] = [rules.REPLAY_IDS[day] for day in access]
+        stage["public_replays"] = [rules.REPLAY_IDS[day] for day, mode in access.items() if mode == "公开"]
         stage["exited"] = self.exited
         if self.landed is not None:
             stage["found"] = [
@@ -832,48 +826,75 @@ class Room:
                 self.order_wait = self.beat_elapsed()
             self.ticket = secrets.token_hex(12)
 
+    def snapshot(self):
+        return dict(
+            memory=self.memory,
+            jests=self.jests,
+            probe=self.probe,
+            sound=self.sound,
+            landed=self.landed,
+            stall_at=self.stall_at,
+            rung=self.rung,
+            talked=self.talked,
+            still_at=self.still_at,
+            ordered=self.ordered,
+            opened=self.opened,
+            convinced=self.convinced,
+            live_ns=self.live_ns(),
+            paid_move=self.paid_move if self.session.state.node == "paid_action" else None,
+            elapsed=self.beat_elapsed(),
+            away_elapsed=time.monotonic() - self.left_at
+            if self.left_at is not None
+            else None,
+            pending=list(self.pending.values()),
+            answered=self.answered,
+            early_questions=self.early_questions,
+            greeted=self.greeted,
+            reached=sorted(self.reached),
+            offered=sorted(self.offered),
+            tried=self.tried,
+            posted=self.posted,
+            voided=sorted(self.voided),
+            signals=self.signals,
+            proposed_words=self.proposed_words,
+            comforted27=self.comforted27,
+            results=self.results,
+            called=self.called,
+        )
+
     def save(self, slot):
         store = self.store
         store.save(slot, self.session)
-        store.write(
-            store.root / f"memory-{slot}.json",
-            dict(
-                memory=self.memory,
-                jests=self.jests,
-                probe=self.probe,
-                sound=self.sound,
-                digest=sha256(store.slot(slot).read_bytes()).hexdigest(),
-                landed=self.landed,
-                stall_at=self.stall_at,
-                rung=self.rung,
-                talked=self.talked,
-                still_at=self.still_at,
-                ordered=self.ordered,
-                opened=self.opened,
-                convinced=self.convinced,
-                live_ns=self.live_ns(),
-                paid_move=self.paid_move if self.session.state.node == "paid_action" else None,
-                elapsed=self.beat_elapsed(),
-                away_elapsed=time.monotonic() - self.left_at
-                if self.left_at is not None
-                else None,
-                pending=list(self.pending.values()),
-                answered=self.answered,
-                early_questions=self.early_questions,
-                greeted=self.greeted,
-                reached=sorted(self.reached),
-                offered=sorted(self.offered),
-                tried=self.tried,
-                posted=self.posted,
-                voided=sorted(self.voided),
-                signals=self.signals,
-                proposed_words=self.proposed_words,
-                comforted27=self.comforted27,
-                results=self.results,
-                called=self.called,
-            ),
-        )
+        meta = self.snapshot()
+        meta["digest"] = sha256(store.slot(slot).read_bytes()).hexdigest()
+        store.write(store.root / f"memory-{slot}.json", meta)
         return dict(self.view(), slot=slot)
+
+    def persist(self):
+        # 正在玩的一局独立保存。手动档只在点击保存时才动。
+        if not self.session.records and not hasattr(self, "_persisted"):
+            return
+        state = (self.ticket, len(self.session.records), self.held_at, self.session.seed)
+        if state == getattr(self, "_persisted", None) and time.monotonic() - self._saved_at < 30:
+            return
+        self.store.write(self.store.root / "live.json", dict(
+            story=self.session.export(), memory=self.snapshot(), saved_at=time.time(),
+            paused=self.held_at is not None, ticket=self.ticket,
+        ))
+        self._persisted = state
+        self._saved_at = time.monotonic()
+
+    def resume(self):
+        path = self.store.root / "live.json"
+        if not path.exists():
+            return
+        live = json.loads(path.read_text(encoding="utf-8"))
+        session = replay(script(), live["story"])
+        meta = live["memory"]
+        # 门外的时限仍按现实时间过。剧情时钟在服务不在的时间内不走。
+        if meta["away_elapsed"] is not None:
+            meta["away_elapsed"] += max(0, time.time() - live["saved_at"])
+        self._restore(session, meta, loading=live["paused"], ticket=live["ticket"])
 
     def restore(self, slot, *, loading=False):
         store = self.store
@@ -881,17 +902,19 @@ class Room:
         meta = json.loads((store.root / f"memory-{slot}.json").read_text())
         if sha256(store.slot(slot).read_bytes()).hexdigest() != meta["digest"]:
             raise ValueError("memory mismatch")
+        if "live_ns" not in meta:
+            meta["live_ns"] = max(0, store.slot(slot).stat().st_mtime_ns - store.started - self.paused_ns)
+        return self._restore(session, meta, loading=loading)
+
+    def _restore(self, session, meta, *, loading, ticket=None):
+        self._persisted = None
         self.session = session
         self.held_at = None
         self.paid_move = meta.get("paid_move")
         if session.state.node not in (*timing.GREETING, "removed"):
-            # 没有记下直播秒数的旧档，只能从该槽最后写入的时间估算。
-            elapsed_ns = meta.get("live_ns")
-            if elapsed_ns is None:
-                elapsed_ns = max(0, store.slot(slot).stat().st_mtime_ns - store.started - self.paused_ns)
-            self.set_live_time(elapsed_ns)
             if loading:
                 self.hold_player(True)
+            self.set_live_time(meta["live_ns"])
         self.playing_game = False
         self.stall_at = meta["stall_at"]
         self.rung, self.talked, self.still_at = meta["rung"], meta["talked"], meta["still_at"]
@@ -934,6 +957,8 @@ class Room:
         self.draft = None
         self.replies.clear()
         self.reset_clock()
+        if ticket:
+            self.ticket = ticket
         self.since -= meta["elapsed"]
         if session.state.node == "request" and session.state.active:
             self.order_wait = meta["elapsed"]
@@ -949,18 +974,21 @@ class Room:
 rooms = {}
 
 
-def room(sid):
+def room(sid, *, resume=True):
     if not re.fullmatch("[a-zA-Z0-9_-]{1,48}", sid):
         raise ValueError("invalid session")
     if sid not in rooms:
-        rooms[sid] = Room(sid)
+        new = Room(sid)
+        if resume:
+            new.resume()
+        rooms[sid] = new
     current = rooms[sid]
     current.seen = time.monotonic()
     return current
 
 
 async def forget(sid):
-    current = room(sid)
+    current = room(sid, resume=False)
     async with current.lock:
         rooms.pop(sid, None)
         shutil.rmtree(current.store.root)

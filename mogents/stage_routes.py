@@ -5,9 +5,9 @@ import time
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from . import dialogue, wish
+from . import composer, dialogue, wish
 from .monet_contract import (
     Session,
     forget,
@@ -27,9 +27,10 @@ router = APIRouter(prefix="/api/mogents")
 
 
 @asynccontextmanager
-async def locked(sid):
+async def locked(sid, *, restoring=False):
+    fresh = restoring and sid not in rooms
     try:
-        current = room(sid)
+        current = room(sid, resume=not restoring)
         async with current.lock:
             if rooms.get(sid) is not current:
                 raise ValueError("expired")
@@ -41,7 +42,10 @@ async def locked(sid):
             current.recent.append(now)
             current.advance()
             yield current
+            current.persist()
     except (ValueError, FileNotFoundError) as exc:
+        if fresh:
+            rooms.pop(sid, None)
         raise HTTPException(400, "无效的会话、操作或存档") from exc
 
 
@@ -117,17 +121,13 @@ async def board(sid: str):
 async def replay_clip(sid: str, day: str):
     async with locked(sid) as current:
         s = current.session
-        flag = {"412": "v412", "655": "v655", "868": "v868", "0": "day0"}.get(day)
-        if (
-            not flag
-            or not s.state.values[flag]
-            or s.stage()["act"] not in ("II", "III", "IV")
-        ):
-            raise HTTPException(404, "列表里没有这一天的回放")
+        catalog = rules.replay_catalog(s)
+        if day not in catalog or s.stage()["act"] not in ("II", "III", "IV"):
+            raise HTTPException(404, "找不到")
         lines = [
             v for k, v in s.script.tables["vod"].items() if k.startswith(day + ":")
         ]
-        lines.append("时长 " + rules.replay_catalog(s)[day])
+        lines.append("时长 " + catalog[day])
         return dict(lines=lines)
 
 
@@ -178,7 +178,7 @@ async def save(sid: str, slot: int):
 
 @router.post("/story/{sid}/restore/{slot}")
 async def restore(sid: str, slot: int, body: dict | None = None):
-    async with locked(sid) as current:
+    async with locked(sid, restoring=True) as current:
         return current.restore(slot, loading=bool(body and body.get("loading")))
 
 
@@ -432,23 +432,37 @@ async def verify(req: Door):
         )
 
 
+class PenRow(BaseModel):
+    speaker: str = Field(max_length=32)
+    text: str = Field(max_length=320)
+
+
+class PenRequest(SessionRequest):
+    channel: str = "public"
+    recent: list[PenRow] = Field(default_factory=list, max_length=6)
+
+
 @router.post("/ghost-pen")
-async def ghost(req: SessionRequest):
+async def ghost(req: PenRequest):
+    if req.channel not in {"public", "qbox", *("dm:" + a for a in rules.RESIDENTS)}:
+        raise HTTPException(400, "无效窗口")
     async with locked(req.sid) as current:
-        ctx = dialogue.context(current.session, "灰字", "composer", history_limit=0)
-        suggestions = [x["text"] for x in ctx["examples"] if not x["intent"]]
-        if suggestions:
-            return dict(ok=True, candidates=suggestions)
-        key = (current.session.state.node, len(current.session.dialogue))
-        if key not in current.cues:
-            result = await dialogue.speak(
-                current,
-                "灰字",
-                "composer",
-                record=False,
-                task="接着刚才的聊天，写一句我可以发出去的话。",
-            )
-            if not result["line"]:
-                return dict(ok=False, candidates=[])
-            current.cues = {key: [result["line"]]}
+        s = current.session
+        if not req.recent or s.script.beats[s.state.node].act not in ("II", "III", "IV") or s.state.away:
+            return dict(ok=True, candidates=[])
+        ctx = dialogue.context(s, "灰字", "composer", history_limit=0)
+        rows = [{"说话人": r.speaker, "内容": r.text} for r in req.recent]
+        key = (current.ticket, req.channel, tuple((r.speaker, r.text) for r in req.recent))
+        if key in current.cues:
+            return dict(ok=True, candidates=current.cues[key])
+        before = [line for (_, ch, _), values in current.cues.items() if ch == req.channel for line in values][-3:]
+        current.cues[key] = []
+        if len(current.cues) > 24:
+            current.cues.pop(next(iter(current.cues)))
+    # 它写得慢，不该挡住玩家已经发出去的那句话。
+    line = await composer.suggest(s, ctx["card"], req.channel, rows, before)
+    async with current.lock:
+        if key not in current.cues or key[0] != current.ticket:
+            return dict(ok=True, candidates=[])
+        current.cues[key] = [line] if line else []
         return dict(ok=True, candidates=current.cues[key])

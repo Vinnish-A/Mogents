@@ -397,7 +397,7 @@ def fourth_act():
     return s
 
 
-def test_quota_receipts(room):
+def test_quota_receipts(room, monkeypatch):
     client, model = room
     fourth_act()
 
@@ -419,7 +419,11 @@ def test_quota_receipts(room):
     skipped = submit(client, "还有人在吗", "qbox")
     assert skipped["silent"] and skipped["qbox_quota"] == 4
     # The same silence does not undo a cooldown.
-    silent = submit(client, "你就是笔仙", "qbox")
+    from unittest.mock import AsyncMock
+    from mogents import critical
+
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value={"choice": "none", "attack": True}))
+    silent = submit(client, "你真烦", "qbox")
     assert silent["silent"] and silent["qbox_closed"] and silent["qbox_quota"] == 0
     assert submit(client, "还在吗", "qbox")["qbox_closed"]
 

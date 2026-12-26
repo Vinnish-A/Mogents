@@ -828,7 +828,7 @@ async def review(data, line, timeout):
     # No draft, player memory, client feed, or other speakers' private channels.
     material = {k: data[k] for k in (
         "玩家刚说的", "人物底细", "收到消息时你在做什么",
-        "角色", "频道", "那个游客", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
+        "角色", "频道", "那个游客", "你管理的回放", "回放列表", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
         "原话是谁说的", "证据含义", "要表达的意思", "此刻", "掉笔那会儿", "今晚的事", "原文引用",
         "你心里过不去的", "今晚人人看见的", "椅子空着那几分钟你的画面", "今晚的实话",
         "你在回放底下留过的评论", "小林走的那晚", "你号上那句话", "旧笔的事", "身份", "你今晚主动做过的事", "你想办成的事",
@@ -880,6 +880,8 @@ async def speak(
         fallback = fallback or example["text"]  # 线索问到了就一定有回话：改写不成就念原句
     memory_key = actor if channel == "public" else f"{actor}/{channel}"
     basis = data.get("本轮依据", {})
+    if not fallback and "找回放" in basis and not evidence and decision == "chat":
+        fallback = knowledge.replay_reply(session, actor, basis["场次"])
     # Direct quotes and established biography can have a literal answer.
     # Do not let a draft, rewrite or critic paraphrase a signed source.
     if basis.get("确定答复") and not action and not example and not intent and (

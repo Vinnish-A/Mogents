@@ -122,6 +122,12 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
     s = room.session
     stage = s.stage()
     node = stage["node"]
+    direct = ""
+    if channel == "qbox" and stage["act"] != "I":
+        # 当面点破身份已有固定后果，不要让同一轮生成的否认盖过它。
+        direct = re.sub(r"[，,。！？!?、~～…\s]", "", unicodedata.normalize("NFKC", text))
+        if re.fullmatch(r"(?:主播|寞寞)?你(?:难道|真的|其实|该不会|不就|就|到底)?(?:是不是|是|就是)(?:那个|个)?笔仙[吗么吧啊呀呢嘛]*", direct):
+            return {"seen": True}
     options = {}
     info = {}
 
@@ -288,6 +294,11 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
         if channel == "tablemate" and unheard(text) == "refuse":
             plain = "refuse"
         return {"choice": plain}
+    if direct and re.fullmatch(
+        r"(?:主播|寞寞)?(?:你知道|请问|你能告诉我)?(?:笔仙是(?:什么|啥)(?:意思|东西)?|(?:什么|啥)是笔仙)(?:吗|么|呀|呢|啊)?",
+        direct,
+    ):
+        result = dict(result, seen=False)
     choice = result["choice"]
     if choice.startswith("recall:"):
         room.draft = None

@@ -30,6 +30,20 @@ def requires_plan(channel, text):
     return any(p.search(text) for p in (DAY, PEN, PACT, PRIVATE, CLAIM))
 
 
+ACCESS = re.compile(
+    r"藏起|藏哪|藏了|隐藏|收起|缺页|下架|解锁|公开|不见了|找不到|翻不到|看不到|看不了|"
+    r"怎么(?:才)?(?:能)?(?:看|找|翻)|能看|能不能看|去哪[儿了]?|跑哪|在哪|哪去|放出来"
+)
+
+
+def asks_access(text):
+    if re.search(r"不想看|不想找|别放出来|不(?:用|要)解锁|几月几|几号|第几名|排第|密码|门禁|房号|住址", text):
+        return False
+    if re.search(r"回放|录像|那场|隐藏|藏起来|解锁|缺页|下架|公开", text):
+        return bool(ACCESS.search(text))
+    return bool(re.search(r"(?:天|412|655|868).{0,6}(?:找不到|翻不到|看不到|看不了|不见了|收起来)", text))
+
+
 def reference(text):
     text = unicodedata.normalize("NFKC", text)
     m = DAY.search(text)
@@ -43,6 +57,14 @@ def reference(text):
 def plan(session, actor, channel, text, evidence, decision):
     key = (evidence or {}).get("key", "")
     day, at = reference(text)
+    # “被隐藏了，怎么解锁？”只承接本窗口刚聊的场次。不能拿别人的私聊补全。
+    access = asks_access(text)
+    if access and not day and channel.startswith("dm:"):
+        past = [r["line"]["text"] for r in session.dialogue if r["line"]["channel"] == channel]
+        for line in reversed(past[-4:]):
+            day, _ = reference(line)
+            if day:
+                break
     if ":" in key:
         source = key.split(":")[0]
         if day != source:
@@ -62,6 +84,7 @@ def plan(session, actor, channel, text, evidence, decision):
         channel,
         day=day,
         at=at,
+        access=access,
         attendance=bool(
             re.search(
                 r"你.{0,5}(?:还没来|还没进|哪天来|就在了吗|来没来|已经在这)", text
@@ -82,13 +105,19 @@ def plan(session, actor, channel, text, evidence, decision):
         facts["转述的地点"] = "你没见过他说的那条私信。就说你能不能核实，别把他报的房号又念一遍。"
 
     # 先在本局登记回放，再让她回答。只告诉她这一场是否公开，试播时长不能进提示词。
-    if channel == "qbox":
+    if channel in ("qbox", "public"):
         if decision in timing.REPLAYS:
             day = decision[4:]
         elif decision in ("ask_hidden", "ask_hidden_late"):
             day = "0"
-        if day and day in rules.replay_catalog(session):
-            facts["已经公开"] = f"第{day}天的回放现在谁都能看。"
+        if actor in ("提问箱", "寞寞") and day in rules.REPLAY_DAYS:
+            access = rules.replay_access(session, actor)[day]
+            if access == "公开":
+                facts["已经公开"] = f"第{day}天的回放现在谁都能看。"
+            else:
+                facts["仍在隐藏"] = f"第{day}天是你自己收起来的，公开列表里没有。"
+                if day in rules.replay_access(session, "player"):
+                    facts["单独可见"] = "他自己能看这场试播，其他人翻不到。"
     return facts
 
 
@@ -107,7 +136,15 @@ def conflict(actor, facts, line):
                 r"^(?:那支|这支)?(?:旧笔|笔)?" + re.escape(words), re.sub(r"\W", "", line)
             ) and not re.search("^[“「『]|这(句|话)是她|是她的原话", line):
                 return "刚才那句话里的“我”是寞寞。你读过她的回答，别把她的话当成自己的。"
-    if actor == "提问箱" and "已经公开" in facts:
+    if "找回放" in facts and re.search(
+        r"解不了|没(?:有)?(?:法|办法)(?:解锁|找回|看到)|永远.{0,4}(?:找不到|看不了)|别(?:再)?问了|别(?:再)?找了", line
+    ):
+        return facts["找回放"]
+    if "仍在隐藏" in facts and re.search(
+        r"(?:大家|都|谁都|所有人|列表里).{0,4}(?:能看|看得见|翻得到)|(?:已经|现在|又)(?:重新)?公开了", line
+    ):
+        return facts["仍在隐藏"]
+    if "已经公开" in facts:
         day, _ = reference(facts["已经公开"])
         subject = day
         for clause in re.split(r"[，,。！？!?\n]", line):
@@ -117,11 +154,13 @@ def conflict(actor, facts, line):
             if subject != day or re.search("以前|之前|当时|原先|那时|曾经|昨天|别的|另一", clause):
                 continue
             if re.search(
+                r"^(?:(?:那场|这场|第?[0-9]+天?)?(?:的?回放)?(?:被)?我?)?(?:给|还|已经|又)?(?:收起来了|藏起来了|隐藏了|下架了)[呀啦哦啊呢]*$", clause.strip()
+            ) or re.search(
                 r"(?:^|回放|录像|这场|那场|这段|那段|大家|你们?|天的?)"
-                r"(?:现在|还是|还|也|都|已经){0,2}(?:看不了|没法看|不能看|不让看|不公开|没公开|找不到回放|被我收起来了)"
+                r"(?:现在|还是|还|也|都|已经){0,2}(?:看不了|没法看|不能看|不让看|不公开|没公开|找不到回放|翻不到了|被我收起来了|解不了|解不开|没法解锁)"
                 r"(?=$|呀|啦|了|哦|啊|呢|的回放)", clause,
             ):
-                return facts["已经公开"] + "你以前收起过这场回放，现在已经能看了。"
+                return facts["已经公开"] + "分清先前找不到和现在能看到。"
     if actor in ("提问箱", "寞寞") and re.search(
         r"(?:不(?:是|归|属[于於]?)|跟|和)原主播(?:的|无关|没关系)|原主播.{0,5}(?:没用过|没有这支笔)",
         line,

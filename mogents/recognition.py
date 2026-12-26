@@ -1,8 +1,9 @@
 """Validate references against this session, independently of the classifier."""
 
 import re
+import unicodedata
 
-from .grounding import DAY, NUMBERS, PRIVATE, reference
+from .grounding import DAY, NUMBERS, PRIVATE, asks_access, reference
 from .monet_contract import knowledge, rules, timing
 
 
@@ -10,7 +11,7 @@ def asks(line):
     return line["channel"] == "qbox" and not line.get("actor")
 
 
-PEN = re.compile("笔|旧东西|旧物|那件东西|原主")
+PEN = re.compile("笔(?!仙|记|试)|旧东西|旧物|那件东西|原主")
 DOOR = re.compile("(?<![敲开])门(?!铃|外)|进去|进得|送进|送过去|送到|怎么送|怎么还|走到")
 
 
@@ -28,10 +29,14 @@ def on_the_box(session, actor, text, events):
         return key in session.state.qa and key + "_" + actor in events
 
     pen, door = PEN.search(text), DOOR.search(text)
-    if door and open_for("inside") and (pen or session.state.counts.get("old_pen_" + actor)):
-        if session.state.counts.get("old_pen_" + actor) or not open_for("old_pen"):
-            return "qa:inside"
-    return "qa:old_pen" if pen and open_for("old_pen") else ""
+    if pen and open_for("old_pen"):
+        return "qa:old_pen"
+    if door and open_for("inside") and (
+        pen or session.state.counts.get("old_pen_" + actor)
+        or re.search("那扇门|她.{0,8}有门|门是有的|那边.{0,4}门|找不到.{0,4}门", text)
+    ):
+        return "qa:inside"
+    return ""
 
 
 def forwarded_key(session, req):
@@ -69,7 +74,24 @@ OWNERS = {"小林": "868", "阿柚": "655", "汽水": "412"}
 
 def resolve_replay(text, selected):
     """Asking after one person by name means that person's day."""
+    if selected in ("ask_hidden", "ask_hidden_late") and re.search("还有|另外|别的|其他|其它|除此", text):
+        return selected
+    day, _ = reference(text)
+    if day == "0":
+        return "zero" if selected in ("ask_hidden", "ask_hidden_late") else selected
+    # 在提问箱里只打场次也是在找那一场。日期、榜单等另有所问的句子不算。
+    if day and re.fullmatch(
+        r"(?:请问|想看|我想看|能看看|看看|找一下|想找|我想找)?第?"
+        r"(?:412|655|868|四百一十二|六百五十五|八百六十八)(?:天|那天|那场)?"
+        r"(?:的?(?:回放|录像))?(?:呢|吗|去哪了|怎么了|发生了什么|发生了啥|在哪|在哪儿|还有吗)?",
+        re.sub(r"[\s，,。！？!?~～…]", "", unicodedata.normalize("NFKC", text)),
+    ):
+        return "ask_" + day
+    if day and asks_access(text):
+        return "ask_" + day
     days = [day for name, day in OWNERS.items() if name in text]
+    if len(days) == 1 and re.search("回放|录像|那场", text) and asks_access(text):
+        return "ask_" + days[0]
     return "ask_" + days[0] if selected in timing.REPLAYS and len(days) == 1 else selected
 
 
@@ -110,6 +132,12 @@ def evidence(session, req, events, ref=""):
     table = session.script.tables.get("vod", {})
     if ref in table:
         day = ref.split(":")[0]
+        if day not in rules.replay_catalog(session):
+            return "", {}
+        if asks_access(req.text) and not re.search(
+            r"片尾|最后|结尾|弹幕|评论|口头禅|椅|影子|人影|暂停|小声|告别|考研|考试|旧笔|笔筒|请笔仙|\d[:：]\d", req.text
+        ):
+            return "", {}
         mentioned, at = reference(req.text)
         # 「小林私聊我说314亮着」只是他的一面之词；说得出画面的才是回放里的事。
         if PRIVATE.search(req.text) and not re.search(
