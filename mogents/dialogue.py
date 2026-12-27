@@ -252,6 +252,10 @@ def context_issue(line, evidence, intent, pending_throw=False):
         line,
     ):
         return "你没碰过那支笔，寞寞说那支笔也不是她的。"
+    if intent in ("ask_hidden", "ask_hidden_late") and len(re.findall(
+        r"你(?:那边|自己)?(?:能看|看得到|看得见)|给你看|你能翻到", line
+    )) > 1:
+        return "同一个意思说了好几遍。只留一句就行。"
     if intent in ("ask_hidden", "ask_hidden_late") and re.search(
         "阿柚|小林|橘子汽水|芝士|小满|夜航|我讲|我说|我当时|比这次", line
     ):
@@ -880,6 +884,8 @@ async def speak(
         fallback = fallback or example["text"]  # 线索问到了就一定有回话：改写不成就念原句
     memory_key = actor if channel == "public" else f"{actor}/{channel}"
     basis = data.get("本轮依据", {})
+    if intent in ("ask_hidden", "ask_hidden_late"):
+        fallback = knowledge.replay_reply(session, actor, "0")
     if not fallback and "找回放" in basis and not evidence and decision == "chat":
         fallback = knowledge.replay_reply(session, actor, basis["场次"])
     # Direct quotes and established biography can have a literal answer.
@@ -985,6 +991,11 @@ async def speak(
                     issue = f"这句要紧的话没说出来：{example['text']}。换个说法可以，但要留着“{must}”。"
             if not issue:
                 issue = grounding.conflict(actor, basis, line)
+            if not issue and intent in ("ask_hidden", "ask_hidden_late") and (
+                not re.search(r"试播|还有一场|另有一场|第[零0]天|开播前|正式开播以前", line)
+                or re.search(r"没试播|没(?:有)?(?:别的|其他|试播)|只有这三场|不让你看|你看不了", line)
+            ):
+                issue = "他问漏了哪场，要让他知道还有一次试播。"
             if not issue and actor in rules.RESIDENTS and session.stage()["act"] == "IV":
                 issue = stray_pen(line)
             if not issue and actor in ("寞寞", "提问箱") and session.stage()["act"] in ("IV", "V"):

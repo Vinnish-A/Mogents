@@ -70,15 +70,59 @@ def forwarded_key(session, req):
 
 
 OWNERS = {"小林": "868", "阿柚": "655", "汽水": "412"}
+TRIAL_EVENTS = ("ask_hidden", "ask_hidden_late")
+NUMBERED_ZERO = re.compile(r"第\s*[0零〇]\s*天")
+# 问的是不是还漏了一场。只追问某场里的笔、人物或时长，仍按原来的问题处理。
+MORE_RECORDINGS = re.compile(
+    r"(?:还有|有没有|有无|别的|其他|其它|另外|哪一?场).{0,7}"
+    r"(?:藏|没(?:有)?(?:公开|放出|挂出)|没[在上]列表).{0,6}(?:回放|录像|视频|直播|录播|vod|场)"
+    r"|(?:还有|有没有)(?:没有)?(?:别的|其他|其它|另外的|更早的|一场)(?:回放|录像|录播)"
+    r"|(?:列表|清单)(?:外|之外|以外).{0,8}(?:录像|回放|录播)"
+    r"|(?:还|又|偷偷)藏了?(?:哪|几|一|别的|其他).{0,3}(?:场|回放|录像)"
+    r"|(?:就|只有|只剩)这(?:三|3)场(?:了|吗|而已)|不止这(?:三|3)场吧"
+    r"|这(?:三|3)场(?:就|是)?全(?:了|部)"
+    r"|除了这(?:三|3)(?:场|天).{0,4}还(?:有|藏).{0,4}(?:场|回放|录像)",
+    re.I,
+)
+FIND_TRIAL = re.compile(
+    r"(?:有过?|有没有|看|找|翻|放|藏)(?:一场|过|那场)?试播(?:吗|没|呢|过|呀|啊|[?？。]|$)"
+    r"|试播(?:那场|的)?(?:回放|录像)?(?:还有|有没|能看|在哪|呢|还在|找不到|被藏|还能看)"
+    r"|(?:第[一1]天|正式开播|首播)(?:开播)?(?:之|以)?前.{0,8}(?:播过|开过播|直播过|试播过|录过)"
+)
 
 
-def resolve_replay(text, selected):
+def trial_request(text, selected, events):
+    event = next((key for key in TRIAL_EVENTS if key in events), None)
+    if not event:
+        return ""
+    q = re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
+    if re.search(r"不想看|不用找|别放出来|不要公开", q):
+        return ""
+    more = MORE_RECORDINGS.search(q)
+    if NUMBERED_ZERO.search(q) and not (more and re.search("除了|别的|另外|其他", q)):
+        return ""
+    # 档案号可能是问题的出处（“412 里说的试播还能看吗”），也可能就是他要找的那场。
+    day, _ = reference(q)
+    if (day in OWNERS.values() or any(name in q for name in OWNERS)) and not re.search(
+        r"除了|之外|试播|更早|以外|除去", q
+    ):
+        return ""
+    if not more and re.search(r"试播.{0,12}(?:笔|椅子|谁坐|时长|几分钟)", q):
+        return ""
+    if more or FIND_TRIAL.search(q) or selected in TRIAL_EVENTS:
+        return event
+    return ""
+
+
+def resolve_replay(text, selected, events=()):
     """Asking after one person by name means that person's day."""
-    if selected in ("ask_hidden", "ask_hidden_late") and re.search("还有|另外|别的|其他|其它|除此", text):
-        return selected
+    if hidden := trial_request(text, selected, events):
+        return hidden
+    if selected in TRIAL_EVENTS:
+        selected = "zero" if NUMBERED_ZERO.search(text) else ""
     day, _ = reference(text)
     if day == "0":
-        return "zero" if selected in ("ask_hidden", "ask_hidden_late") else selected
+        return selected
     # 在提问箱里只打场次也是在找那一场。日期、榜单等另有所问的句子不算。
     if day and re.fullmatch(
         r"(?:请问|想看|我想看|能看看|看看|找一下|想找|我想找)?第?"

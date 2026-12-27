@@ -489,11 +489,8 @@ async def handle(current, req, *, target="", task="", post_events):
         if result.get("choice") != CONVINCE:
             result = {}
     if box and not result.get("seen"):
-        selected = rec.resolve_replay(text, result.get("choice", ""))
-        if selected == "zero" and result.get("choice") != "zero":
-            result["choice"] = "zero"
-            current.draft = None
-        elif selected in timing.REPLAYS and (selected in events or stage["act"] == "I"):
+        selected = rec.resolve_replay(text, result.get("choice", ""), events)
+        if selected in rec.TRIAL_EVENTS or (selected in timing.REPLAYS and (selected in events or stage["act"] == "I")):
             result["choice"] = selected
             result.pop("failure", None)
             current.draft = None
@@ -501,6 +498,9 @@ async def handle(current, req, *, target="", task="", post_events):
             # 已公开的场次没有第二次 ask 事件，不再挂起，也不能错开试播。
             result["choice"] = ""
             result.pop("failure", None)
+            current.draft = None
+        elif result.get("choice") in rec.TRIAL_EVENTS:
+            result["choice"] = selected
             current.draft = None
     if result.get("failure"):
         return outcome(current, [], "unavailable", failure=result["failure"])
@@ -793,9 +793,9 @@ async def handle(current, req, *, target="", task="", post_events):
         return outcome(current, [], "warn")
     if event == "expose40":
         intent = event
-    if event in ("ask_hidden", "ask_hidden_late"):
+    if event in rec.TRIAL_EVENTS:
         intent = event
-        task = "正式开播前确实有过一次试播。你只给了问你的人看，没把那场挂回去。"
+        task = "他猜到了。用一句短话认下来。没问谁能看，就不解释。别提时长。"
     if event.startswith("ask_"):
         clue = s.script.tables.get("clues", {}).get(event[4:])
         if clue and not intent:

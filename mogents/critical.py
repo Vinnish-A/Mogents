@@ -173,6 +173,8 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
                 if recent_sound:
                     allowed |= {"sound", "startled"}
             add("box", allowed | {"zero"})
+            if "ask_hidden_late" in allowed:
+                options["ask_hidden_late"] = OPTIONS["box"]["ask_hidden"]
             info["上次追问"] = room.probe
             info["附加字段"] = PROMPTS["附加字段"]
         if channel == "public":

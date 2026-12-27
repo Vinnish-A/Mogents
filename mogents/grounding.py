@@ -114,10 +114,10 @@ def plan(session, actor, channel, text, evidence, decision):
             access = rules.replay_access(session, actor)[day]
             if access == "公开":
                 facts["已经公开"] = f"第{day}天的回放现在谁都能看。"
+            elif day in rules.replay_access(session, "player"):
+                facts["单独可见"] = "正式开播前还有一次试播。你只把这场给他看了。"
             else:
                 facts["仍在隐藏"] = f"第{day}天是你自己收起来的，公开列表里没有。"
-                if day in rules.replay_access(session, "player"):
-                    facts["单独可见"] = "他自己能看这场试播，其他人翻不到。"
     return facts
 
 
@@ -140,10 +140,10 @@ def conflict(actor, facts, line):
         r"解不了|没(?:有)?(?:法|办法)(?:解锁|找回|看到)|永远.{0,4}(?:找不到|看不了)|别(?:再)?问了|别(?:再)?找了", line
     ):
         return facts["找回放"]
-    if "仍在隐藏" in facts and re.search(
+    if ("仍在隐藏" in facts or "单独可见" in facts) and re.search(
         r"(?:大家|都|谁都|所有人|列表里).{0,4}(?:能看|看得见|翻得到)|(?:已经|现在|又)(?:重新)?公开了", line
     ):
-        return facts["仍在隐藏"]
+        return facts.get("单独可见") or facts["仍在隐藏"]
     if "已经公开" in facts:
         day, _ = reference(facts["已经公开"])
         subject = day

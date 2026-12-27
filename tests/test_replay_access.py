@@ -158,3 +158,73 @@ def test_host_and_residents_see_different_catalogs(room, monkeypatch):
         assert "第0天" not in data["回放列表"]
     facts = grounding.plan(r.session, "提问箱", "qbox", "还有没有藏起来的？", None, "ask_hidden_late")
     assert "已经公开" not in facts and "单独可见" in facts
+
+
+@pytest.mark.parametrize("question", [
+    # 两位试玩者实际投进提问箱的原句。
+    "还有没有没被公开的回放？第一天开播以前有试播吗？",
+    "还有没有被藏起来的回放？谁在最初的试播里留下了这支笔？",
+    "第一天开播以前有试播吗？", "你第一次正式开播之前，播过没？",
+    "412里说的试播那场还能看吗？", "刚才这三场就全了吗？",
+    "还有没放出来的那场直播吗", "不止这仨吧，你还藏了哪场？",
+    "除了这三天，还有哪场没放出来？", "还有没有被藏起来的回放？",
+    "列表之外难道就没别的录像了？",
+])
+@pytest.mark.parametrize("late", [False, True])
+def test_trial_phrasing_survives_missed_classification(room, archive, question, late):
+    r = before("ask_hidden_late") if late else archive
+    if not late:
+        for day in ("412", "655", "868"):
+            r.session.report(dict(type="ask_" + day, source="qbox", origin="test",
+                                  message_id=day, confidence=1))
+    room[1].chat.return_value = speech("还有一场试播，只给你看")
+    expected = "ask_hidden_late" if late else "ask_hidden"
+    out = send(r, question, "qbox", message_id="trial")
+    assert out["decision"] == expected and out["reply"]
+    assert "d0001" in out["stage"]["unlocked"] and "d0001" not in out["stage"]["public_replays"]
+    assert send(r, question, "qbox", message_id="trial") == out
+    assert r.session.state.counts[expected] == 1
+
+
+@pytest.mark.parametrize("question", [
+    "第0天还有回放吗", "第零天呢", "868那天还有没公开的录像吗",
+    "试播那天桌上那支旧笔，原来是谁的？", "试播的时长是多少",
+    "我不想看试播", "小林还有别的回放吗？",
+])
+def test_trial_is_not_just_a_keyword(room, archive, question):
+    r = before("ask_hidden_late")
+    critical.classify.return_value = {"choice":"ask_hidden_late"}
+    send(r, question, "qbox")
+    assert not r.session.state.values["day0"]
+
+
+def test_trial_is_not_queued_before_the_three_recordings(room, archive):
+    send(archive, "第一天开播以前有试播吗？", "qbox")
+    for day in ("412", "655", "868"):
+        archive.session.report(dict(type="ask_" + day, source="qbox", origin="test",
+                                    message_id=day, confidence=1))
+    archive.reconcile()
+    assert not archive.session.state.values["day0"]
+    send(archive, "第一天开播以前有试播吗？", "dm:27")
+    assert not archive.session.state.values["day0"]
+
+
+def test_trial_semantic_followup_and_no_lost_answer(room, archive):
+    r = before("ask_hidden_late")
+    critical.classify.return_value = {"choice":"ask_hidden_late"}
+    room[1].chat.return_value = speech("刚才那三场都在列表里。")
+    out = send(r, "往前翻就到头了？", "qbox")
+    assert out["decision"] == "ask_hidden_late"
+    assert "试播" in "".join(out["reply"]) and not out["silent"]
+    assert "d0001" in out["stage"]["unlocked"]
+
+
+def test_answer_about_the_trial_does_not_repeat_access(room, archive):
+    r = before("ask_hidden_late")
+    room[1].chat.side_effect = [
+        speech("有一场试播，你能看，给你看了，你那边能看到"),
+        speech("嗯，之前还试播过一回"),
+    ]
+    out = send(r, "第一天开播以前有试播吗？", "qbox")
+    assert out["reply"] == ["嗯，之前还试播过一回"]
+    assert r.session.state.counts["ask_hidden_late"] == 1
