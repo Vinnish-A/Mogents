@@ -608,10 +608,17 @@ class Room:
             stage["wavering"] = rules.wavering(self.session)
             stage["quiet_residents"] = [a for a in rules.RESIDENTS if timing.closed(self.session, a)]
         tables = self.session.script.tables
+        stage["controls_available"] = not self.session.state.out and any(
+            event["type"] == "controls" for event in stage["events"]
+        )
         if node in tables["scene_notes"]:
             stage["scene_note"] = tables["scene_notes"][node]
         if stage["act"] in ("II", "III", "IV"):
             stage["replay_durations"] = rules.replay_catalog(self.session)
+            stage["control_lines"] = tables["control_lines"]
+            stage["control_reactions"] = {
+                "3": tables["control_3"], "5": tables["control_5"], **tables["control_shared"]
+            }
         if node in ("called", "ready"):
             stage["hesitation"] = rules.hesitation(self.session, self.called)
         if node in tables["erase"]:
@@ -890,7 +897,7 @@ class Room:
         if not path.exists():
             return
         live = json.loads(path.read_text(encoding="utf-8"))
-        session = replay(script(), migrate.text_chat(live["story"]))
+        session = replay(script(), migrate.upgrade(live["story"]))
         meta = live["memory"]
         # 门外的时限仍按现实时间过。剧情时钟在服务不在的时间内不走。
         if meta["away_elapsed"] is not None:
@@ -903,7 +910,7 @@ class Room:
         meta = json.loads((store.root / f"memory-{slot}.json").read_text())
         if sha256(raw).hexdigest() != meta["digest"]:
             raise ValueError("memory mismatch")
-        session = replay(script(), migrate.text_chat(json.loads(raw, object_pairs_hook=unique)))
+        session = replay(script(), migrate.upgrade(json.loads(raw, object_pairs_hook=unique)))
         if "live_ns" not in meta:
             meta["live_ns"] = max(0, store.slot(slot).stat().st_mtime_ns - store.started - self.paused_ns)
         return self._restore(session, meta, loading=loading)

@@ -278,10 +278,10 @@ async def timer(sid: str, op: str, body: dict | None = None):
         if op == "screen":
             report(current, "away_screen", secrets.token_hex(10))
             return current.view()
-        if op == "shots":  # 截图截到第八级，她发疯
-            if current.session.stage()["act"] == "I":
+        if op in ("shots", "controls"):  # 网页分别计数，到第八次才报给剧情
+            if current.session.stage()["act"] not in ("II", "III", "IV"):
                 return current.view()
-            report(current, "shots", secrets.token_hex(10))
+            report(current, op, secrets.token_hex(10))
             return current.view()
         if op == "leave":
             return current.apply(dict(op=op))

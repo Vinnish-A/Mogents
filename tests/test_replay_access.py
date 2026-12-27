@@ -294,12 +294,50 @@ def test_previous_compare_dialogue_migrates_only_the_scripted_message(room):
     row = next(x for x in data["dialogue"] if x["line"]["text"] == "我这边她端着杯子，半天没放下")
     row["line"]["text"] = "我这边是这样的"
     data["decisions"]["records"][row["at"] - 1]["line"] = digest(row["line"])
-    restored = replay(session.script, migrate.text_chat(deepcopy(data)))
+    restored = replay(session.script, migrate.upgrade(deepcopy(data)))
     assert restored.export() == session.export()
     damaged = deepcopy(data)
     damaged["decisions"]["records"][row["at"] - 1]["line"] = ""
     with pytest.raises(ValueError, match="invalid dialogue record"):
-        migrate.text_chat(damaged)
+        migrate.upgrade(damaged)
     data["decisions"]["script"] = "unknown"
     with pytest.raises(ValueError, match="script mismatch"):
-        replay(session.script, migrate.text_chat(data))
+        replay(session.script, migrate.upgrade(data))
+
+
+@pytest.mark.parametrize("version", ["IMAGE_CHAT", "TEXT_CHAT"])
+def test_previous_compare_in_manual_and_live_saves(room, version):
+    from hashlib import sha256
+    from monet.schema import digest
+    from scripts.momo import migrate
+    from mogents.turns import stage_lines
+
+    sid = "compare-upgrade"
+    r = Room(sid)
+    prepare(r, "compare")
+    stage_lines(r, record=True)
+    expected = r.session.export()
+    r.save(1)
+    r.persist()
+    store = r.store
+    manual = store.slot(1)
+    live = store.root / "live.json"
+    meta = store.root / "memory-1.json"
+    for path in (manual, live):
+        data = json.loads(path.read_text())
+        story = data if path == manual else data["story"]
+        decisions = story["decisions"]
+        decisions["script"] = getattr(migrate, version)
+        if version == "IMAGE_CHAT":
+            row = next(x for x in story["dialogue"] if x["line"].get("example") == 2
+                       and x["line"]["channel"] == "dm:27")
+            row["line"]["text"] = "我这边是这样的"
+            decisions["records"][row["at"] - 1]["line"] = digest(row["line"])
+        store.write(path, data)
+    store.write(meta, dict(json.loads(meta.read_text()), digest=sha256(manual.read_bytes()).hexdigest()))
+    restored = Room(sid)
+    restored.resume()
+    assert restored.session.export() == expected
+    restored = Room(sid)
+    restored.restore(1)
+    assert restored.session.export() == expected
