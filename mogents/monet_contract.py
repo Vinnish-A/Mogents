@@ -823,7 +823,7 @@ class Room:
 
     def report(self, event, line):
         before = self.session.stage()
-        self.session.report(event, line)
+        accepted = self.session.report(event, line)
         if event and event["type"] in ("game_start", "game_end", "dark_done", "dark_lost"):
             self.playing_game = event["type"] == "game_start"
         self.reconcile()
@@ -835,6 +835,7 @@ class Room:
             if after["node"] == "request" and after["active"] and self.order_wait is None:
                 self.order_wait = self.beat_elapsed()
             self.ticket = secrets.token_hex(12)
+        return accepted
 
     def snapshot(self):
         return dict(

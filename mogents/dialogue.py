@@ -616,6 +616,17 @@ def prepare(
         动作决定=action,
         此刻=task,
     )
+    if channel.startswith("dm:"):
+        # 只有这个私聊窗口里的话才算直接对话。公屏按署名分开，不能把别人的话记在玩家头上。
+        data["对话"] = [x for x in shared if x["频道"] == channel]
+        # “刚才”不把上一幕点的动作也算进来。跨幕的提醒仍单独附上触发它的原话。
+        entries = (c["at"] for c in session.checkpoints if session.script.beats[c["node"]].act == data["幕"])
+        start = next(entries, len(session.records))
+        data["玩家刚才在公屏说过的话"] = [
+            hide_solution(row["line"]["text"], *codes) for row in session.dialogue
+            if row["at"] > start and row["line"]["channel"] == "public" and not row["line"].get("actor")
+        ][-12:]
+        system += "\n你在跟玩家私聊。他问自己说过什么，就看他在这儿和公屏上写过的话。要是他在追问你为什么拦他，挑当时那一句说就够了。没见过就说没见过。别把旁人的话算到他头上，也别猜匿名帖是谁写的。"
     if doing:
         data["收到消息时你在做什么"] = doing
     if actor in rules.RESIDENTS:
@@ -652,6 +663,8 @@ def prepare(
     )
     data["判定"] = meaning.get(decision, data["判定"])
     data.update(rules.speech_context(session, actor, channel))
+    if "你来提醒他的缘由" in data:
+        data["你来提醒他的缘由"] = hide_solution(data["你来提醒他的缘由"], *codes)
     if node == "negotiate" and channel == "dm:" + actor and actor not in session.state.bound and (
         want := session.script.tables["wish"].get(actor)
     ):
@@ -832,7 +845,7 @@ async def review(data, line, timeout):
     # No draft, player memory, client feed, or other speakers' private channels.
     material = {k: data[k] for k in (
         "玩家刚说的", "人物底细", "收到消息时你在做什么",
-        "你和小满", "谁能截图", "你存的图", "小满在公屏打过的字", "小满自己留着的截图",
+        "玩家刚才在公屏说过的话", "你来提醒他的缘由", "你和小满", "谁能截图", "你存的图", "小满在公屏打过的字", "小满自己留着的截图",
         "角色", "频道", "那个游客", "你管理的回放", "回放列表", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
         "原话是谁说的", "证据含义", "聊天方式", "要表达的意思", "此刻", "掉笔那会儿", "今晚的事", "原文引用",
         "你心里过不去的", "今晚人人看见的", "椅子空着那几分钟你的画面", "今晚的实话",

@@ -305,7 +305,7 @@ def test_previous_compare_dialogue_migrates_only_the_scripted_message(room):
         replay(session.script, migrate.upgrade(data))
 
 
-@pytest.mark.parametrize("version", ["IMAGE_CHAT", "TEXT_CHAT", "CONTROLS", "DESK_SLAM"])
+@pytest.mark.parametrize("version", ["IMAGE_CHAT", "TEXT_CHAT", "CONTROLS", "DESK_SLAM", "XIAOMAN"])
 def test_previous_compare_in_manual_and_live_saves(room, version):
     from hashlib import sha256
     from monet.schema import digest
@@ -341,3 +341,20 @@ def test_previous_compare_in_manual_and_live_saves(room, version):
     restored = Room(sid)
     restored.restore(1)
     assert restored.session.export() == expected
+
+
+def test_old_unprompted_warning_removed_without_losing_later_messages(room):
+    from monet import replay
+    from scripts.momo import migrate
+
+    r = Room("old-night")
+    prepare(r, "visitor_return")
+    s = r.session
+    s.apply(None, dict(actor="夜航", channel="dm:夜航", example=0, text="少在公屏问这些"))
+    s.apply(None, dict(channel="dm:夜航", text="我说什么了？"))
+    s.apply(None, dict(actor="夜航", channel="dm:夜航", text="少在公屏问这些"))
+    old = s.export()
+    old["decisions"]["script"] = migrate.XIAOMAN
+    restored = replay(s.script, migrate.upgrade(old))
+    assert [x["line"]["text"] for x in restored.dialogue] == ["我说什么了？", "少在公屏问这些"]
+    assert len(restored.records) == len(s.records) - 1

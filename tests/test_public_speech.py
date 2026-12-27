@@ -210,3 +210,45 @@ def test_momo_and_xiaoman_remember_the_same_joke_differently(room):
     assert "偷笑" in data["你和小满"] and "你存的图" not in data
     data = dialogue.prepare_peer(game, "小满", "寞寞", "这回做了多久呀")["data"]
     assert "你存的图" in data and "你和小满" not in data
+
+
+def test_returning_visitor_does_not_message_a_silent_player(room):
+    from mogents.turns import stage_lines
+
+    game = Room("quiet")
+    game.session.apply(None, dict(channel="public", text="比心"))
+    prepare(game, "visitor_return")
+    assert all(x["channel"] == "public" for x in stage_lines(game, record=True))
+    game.session.apply(None, dict(actor="芝士焗饭", channel="public", text="求你了主播，再来一次吧"))
+    game.session.apply(None, dict(channel="public", text="今天几点下播"))
+    game.session.apply(None, dict(channel="dm:27", text="你那边也这样？"))
+    data = dialogue.prepare(game, "夜航", "dm:夜航", message="我问什么了")["data"]
+    assert not data["对话"] and "你来提醒他的缘由" not in data
+    assert data["玩家刚才在公屏说过的话"] == ["今天几点下播"]
+    assert all("求你" not in text for text in data["玩家刚才在公屏说过的话"])
+    assert any(x["发言人"] == "芝士焗饭" and "求你" in x["内容"] for x in data["旁听记录"])
+    assert "你那边也这样" not in json.dumps(data, ensure_ascii=False)
+
+
+def test_night_warning_follows_the_players_own_line(room, monkeypatch):
+    from unittest.mock import AsyncMock
+    from mogents import critical
+    from .test_critical import send
+
+    for node, choice, text in (
+        ("visitor", "urge_leave", "你快把网页关了，快走"),
+        ("visitor_return", "visitor_alarm", "刚才是主播在敲他家的门吗"),
+    ):
+        game = Room(node)
+        prepare(game, node)
+        monkeypatch.setattr(critical, "decide", AsyncMock(return_value={"choice": choice}))
+        room[1].chat.return_value = speech("别在公屏说这个")
+        out = send(game, text, message_id="once")
+        assert out["extra_lines"] == [
+            dict(channel="dm:夜航", speaker="夜航", text="别在公屏说这个", delay_ms=4800)
+        ]
+        assert send(game, text, message_id="once") == out
+        data = dialogue.prepare(game, "夜航", "dm:夜航", message="我问什么了")["data"]
+        assert data["你来提醒他的缘由"] == text
+        assert [x["内容"] for x in data["对话"]] == ["别在公屏说这个"]
+        assert "你来提醒他的缘由" not in dialogue.prepare(game, "27", "dm:27", message="在吗")["data"]

@@ -62,8 +62,7 @@ def report(current, event_type, message_id, line=None, **proof):
             confidence=1.0,
             **proof,
         )
-    current.report(event, line)
-    return bool(event)
+    return current.report(event, line) and bool(event)
 
 
 def action_plan(req, act, selected):
@@ -307,7 +306,7 @@ async def about_the_sound(current, req, selected, line, text, understood, answer
 
 
 # 一句玩笑里带着这些，剧情先走
-PLOT = ("plan", "leak27", "urge_leave", "probe", "anger", "propose_signal")
+PLOT = ("plan", "leak27", "urge_leave", "visitor_alarm", "probe", "anger", "propose_signal")
 MILD = ("ask_sound", "farewell", "exam", "finals", "visiting")
 
 
@@ -715,8 +714,9 @@ async def handle(current, req, *, target="", task="", post_events):
         event = selected = wait_kind = waiting = ""
         proof = {}
         understood = critical.understanding(s, text, "")
+    accepted = False
     if line:
-        report(current, event, req.message_id, line, **proof)
+        accepted = report(current, event, req.message_id, line, **proof)
         if private and not adopted and event and selected.startswith("qa:") and req.forwarded_qbox is None:
             for cited in result.get("citations", []):
                 if cited == selected:
@@ -988,6 +988,18 @@ async def handle(current, req, *, target="", task="", post_events):
                 departures=rules.departures(s, current.called),
             )
     extra = []
+    if accepted and channel == "public" and event in rules.NIGHT_WARNINGS and sum(
+        s.state.counts.get(k, 0) for k in rules.NIGHT_WARNINGS
+    ) == 1:
+        # 这是他主动发的私聊。玩家没有在这个窗口说过那句话。
+        current.draft = None
+        warning = await d.speak(
+            current, "夜航", "dm:夜航", message="", intent=event,
+            task=rules.NIGHT_WARNINGS[event], name=req.player_name,
+        )
+        if warning["line"]:
+            extra.append(dict(channel="dm:夜航", speaker="夜航", text=warning["line"], delay_ms=4800))
+        return outcome(current, [], event, silent=True, extra_lines=extra)
     if private and intent == "warn":
         task = (
             "他劝你别开门，或者说门外那个是假的。你明明看见主播还在椅子上坐着，想不通他为什么这么说。你还犹豫着要不要开门。"
