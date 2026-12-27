@@ -15,7 +15,8 @@ from pathlib import Path
 from random import Random
 
 from monet import Session, Store, replay, check, context, jump, load, ring, validate_line
-from scripts.momo import knowledge, rules, timing
+from monet.schema import unique
+from scripts.momo import knowledge, migrate, rules, timing
 from scripts.momo.rules import world
 
 __all__ = [
@@ -889,7 +890,7 @@ class Room:
         if not path.exists():
             return
         live = json.loads(path.read_text(encoding="utf-8"))
-        session = replay(script(), live["story"])
+        session = replay(script(), migrate.text_chat(live["story"]))
         meta = live["memory"]
         # 门外的时限仍按现实时间过。剧情时钟在服务不在的时间内不走。
         if meta["away_elapsed"] is not None:
@@ -898,10 +899,11 @@ class Room:
 
     def restore(self, slot, *, loading=False):
         store = self.store
-        session = store.load(slot, script())
+        raw = store.slot(slot).read_bytes()
         meta = json.loads((store.root / f"memory-{slot}.json").read_text())
-        if sha256(store.slot(slot).read_bytes()).hexdigest() != meta["digest"]:
+        if sha256(raw).hexdigest() != meta["digest"]:
             raise ValueError("memory mismatch")
+        session = replay(script(), migrate.text_chat(json.loads(raw, object_pairs_hook=unique)))
         if "live_ns" not in meta:
             meta["live_ns"] = max(0, store.slot(slot).stat().st_mtime_ns - store.started - self.paused_ns)
         return self._restore(session, meta, loading=loading)

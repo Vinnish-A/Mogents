@@ -287,7 +287,7 @@ def test_public_question_penalty_and_evidence_survive_cooldown(room, monkeypatch
     monkeypatch.setattr(
         critical,
         "classify",
-        AsyncMock(return_value=dict(choice="calendar", names=["小满"], attack=True)),
+        AsyncMock(return_value=dict(choice="calendar", about={"小满":"小满"}, attack=True)),
     )
     out = send(r, "小满考了几年？你骗谁呢？", "qbox")
     assert out["qbox_closed"]
@@ -525,7 +525,7 @@ def test_her_public_admission_counts_like_the_box(room, monkeypatch):
     asyncio.run(dialogue.speak(r, "寞寞", "public", message="寞寞，你手里那支笔是谁的"))
     assert "old_pen" in r.session.state.qa
     text = "她自己认了笔不是她的，你愿不愿意帮我"
-    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="appeal_27")))
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="appeal_27", citations=["qa:old_pen"])))
     assert send(r, text, "dm:27")["decision"] == "old_pen_27"
     facts = dialogue.prepare(r, "27", "dm:27", message="你也看到了？")["data"]["本轮依据"]
     assert facts["你已核实"]["old_pen"] == {"发言人": "寞寞", "出处": "公屏", "原话": "不是我的呀"}
@@ -551,7 +551,7 @@ def test_proofs_and_a_plan_in_one_breath_all_count(room, monkeypatch):
     for asked, line in (("寞寞，你手里那支笔是谁的", "不是我的呀"), ("寞寞，你那边有门吗", "门是有的，不过你找不到")):
         monkeypatch.setattr(dialogue, "ask", AsyncMock(return_value=dict(line=line, react="none", memory="")))
         send(r, asked)
-    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="pact", word="救我", instruction="你就断网", action="exit", confidence="high")))
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="pact", citations=["qa:old_pen","qa:inside"], word="救我", instruction="你就断网", action="exit", confidence="high")))
     send(r, "她认了笔不是她的，也认了她那边有门。我自己进去，我在公屏发救我，你就断网，行吗", "dm:芝士焗饭")
     c = r.session.state.counts
     assert c.get("old_pen_芝士焗饭") and c.get("inside_芝士焗饭")
@@ -618,7 +618,7 @@ def test_a_question_about_someone_else_blames_nobody(room, monkeypatch):
     r = Room("blamed")
     prepare(r, "negotiate")
     turns.report(r, "dark_done", "g1")
-    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="none", names=["小满"])))
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value=dict(choice="none", about={"小满":"考研的那位"})))
     send(r, "第一天坐在这把椅子上的人是谁", "qbox")
     assert not r.session.state.counts.get("asked_小满")
     send(r, "考研的那位还好吗", "qbox")

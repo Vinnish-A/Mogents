@@ -108,7 +108,7 @@ def plan(session, actor, channel, text, evidence, decision):
     if channel in ("qbox", "public"):
         if decision in timing.REPLAYS:
             day = decision[4:]
-        elif decision in ("ask_hidden", "ask_hidden_late"):
+        elif decision in timing.TRIAL_EVENTS:
             day = "0"
         if actor in ("提问箱", "寞寞") and day in rules.REPLAY_DAYS:
             access = rules.replay_access(session, actor)[day]
@@ -185,10 +185,6 @@ def conflict(actor, facts, line):
         return "那场回放现在就翻得到，是否亲历是另一回事。"
     if facts.get("主播公屏原话") and re.search("只说了|只发了|就说了句|只打了", line):
         return "按主播公屏原话回应，不能凭局部记录断言她只说过一句话。"
-    if "截图" in facts and re.search(
-        r"我.{0,5}(?:发|传|截).{0,4}(?:图|张)|截图.{0,4}发给你", line
-    ):
-        return facts["截图"]
     if "约定" in facts:
         if "分工" in facts and re.search(
             r"你(?:一旦|先|就|要是|如果)?(?:退了以后|退网后|断了网|断网以后|拔了网线)",
@@ -213,12 +209,14 @@ def conflict(actor, facts, line):
 
 
 def needs_review(data, line):
+    if "聊天方式" in data and any(word in line for word in ("图", "照片", "截屏", "附件")):
+        return True
     facts = data.get("本轮依据", {})
     if "本人状态" in data and not data.get("新消息"):
         return True  # 主动开口时，草稿也可能把事情记反
     if PROSPECT.search(data.get("新消息", "")) and "本人状态" in data:
         return True
-    if facts.keys() - {"你已核实", "还笔", "截图"} or data.get("证据原文"):
+    if facts.keys() - {"你已核实", "还笔"} or data.get("证据原文"):
         return True
     return any(p.search(line) for p in (PEN, PACT, CLAIM, DAY)) or (
         "还笔" in facts and "笔" in line

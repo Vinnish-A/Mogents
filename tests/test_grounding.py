@@ -258,9 +258,11 @@ def test_do_not_reverse_signal_roles_or_invent_an_attachment(room):
     assert send(r, "你是怕我进不去，还是怕自己退网后跟小林一样？", "dm:小满")[
         "reply"
     ] == ["我怕我一退就回不来了。"]
+    dialogue.review.side_effect = ["私聊里发不了截图。", ""]
     assert send(r, "你那边的杯子呢，能给我证据吗？", "dm:27")["reply"] == [
         "我这边只有杯子。"
     ]
+    assert dialogue.review.await_args_list[0].args[0]["聊天方式"]
 
 
 @pytest.mark.parametrize(
@@ -353,12 +355,16 @@ def test_exact_recording_quote_counts_even_if_misread():
         assert recognition.resolve_clip(session, "27", "868那场他说明天开始不来了", selected) == "868:chat"
 
 
-def test_named_person_decides_which_replay():
-    from mogents.recognition import resolve_replay
-
-    assert resolve_replay("阿柚的回放在哪？", "ask_412") == "ask_655"
-    assert resolve_replay("阿柚和小林是同一天吗", "ask_412") == "ask_412"
-    assert resolve_replay("阿柚是谁", "chat") == "chat"
+def test_no_replay_word_can_override_the_agent(room, monkeypatch):
+    from unittest.mock import AsyncMock
+    from mogents import critical
+    r = before("ask_868")
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value={"choice":"none"}))
+    send(r, "阿柚的回放在哪？", "qbox")
+    assert not r.session.state.values["v655"]
+    critical.classify.return_value = {"choice":"ask_655"}
+    send(r, "就是她走的那晚呀", "qbox")
+    assert r.session.state.values["v655"] and not r.session.state.values["v412"]
 
 
 def test_counted_evidence_is_never_met_with_silence(room):

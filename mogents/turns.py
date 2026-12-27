@@ -351,7 +351,6 @@ WAY_IN = re.compile(
 )
 CLOSED_DOOR = re.compile("(?:别|不要|不准|千万)[^，。！？?]{0,4}(?:开门|出门|出去|去看)|门外|敲门")
 WHEN = re.compile("怎么.{0,8}(?:知道|通知|告诉|联系|说|约)|什么时候|啥时候|几时|何时|信号|暗号|口令|说一声|喊一声")
-EXPOSES = re.compile("27[^。！？!?]{0,12}(?:私聊|私下|小林|868|查|截图|截到|画面不|画面跟|画面和|喝水|告诉我|跟我说|对过|回放)|(?:私聊|私下|截图|小林)[^。！？!?]{0,8}27")
 EVIDENCE_REPLY = (
     "你现在知道了这件事。想想他为什么特地告诉你，它和你原先相信的事合不合得上。"
     "只说你此刻愿意让他知道的。"
@@ -488,20 +487,6 @@ async def handle(current, req, *, target="", task="", post_events):
         result = await critical.decide(current, actor, channel, box_said, events)
         if result.get("choice") != CONVINCE:
             result = {}
-    if box and not result.get("seen"):
-        selected = rec.resolve_replay(text, result.get("choice", ""), events)
-        if selected in rec.TRIAL_EVENTS or (selected in timing.REPLAYS and (selected in events or stage["act"] == "I")):
-            result["choice"] = selected
-            result.pop("failure", None)
-            current.draft = None
-        elif selected in timing.REPLAYS and selected[4:] in rules.replay_catalog(s):
-            # 已公开的场次没有第二次 ask 事件，不再挂起，也不能错开试播。
-            result["choice"] = ""
-            result.pop("failure", None)
-            current.draft = None
-        elif result.get("choice") in rec.TRIAL_EVENTS:
-            result["choice"] = selected
-            current.draft = None
     if result.get("failure"):
         return outcome(current, [], "unavailable", failure=result["failure"])
     selected = result.get("choice", "")
@@ -695,23 +680,25 @@ async def handle(current, req, *, target="", task="", post_events):
     if private and stage["act"] == "IV" and not adopted and req.forwarded_qbox is None and not intent and (
         proposal in ("", "keep", None) or proposal != "cancel" and "bind_" + actor not in stage["choices"]
     ) and wait_kind in ("", "appeal", "pact") and event in ("", "told_pen_" + actor):
-        if found := rec.on_the_box(s, actor, text, events):
-            event, proof = rec.evidence(s, req, events, found)
-            selected = found
-            if wait_kind == "pact":  # 约定也在这句里：证据够了，他随后自己答应
+        # 一句话里既能转述证据，也能谈约定。只核对这个人被明确告知的原话。
+        for cited in result.get("citations", []):
+            found, record = rec.evidence(s, req, events, cited)
+            if not found:
+                continue
+            event, proof, selected = found, record, cited
+            if wait_kind == "pact":
                 deferred.keep(current, actor, "pact", waiting, req.message_id)
-            wait_kind = waiting = proposal = ""  # 证据和求他帮忙写在一句里，先认证据
+            wait_kind = waiting = proposal = ""
+            break
     callouts = []
     if stage["act"] == "IV" and not ordered:
         if channel in ("qbox", "public"):
             for who in result.get("names", []):
-                if box and not rec.ABOUT[who].search(text):
-                    continue
                 if channel == "public":
                     callouts.append(who)
                     if who == "27" and result.get("comfort"):
                         current.comforted27 = True
-                if who == "27" and not box and not EXPOSES.search(text):
+                if who == "27" and not box and not result.get("exposed27"):
                     continue  # 喊他一声不算把他抖出去
                 report(current, ("asked_" if box else "name_") + who, req.message_id)
         if private and (event == "callout_夜航" or result.get("callout")):
@@ -730,11 +717,14 @@ async def handle(current, req, *, target="", task="", post_events):
         understood = critical.understanding(s, text, "")
     if line:
         report(current, event, req.message_id, line, **proof)
-        if event == "old_pen_" + actor and req.forwarded_qbox is None:  # 笔和门写在一句里，两样都算
-            more = [e["type"] for e in s.stage()["events"] if e["source"] in ("player", channel)]
-            if rec.on_the_box(s, actor, text, more) == "qa:inside":
-                door, seen = rec.evidence(s, req, more, "qa:inside")
-                report(current, door, req.message_id, line, **seen)
+        if private and not adopted and event and selected.startswith("qa:") and req.forwarded_qbox is None:
+            for cited in result.get("citations", []):
+                if cited == selected:
+                    continue
+                more = [e["type"] for e in s.stage()["events"] if e["source"] == channel]
+                extra_event, record = rec.evidence(s, req, more, cited)
+                if extra_event:
+                    report(current, extra_event, req.message_id, **record)
         if joke["who"] in rules.RESIDENTS:  # 只阴阳某个常驻：跟她无关，那个人自己记着
             report(current, "sarcasm_" + joke["who"], req.message_id)
         if event == "plan" and "plan_x" in events:
@@ -793,7 +783,7 @@ async def handle(current, req, *, target="", task="", post_events):
         return outcome(current, [], "warn")
     if event == "expose40":
         intent = event
-    if event in rec.TRIAL_EVENTS:
+    if event in timing.TRIAL_EVENTS:
         intent = event
         task = "他猜到了。用一句短话认下来。没问谁能看，就不解释。别提时长。"
     if event.startswith("ask_"):

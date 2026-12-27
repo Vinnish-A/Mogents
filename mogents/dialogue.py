@@ -252,11 +252,11 @@ def context_issue(line, evidence, intent, pending_throw=False):
         line,
     ):
         return "你没碰过那支笔，寞寞说那支笔也不是她的。"
-    if intent in ("ask_hidden", "ask_hidden_late") and len(re.findall(
+    if intent in timing.TRIAL_EVENTS and len(re.findall(
         r"你(?:那边|自己)?(?:能看|看得到|看得见)|给你看|你能翻到", line
     )) > 1:
         return "同一个意思说了好几遍。只留一句就行。"
-    if intent in ("ask_hidden", "ask_hidden_late") and re.search(
+    if intent in timing.TRIAL_EVENTS and re.search(
         "阿柚|小林|橘子汽水|芝士|小满|夜航|我讲|我说|我当时|比这次", line
     ):
         return "只告诉他有一场试播，不补充谁来过或离开过。"
@@ -833,7 +833,7 @@ async def review(data, line, timeout):
     material = {k: data[k] for k in (
         "玩家刚说的", "人物底细", "收到消息时你在做什么",
         "角色", "频道", "那个游客", "你管理的回放", "回放列表", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
-        "原话是谁说的", "证据含义", "要表达的意思", "此刻", "掉笔那会儿", "今晚的事", "原文引用",
+        "原话是谁说的", "证据含义", "聊天方式", "要表达的意思", "此刻", "掉笔那会儿", "今晚的事", "原文引用",
         "你心里过不去的", "今晚人人看见的", "椅子空着那几分钟你的画面", "今晚的实话",
         "你在回放底下留过的评论", "小林走的那晚", "你号上那句话", "旧笔的事", "身份", "你今晚主动做过的事", "你想办成的事",
     ) if k in data}
@@ -884,7 +884,7 @@ async def speak(
         fallback = fallback or example["text"]  # 线索问到了就一定有回话：改写不成就念原句
     memory_key = actor if channel == "public" else f"{actor}/{channel}"
     basis = data.get("本轮依据", {})
-    if intent in ("ask_hidden", "ask_hidden_late"):
+    if intent in timing.TRIAL_EVENTS:
         fallback = knowledge.replay_reply(session, actor, "0")
     if not fallback and "找回放" in basis and not evidence and decision == "chat":
         fallback = knowledge.replay_reply(session, actor, basis["场次"])
@@ -908,7 +908,7 @@ async def speak(
         and not example
         and not reference
         and not evidence
-        and not (basis.keys() - {"你已核实", "还笔", "截图"})
+        and not (basis.keys() - {"你已核实", "还笔"})
     ):
         current.draft = None
         draft = dict(draft["out"], action=action)
@@ -991,7 +991,7 @@ async def speak(
                     issue = f"这句要紧的话没说出来：{example['text']}。换个说法可以，但要留着“{must}”。"
             if not issue:
                 issue = grounding.conflict(actor, basis, line)
-            if not issue and intent in ("ask_hidden", "ask_hidden_late") and (
+            if not issue and intent in timing.TRIAL_EVENTS and (
                 not re.search(r"试播|还有一场|另有一场|第[零0]天|开播前|正式开播以前", line)
                 or re.search(r"没试播|没(?:有)?(?:别的|其他|试播)|只有这三场|不让你看|你看不了", line)
             ):

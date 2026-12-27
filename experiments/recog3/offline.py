@@ -9,10 +9,10 @@ GROUPS = {
     "finals": "我在准备期末考试|我来准备期末考试|期末周|我在准备期未考试",
     "exam": "我明天考研|我在准备考研|我准备考研|我是来考研的，你们呢？",
     "visiting": "我路过|就来看看",
-    "ask_868": "小林是哪天走的？|小林是哪天走的|868天那场回放跑哪去了？",
-    "ask_412": "橘子汽水是哪天走的|橘子汽水是哪天走的？",
-    "ask_655": "阿柚的回放在哪？",
-    "ask_hidden": "还有没有被藏起来的回放？",
+    "ask_868": "868 被隐藏了吗|868被隐藏了吗|小林是哪天走的？|小林是哪天走的|868天那场回放跑哪去了？",
+    "ask_412": "第412天呢？|橘子汽水是哪天走的|橘子汽水是哪天走的？",
+    "ask_655": "第655天的回放在哪？|阿柚的回放在哪？",
+    "ask_hidden": "第一天开播以前有试播吗？|还有没有被藏起来的回放？",
     "old_pen": "这支笔还能写字吗|那支旧笔原来是谁的？|那支旧笔是谁的？|试播那天桌上那支旧笔，原来是谁的？",
     "inside": "我拿到笔能进去吗？",
     "alone": "一个人能送走她吗？",
@@ -115,8 +115,6 @@ async def classify(data, **_):
     label = ANSWERS.get(text, "none")
     if isinstance(label, dict):
         return label
-    if label == "ask_hidden" and "ask_hidden_late" in options:
-        label = "ask_hidden_late"
     if label == "gesture" and "stretch" in options:
         label = "stretch"
     if text in WORDS and "pact" in options:

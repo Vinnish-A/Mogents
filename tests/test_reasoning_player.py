@@ -165,18 +165,17 @@ def test_a_lapsed_agreement_is_said_out_loud(monkeypatch):
     assert [x["text"] for x in r.followups] == said
 
 
-def test_residents_look_up_what_the_box_already_said():
-    from types import SimpleNamespace
-    from mogents.recognition import on_the_box
-
-    def look(text, qa=("old_pen", "inside"), done=()):
-        state = SimpleNamespace(qa=dict.fromkeys(qa, "x"), counts=dict.fromkeys(done, 1))
-        events = [k + "_27" for k in ("old_pen", "inside") if k + "_27" not in done]
-        return on_the_box(SimpleNamespace(state=state), "27", text, events)
-
-    assert look("那件旧东西会不会就是那支笔") == "qa:old_pen"
-    assert look("我进去送？我连门在哪都不知道", done=("old_pen_27",)) == "qa:inside"
-    assert look("笔怎么送到她跟前", qa=("inside",)) == "qa:inside"
-    assert look("那支笔呢", qa=()) == ""
-    assert look("芝士那边有人敲门", done=("old_pen_27",)) == ""
-    assert look("今晚吃什么") == ""
+def test_residents_only_check_the_sources_they_recognized(room, monkeypatch):
+    from unittest.mock import AsyncMock
+    from mogents import critical
+    r = before("old_pen_27")
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value={"choice":"none"}))
+    for text in ("芝士那边有人敲门", "我买了支新笔", "我进去送？我连门在哪都不知道"):
+        send(r, text, "dm:27")
+    assert not r.session.state.counts.get("old_pen_27")
+    assert not r.session.state.counts.get("inside_27")
+    critical.classify.return_value = {"choice":"none", "citations":["qa:old_pen","qa:inside","qa:fake"]}
+    text = "她前头亲口认的那两件事，你都翻过了吧"
+    send(r, text, "dm:27")
+    assert r.session.state.counts["old_pen_27"] == r.session.state.counts["inside_27"] == 1
+    assert sum(x["line"]["text"] == text for x in r.session.dialogue) == 1

@@ -85,10 +85,14 @@ async def classify(data, *, room=None, speaker="", timeout=10):
     if room is not None:
         options = data["选项"]
         channel = data["频道"]
-        if speaker in rules.RESIDENTS or grounding.requires_plan(channel, data["玩家的话"]):
+        if channel == "qbox":
+            # 提问箱先读匿名问题。回放、证据和额度落账以后才按新状态拟答。
+            card = context(room.session, speaker, channel, history_limit=0)["card"]
+            return await dialogue.ask("\n".join((card, PROMPTS["读提问"], system)), data, timeout=14)
+        if "27的私事" in data or speaker in rules.RESIDENTS or grounding.requires_plan(channel, data["玩家的话"]):
             # A fact-bearing turn must be decided before any prose is drafted.
             return await dialogue.ask(system, data, timeout=14)
-        weighty = channel in ("tablemate", "qbox")
+        weighty = channel == "tablemate"
         return await dialogue.understand(
             room, speaker, channel, data["玩家的话"], system, data,
             [h for k, h in HINTS.items() if k in options], "low" if weighty else None,
@@ -122,12 +126,7 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
     s = room.session
     stage = s.stage()
     node = stage["node"]
-    direct = ""
-    if channel == "qbox" and stage["act"] != "I":
-        # 当面点破身份已有固定后果，不要让同一轮生成的否认盖过它。
-        direct = re.sub(r"[，,。！？!?、~～…\s]", "", unicodedata.normalize("NFKC", text))
-        if re.fullmatch(r"(?:主播|寞寞)?你(?:难道|真的|其实|该不会|不就|就|到底)?(?:是不是|是|就是)(?:那个|个)?笔仙[吗么吧啊呀呢嘛]*", direct):
-            return {"seen": True}
+    replays = {}
     options = {}
     info = {}
 
@@ -161,20 +160,19 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
         if channel == "tablemate":
             add("early")
         if channel == "qbox":
-            allowed = (
-                set(events)
-                | set(context(s, actor, channel, 0)["intents"])
-                | set(timing.QUESTIONS)
-            )
-            if stage["act"] == "I":
-                allowed.update(timing.REPLAYS)
+            replays = timing.box_replays(s)
+            allowed = (set(events) - set(timing.TRIAL_EVENTS)) | set(replays)
+            allowed.update(context(s, actor, channel, 0)["intents"])
+            allowed.update(timing.QUESTIONS)
             if heard:
                 allowed.add("last_sound")
                 if recent_sound:
                     allowed |= {"sound", "startled"}
-            add("box", allowed | {"zero"})
-            if "ask_hidden_late" in allowed:
-                options["ask_hidden_late"] = OPTIONS["box"]["ask_hidden"]
+            add("box", allowed | {"zero", "listed"})
+            info["你管理的回放"] = rules.replay_access(s, actor)
+            info["本幕"] = stage["act"]
+            if quotes := knowledge.earlier_broadcasts(s):
+                info["哪天的弹幕提到了哪次直播"] = quotes
             info["上次追问"] = room.probe
             info["附加字段"] = PROMPTS["附加字段"]
         if channel == "public":
@@ -225,9 +223,15 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
                 if lookups:
                     options.update(lookups)
                     info["提问箱核对"] = PROMPTS["lookup"]
+                    info["你能核对的原话"] = {k: s.state.qa[k[3:]] for k in lookups}
                 info["私聊附加字段"] = PROMPTS["私聊附加字段"]
         if channel in ("public", "qbox") and stage["act"] == "IV":
-            info["附加人物"] = True
+            if channel == "qbox":
+                info["打听谁"] = PROMPTS["打听谁"]
+            else:
+                info["附加人物"] = True
+                if "name_27" in events:
+                    info["27的私事"] = PROMPTS["27的私事"]
         info["常驻"] = list(rules.RESIDENTS)
     if channel in ("public", "qbox") and not paid and stage["act"] == "I":
         if channel == "public":
@@ -240,7 +244,7 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
         {k: x["line"][k] for k in ("actor", "text") if k in x["line"]}
         for x in s.dialogue
         if x["line"]["channel"] == channel
-    ][-3:]
+    ][-6 if channel == "qbox" else -3:]
     if actor == "27" and "honest" in options:
         info["核对背景"] = PROMPTS["核对背景"]
     prompts = [
@@ -255,9 +259,9 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
         当前场景=node,
         # 演出回执之前这些话里有的还没发，不能提前拿来判断玩家在回应谁。
         本轮提问=[] if paid or stage["active"] else prompts,
-        最近对话=[] if paid else history,
         **info,
         选项=options,
+        最近对话=[] if paid else history,
         玩家的话=text,
     )
     if not paid and channel == "public" and actor == "寞寞" and stage["act"] in ("I", "II", "III"):
@@ -290,18 +294,13 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
         dialogue.log.warning(
             "classification unavailable node=%s error=%s %s", node, type(exc).__name__, exc
         )
-        if grounding.requires_plan(channel, text):
+        if channel == "qbox" or grounding.requires_plan(channel, text):
             return {"failure": type(exc).__name__}
         plain = unheard(text) if stay else "signal" if signal else ""
         if channel == "tablemate" and unheard(text) == "refuse":
             plain = "refuse"
         return {"choice": plain}
-    if direct and re.fullmatch(
-        r"(?:主播|寞寞)?(?:你知道|请问|你能告诉我)?(?:笔仙是(?:什么|啥)(?:意思|东西)?|(?:什么|啥)是笔仙)(?:吗|么|呀|呢|啊)?",
-        direct,
-    ):
-        result = dict(result, seen=False)
-    choice = result["choice"]
+    choice = replays.get(result["choice"], result["choice"])
     if choice.startswith("recall:"):
         room.draft = None
         return {"choice": "", "recollection": choice.removeprefix("recall:")}
@@ -345,7 +344,18 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
         ):
             return {"choice": "discuss", "misheard": True}
     names = result.get("names")
+    if channel == "qbox":
+        # 指代由她判断。涉及别人受罚，必须在这条匿名问题里找得到她引用的原话。
+        about = result.get("about")
+        names = [
+            person for person, quote in about.items()
+            if isinstance(quote, str) and quote.strip() and quote in text
+        ] if isinstance(about, dict) else []
+    cited = result.get("citations")
+    disclosed = result.get("exposed27")
     return dict(
+        exposed27=channel == "public" and "name_27" in events and isinstance(disclosed, str) and bool(disclosed.strip()) and disclosed in text,
+        citations=[k for k in options if k.startswith("qa:") and isinstance(cited, list) and k in cited],
         choice="" if choice == "none" else choice,
         word=result.get("word") if choice == "pact" else "",
         names=[a for a in rules.RESIDENTS if isinstance(names, list) and a in names],

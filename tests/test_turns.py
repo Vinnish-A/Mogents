@@ -441,6 +441,21 @@ def test_names_and_comfort(room):
     assert current(SID).restore(1)["comforted27"]
 
 
+def test_public_comparison_needs_actual_disclosure(room, monkeypatch):
+    from experiments.recog3 import offline
+
+    client, _ = room
+    fourth_act()
+    for text, quote, state in [
+        ("27，能帮我看看回放吗", "", "open"),
+        ("27，今天有空吗", "他查小林", "open"),
+        ("刚才跟我挨个对了两遍的就是27，他那儿杯子一直没放下", "他那儿杯子一直没放下", "closed"),
+    ]:
+        monkeypatch.setitem(offline.ANSWERS, text, dict(choice="none", names=["27"], exposed27=quote))
+        submit(client, text)
+        assert current(SID).session.state.values["state27"] == state
+
+
 def test_drag_signal_changes_ticket_without_extending_clock(room):
     client, _ = room
     game = current(SID)

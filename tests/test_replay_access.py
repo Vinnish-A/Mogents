@@ -1,4 +1,5 @@
 """身份试探、找回放和拿回放作证，须在有前情的真会话里分开判。"""
+import asyncio
 import json
 from unittest.mock import AsyncMock
 
@@ -11,6 +12,8 @@ from .test_critical import send
 from .test_language_audit import prepare
 from .test_reasoning_player import before
 
+REAL_READER = critical.classify
+
 
 @pytest.fixture
 def archive(room, monkeypatch):
@@ -21,7 +24,8 @@ def archive(room, monkeypatch):
 
 
 @pytest.mark.parametrize("question", ["你是笔仙吗", "主播，你是不是笔仙？", "你就是笔仙吧", "你就是笔仙"])
-def test_seen_in_box_even_without_recognition(archive, question):
+def test_seen_in_box_by_agent(archive, question):
+    critical.classify.return_value = {"choice": "none", "seen": True}
     out = send(archive, question, "qbox")
     assert out["decision"] == "found_out" and out["reply"] == ["你可真聪明"]
     assert out["qbox_closed"] and archive.session.state.counts["box_cooldown"] == 1
@@ -31,7 +35,7 @@ def test_seen_in_box_even_without_recognition(archive, question):
 
 @pytest.mark.parametrize("question", ["笔仙是什么？", "你知道什么是笔仙吗", "什么是笔仙"])
 def test_definition_does_not_lock(archive, question):
-    critical.classify.return_value = {"choice": "none", "seen": True}
+    critical.classify.return_value = {"choice": "none", "seen": False}
     out = send(archive, question, "qbox")
     assert out["decision"] != "found_out" and not out["qbox_closed"]
 
@@ -41,6 +45,7 @@ def test_definition_does_not_lock(archive, question):
     ("655", "六百五十五那场怎么找不到了"), ("655", "阿柚的回放被藏起来了？"),
 ])
 def test_access_granted_from_box_only(room, archive, day, question):
+    critical.classify.return_value = {"choice": "ask_"+day}
     model = room[1]
     model.chat.side_effect = [speech("收起来了"), speech("那场现在又能看了呀")]
     out = send(archive, question, "qbox", message_id="missing")
@@ -91,7 +96,9 @@ def test_access_question_is_not_evidence_even_if_classified_as_clip(room, monkey
 
 def test_door_can_be_checked_first_without_a_pen(room, monkeypatch):
     r = before("old_pen_27")
-    monkeypatch.setattr(critical, "classify", AsyncMock(return_value={"choice":"none"}))
+    monkeypatch.setattr(critical, "classify", AsyncMock(side_effect=[
+        {"choice":"qa:inside"}, {"choice":"none"}, {"choice":"qa:old_pen"},
+    ]))
     trust = r.session.state.values["trust27"]
     send(r, "她说我找不到那扇门，但那边确实有门", "dm:27")
     assert r.session.state.counts["inside_27"] == 1
@@ -105,7 +112,7 @@ def test_door_can_be_checked_first_without_a_pen(room, monkeypatch):
 
 def test_clarifying_a_visible_recording_cannot_unlock_day_zero(room, monkeypatch):
     r = before("ask_hidden_late")
-    monkeypatch.setattr(critical, "classify", AsyncMock(return_value={"choice": "ask_hidden_late"}))
+    monkeypatch.setattr(critical, "classify", AsyncMock(side_effect=[{"choice": "listed"}, {"choice": "ask_hidden"}]))
     send(r, "868 之前是隐藏的吗？", "qbox")
     assert not r.session.state.values["day0"] and not r.pending
     send(r, "除了868、412和655，还有没有别的隐藏回放？", "qbox")
@@ -117,7 +124,7 @@ def test_clarifying_a_visible_recording_cannot_unlock_day_zero(room, monkeypatch
     ("第412天呢？", "412"), ("六百五十五那场", "655"),
 ])
 def test_first_act_request_appears_once_at_second_act(room, monkeypatch, question, day):
-    monkeypatch.setattr(critical, "classify", AsyncMock(return_value={"choice":"none"}))
+    monkeypatch.setattr(critical, "classify", AsyncMock(return_value={"choice":"ask_"+day}))
     r = Room("early-question")
     prepare(r, "rooster")
     room[1].chat.return_value = speech("那场我先收起来了")
@@ -143,7 +150,7 @@ def test_first_act_request_appears_once_at_second_act(room, monkeypatch, questio
 
 def test_host_and_residents_see_different_catalogs(room, monkeypatch):
     r = before("ask_hidden_late")
-    monkeypatch.setattr(critical, "classify", AsyncMock(return_value={"choice":"ask_hidden_late"}))
+    monkeypatch.setattr(critical, "classify", AsyncMock(side_effect=[{"choice":"zero"}, {"choice":"ask_hidden"}]))
     send(r, "第0天的回放呢？", "qbox")
     assert not r.session.state.values["day0"]
     send(r, "还有别的回放藏起来了吗", "qbox")
@@ -171,7 +178,8 @@ def test_host_and_residents_see_different_catalogs(room, monkeypatch):
     "列表之外难道就没别的录像了？",
 ])
 @pytest.mark.parametrize("late", [False, True])
-def test_trial_phrasing_survives_missed_classification(room, archive, question, late):
+def test_trial_agent_choice_maps_to_current_event(room, archive, question, late):
+    critical.classify.return_value = {"choice": "ask_hidden"}
     r = before("ask_hidden_late") if late else archive
     if not late:
         for day in ("412", "655", "868"):
@@ -193,7 +201,7 @@ def test_trial_phrasing_survives_missed_classification(room, archive, question, 
 ])
 def test_trial_is_not_just_a_keyword(room, archive, question):
     r = before("ask_hidden_late")
-    critical.classify.return_value = {"choice":"ask_hidden_late"}
+    critical.classify.return_value = {"choice":"none"}
     send(r, question, "qbox")
     assert not r.session.state.values["day0"]
 
@@ -211,7 +219,7 @@ def test_trial_is_not_queued_before_the_three_recordings(room, archive):
 
 def test_trial_semantic_followup_and_no_lost_answer(room, archive):
     r = before("ask_hidden_late")
-    critical.classify.return_value = {"choice":"ask_hidden_late"}
+    critical.classify.return_value = {"choice":"ask_hidden"}
     room[1].chat.return_value = speech("刚才那三场都在列表里。")
     out = send(r, "往前翻就到头了？", "qbox")
     assert out["decision"] == "ask_hidden_late"
@@ -220,6 +228,7 @@ def test_trial_semantic_followup_and_no_lost_answer(room, archive):
 
 
 def test_answer_about_the_trial_does_not_repeat_access(room, archive):
+    critical.classify.return_value = {"choice":"ask_hidden"}
     r = before("ask_hidden_late")
     room[1].chat.side_effect = [
         speech("有一场试播，你能看，给你看了，你那边能看到"),
@@ -228,3 +237,69 @@ def test_answer_about_the_trial_does_not_repeat_access(room, archive):
     out = send(r, "第一天开播以前有试播吗？", "qbox")
     assert out["reply"] == ["嗯，之前还试播过一回"]
     assert r.session.state.counts["ask_hidden_late"] == 1
+
+
+@pytest.mark.parametrize("text", ["还有没放出来的那场直播吗", "第一天开播以前有试播吗？", "就这三场吗？"])
+def test_no_automatic_trigger_for_literal_trial_requests(room, archive, text):
+    r = before("ask_hidden_late")
+    critical.classify.return_value = {"choice":"none"}
+    out = send(r, text, "qbox")
+    assert "ask_hidden" in critical.classify.call_args.args[0]["选项"]
+    assert out["decision"] == "chat" and not r.session.state.values["day0"]
+
+
+def test_missing_choice_does_not_spend_the_question(room, archive):
+    r = before("ask_hidden_late")
+    quota = r.view()["qbox_quota"]
+    critical.classify.side_effect = TimeoutError
+    out = send(r, "还有没放出来的那场直播吗", "qbox")
+    assert out["failure"] and r.view()["qbox_quota"] == quota
+    assert not r.session.state.values["day0"]
+    critical.classify.side_effect = None
+    critical.classify.return_value = {"choice":"ask_hidden"}
+    assert send(r, "还有没放出来的那场直播吗", "qbox")["decision"] == "ask_hidden_late"
+
+
+def test_interprets_only_recent_box_history_as_this_character(room, monkeypatch):
+    monkeypatch.setattr(critical, "classify", REAL_READER)
+    r = before("ask_hidden_late")
+    for channel, actor, text in (("qbox", "提问箱", "三场都放回去了"), ("dm:27", "27", "私聊的事")):
+        r.session.apply(None, dict(channel=channel, actor=actor, text=text))
+
+    events = [e["type"] for e in r.session.stage()["events"] if e["source"]=="qbox"]
+    monkeypatch.setattr(dialogue, "ask", AsyncMock(return_value={"choice":"ask_hidden"}))
+    result = asyncio.run(critical.decide(r, "提问箱", "qbox", "就这些？", events))
+    assert result["choice"] == "ask_hidden_late"
+    system, data = dialogue.ask.call_args.args[:2]
+    assert dialogue.context(r.session, "提问箱", "qbox", 0)["card"] in system
+    assert data["你管理的回放"]["0"] == "隐藏"
+    assert "ask_hidden" in data["选项"] and "ask_hidden_late" not in data["选项"]
+    assert "三场都放回去了" in str(data["最近对话"]) and "私聊的事" not in str(data)
+
+
+def test_previous_compare_dialogue_migrates_only_the_scripted_message(room):
+    from copy import deepcopy
+    from monet import replay
+    from monet.schema import digest
+    from scripts.momo import migrate
+    from mogents.turns import stage_lines
+
+    r = Room("previous-compare")
+    prepare(r, "compare")
+    stage_lines(r, record=True)
+    session = r.session
+    session.apply(None, dict(channel="dm:27", text="我这边是这样的"))
+    data = session.export()
+    data["decisions"]["script"] = migrate.IMAGE_CHAT
+    row = next(x for x in data["dialogue"] if x["line"]["text"] == "我这边她端着杯子，半天没放下")
+    row["line"]["text"] = "我这边是这样的"
+    data["decisions"]["records"][row["at"] - 1]["line"] = digest(row["line"])
+    restored = replay(session.script, migrate.text_chat(deepcopy(data)))
+    assert restored.export() == session.export()
+    damaged = deepcopy(data)
+    damaged["decisions"]["records"][row["at"] - 1]["line"] = ""
+    with pytest.raises(ValueError, match="invalid dialogue record"):
+        migrate.text_chat(damaged)
+    data["decisions"]["script"] = "unknown"
+    with pytest.raises(ValueError, match="script mismatch"):
+        replay(session.script, migrate.text_chat(data))
