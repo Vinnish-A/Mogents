@@ -63,7 +63,7 @@ def test_named_friend_needs_context(room, actor, name):
 def test_no_reference_during_ordinary_or_evidence_turn(room):
     r = before("ask_655")
     model = room[1]
-    for q in ("在吗？", "我室友在打游戏", "去看868回放最后"):
+    for q in ("在吗？", "我室友在打游戏", "去看868回放中间小林告别那段"):
         send(r, q, "dm:27")
         data = json.loads(model.chat.call_args.kwargs["user_prompt"])
         assert "往事参考" not in data.get("本轮依据", {})

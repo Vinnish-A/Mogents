@@ -99,6 +99,10 @@ class Room:
         self.last_react = "none"
         self.replies = {}
         self.recent = deque()
+        self.view_now = None
+        self.activities = deque(maxlen=5)
+        self.public_moves = []
+        self.steam = False
         self.feed = []  # the public feed as the page last showed it, see dialogue.heard
         self.activity = None
         self.paper = (3, 17)  # the set and question she is writing
@@ -617,6 +621,7 @@ class Room:
             stage["scene_note"] = tables["scene_notes"][node]
         if stage["act"] in ("II", "III", "IV"):
             stage["replay_durations"] = rules.replay_catalog(self.session)
+            stage["shot_warnings"] = rules.SHOT_WARNINGS
             stage["control_lines"] = tables["control_lines"]
             stage["control_reactions"] = {
                 "3": tables["control_3"], "5": tables["control_5"], **tables["control_shared"]
@@ -965,6 +970,11 @@ class Room:
         self.jests = meta["jests"]
         self.last_react = "none"
         self.cues.clear()
+        self.view_now = None
+        self.activities.clear()
+        self.activity = None
+        self.public_moves = []
+        self.steam = False
         self.feed.clear()
         self.draft = None
         self.replies.clear()

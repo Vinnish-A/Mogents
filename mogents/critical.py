@@ -72,6 +72,8 @@ def unheard(text):
 async def classify(data, *, room=None, speaker="", timeout=10):
     """Read the player's line. With a room, the speaker also answers it in the same call."""
     system = PROMPTS["stay" if "accept_high" in data["选项"] else "system"]
+    if data["频道"].startswith("dm:") and data["最近对话"]:
+        system += "\n" + PROMPTS["接话"]
     if any(k.startswith("recall:") for k in data["选项"]):
         system += PROMPTS["recall"]
     if "open_door" in data["选项"]:
@@ -202,7 +204,9 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
                 set(events) | set(timing.APPEALS.get(actor, ())) | {"warn", "where"},
             )
             if actor == "27":
-                add("compare", set(stage["choices"]) | {"honest", "report_shadow"})
+                observations = {"honest", "report_shadow"}
+                available = {k for k in observations if timing.observation(s, k)}
+                add("compare", (set(stage["choices"]) - observations) | available)
             if stage["act"] in ("II", "III", "IV"):
                 for e in timing.available_clips(s, actor):
                     key = s.script.events[e].record
@@ -244,7 +248,7 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
         {k: x["line"][k] for k in ("actor", "text") if k in x["line"]}
         for x in s.dialogue
         if x["line"]["channel"] == channel
-    ][-6 if channel == "qbox" else -3:]
+    ][-12:]
     if actor == "27" and "honest" in options:
         info["核对背景"] = PROMPTS["核对背景"]
     prompts = [
@@ -264,6 +268,8 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
         最近对话=[] if paid else history,
         玩家的话=text,
     )
+    if not paid:
+        data.update(dialogue.visible_now(room, actor, channel))
     if not paid and channel == "public" and actor == "寞寞" and stage["act"] in ("I", "II", "III"):
         cast = s.script.tables["cast"]
         data["谁接"] = {"寞寞": "主播本人", **{a: cast[a] for a in present(room)}}
@@ -353,7 +359,18 @@ async def decide(room, actor, channel, text, events, *, paid=False, heard_scream
         ] if isinstance(about, dict) else []
     cited = result.get("citations")
     disclosed = result.get("exposed27")
+    # A link to a real line in this window, not another source of facts or a story choice.
+    link = {}
+    if channel.startswith("dm:") and history:
+        relation, index = result.get("relation"), result.get("reply_to")
+        if relation == "new":
+            link["话题"] = "对方另起了话题"
+        elif relation in ("answer", "follow") and type(index) is int and 1 <= index <= len(history):
+            row = history[index - 1]
+            link["这句接的是"] = {"谁": row.get("actor") or "玩家", "原话": row["text"]}
+            link["话题"] = "他在回答或补充" if relation == "answer" else "他在接着问"
     return dict(
+        **({"link": link} if link else {}),
         exposed27=channel == "public" and "name_27" in events and isinstance(disclosed, str) and bool(disclosed.strip()) and disclosed in text,
         citations=[k for k in options if k.startswith("qa:") and isinstance(cited, list) and k in cited],
         choice="" if choice == "none" else choice,

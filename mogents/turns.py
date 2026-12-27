@@ -19,7 +19,49 @@ from .systems.small_model_decomposer import decompose_compositional_clauses
 CONVINCE = "convince_芝士焗饭"
 
 
-class Step(BaseModel):
+class PublicPost(BaseModel):
+    q: str
+    a: str
+
+
+class RoomView(BaseModel):
+    """What has reached this browser. Never a source for evidence or story decisions."""
+    recent: list[dict] = Field(default_factory=list, max_length=40)
+    public_posts: list[PublicPost] = Field(default_factory=list, max_length=12)
+    dates: dict[str, str] = {}
+    visitor: str = Field("", max_length=24)
+    dark: float | None = None
+    activity: str | None = None
+    paper: tuple[int, int] = (3, 17)
+    study: str = ""
+    timer: str = ""
+    completed: list[str] = []
+    steam: bool | None = None
+    games: list[str] = []
+
+    def apply(self, current):
+        current.feed = d.heard(self.recent, limit=40)
+        # Do not keep the request (it also holds a private message or a draft).
+        current.view_now = RoomView(**{k: getattr(self, k) for k in RoomView.model_fields if k != "recent"})
+        current.visitor = self.visitor or current.visitor
+        if self.dark is not None:
+            current.dark = self.dark
+        if self.dates:
+            current.dates = self.dates
+        current.paper = self.paper
+        # Only actual observations. A new message may arrive after the pose has changed.
+        if self.activity in d.ACTIVITY:
+            trail = current.activities.copy()
+            if trail and trail[-1][1] == self.activity:
+                trail.pop()
+            trail.append((time.monotonic(), self.activity))
+            current.activities = trail
+        current.activity = self.activity
+        current.public_moves = [m for m in self.completed if m in d.PUBLIC_MOVES]
+        current.steam = self.steam is True
+
+
+class Step(RoomView):
     sid: str
     channel: str = "public"
     text: str = Field(default="", max_length=2000)
@@ -31,11 +73,6 @@ class Step(BaseModel):
     forwarded_qbox: dict[str, str] | None = None
     # An old post, or somebody else's: on the wall for everyone, never evidence.
     forwarded_post: bool = False
-    dates: dict[str, str] = {}
-    visitor: str = Field("", max_length=24)
-    dark: float | None = None
-    activity: str | None = None
-    paper: tuple[int, int] = (3, 17)  # which set and question she is on, from the page
     seen: jest.Seen = jest.Seen()  # what the page saw him do while writing this one
     message_id: str = Field(
         default_factory=lambda: secrets.token_hex(12), min_length=1, max_length=80
@@ -170,9 +207,8 @@ async def reaction_lines(current, decision, text):
             points.setdefault((x.actor, x.channel), []).append(x.text)
     lines = []
     for (actor, channel), parts in points.items():
-        point = " ".join(parts)
         out = await d.speak(
-            current, actor, channel, decision=decision, message=text, task=point
+            current, actor, channel, decision=decision, message=text, goals=parts
         )
         if out["line"]:
             lines.append(dict(speaker=actor, channel=channel, text=out["line"]))
@@ -203,15 +239,9 @@ async def play(current, req, *, target="", task=""):
         req = req.model_copy(update={"forwarded_qbox": {
             k: v for k, v in req.forwarded_qbox.items() if k in ("q", "a")
         }})
-    current.visitor = req.visitor or current.visitor
-    if req.dark is not None:
-        current.dark = req.dark
-    if req.dates:
-        current.dates = req.dates
-    current.paper = req.paper
-    current.activity = req.activity
     key = (req.channel, req.message_id)
     if key not in current.replies:
+        req.apply(current)
         if (
             current.session.state.node in ("stay1", "stay2", "stay3")
             and req.forwarded_qbox is None
@@ -429,12 +459,13 @@ async def handle(current, req, *, target="", task="", post_events):
 
     understood = None
 
-    async def answer(decision, point, *, who=None, dest=None, fallback="", **extra):
+    async def answer(decision, point, *, who=None, dest=None, fallback="", goals=(), **extra):
         result = await d.speak(
             current,
             who or actor,
             dest or channel,
             task=point,
+            goals=goals,
             understood=understood,
             message=text,
             decision=decision,
@@ -507,6 +538,7 @@ async def handle(current, req, *, target="", task="", post_events):
     if heard:
         reading = "signal" if literal == "救我" else "codeword"
     understood = critical.understanding(s, text, reading)
+    understood.update(result.get("link", {}))
     if d.speaks_of_dying(text):
         understood["接话分寸"] = "他提到了死。按你的人设接，不怂恿他去做，也不说方法。"
     # The current stage can be visible before its settlement receipt arrives.
@@ -963,12 +995,11 @@ async def handle(current, req, *, target="", task="", post_events):
             "refuse",
         ):
             decision = "tablemate_kick" if choice == "refuse" else choice
-            point = " ".join(
-                x.text
-                for x in s.script.beats[s.state.node].examples
-                if x.channel == channel and not x.intent
-            )
-            out = await answer(decision, point or "接住这句回答，承认他刚才的选择。")
+            goals = [
+                x["text"] for x in context(s, actor, channel, 0)["examples"]
+                if x["channel"] == channel and not x["intent"] and not x.get("qa")
+            ]
+            out = await answer(decision, "接住这句回答，承认他刚才的选择。", goals=goals)
             current.reaction = (
                 s.state.node,
                 [dict(speaker=actor, channel=channel, text=t) for t in out["reply"]],
@@ -1005,19 +1036,6 @@ async def handle(current, req, *, target="", task="", post_events):
             "他劝你别开门，或者说门外那个是假的。你明明看见主播还在椅子上坐着，想不通他为什么这么说。你还犹豫着要不要开门。"
             if actor == "芝士焗饭" and s.state.node in ("returned", "knock")
             else "承认已经听到对方的提醒，按眼下实际情况回应，别编敲门或获救。"
-        )
-    if channel == "dm:芝士焗饭" and s.state.node in ("returned", "knock") and not intent:
-        intent = "help"
-    if channel == "dm:27" and s.state.node == "screenshot" and not choice and not topic:
-        intent = (
-            "clarify"
-            if any(
-                row["line"].get("actor") == "27" and row["line"]["text"] == x["text"]
-                for x in context(s, actor, channel, 0)["examples"]
-                if x["intent"] == "compare"
-                for row in s.dialogue
-            )
-            else "compare"
         )
     if (
         actor == "27"
@@ -1105,7 +1123,7 @@ async def handle(current, req, *, target="", task="", post_events):
             "qa" if req.forwarded_qbox or selected.startswith("qa:") else "vod"
         ] if proof else "笔不是我的" if whose else "门是有的\n你找不到呀" if way_in else "那会儿我还没坐上来呢" if selected == "zero" else "",
     )
-    if intent in ("help", "quote", "night_greeting"):
+    if intent in ("quote", "night_greeting"):
         intent = ""
     if (
         actor != "寞寞"

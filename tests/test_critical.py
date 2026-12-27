@@ -315,7 +315,7 @@ def test_no_double_credit_for_shadow(room):
     assert r.session.state.counts["last_vague_27"] == 1
     score = r.session.state.values["trust27"]
     for _ in range(2):
-        send(r, "去看868回放最后", "dm:27")
+        send(r, "去看868回放中间小林告别那段", "dm:27")
     assert r.session.state.values["trust27"] == score + 10
 
 

@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from . import dialogue, regs, stage_routes, storage
 from .jest import Seen
 from .monet_contract import rooms, rules, script
-from .turns import Step, play
+from .turns import RoomView, Step, play
 
 router = APIRouter()
 
@@ -65,7 +65,7 @@ class Message(BaseModel):
     to: str = ""
 
 
-class Turn(BaseModel):
+class Turn(RoomView):
     sid: str
     kind: str = "chat"
     message_id: str = Field(
@@ -78,12 +78,6 @@ class Turn(BaseModel):
     stage_step: dict = {}
     heard_scream: bool = False
     search: bool = False
-    recent: list[dict] = []
-    dark: float | None = None
-    dates: dict[str, str] = {}
-    visitor: str = Field("", max_length=24)
-    paper: tuple[int, int] = (3, 17)
-    activity: str | None = None
     seen: Seen = Seen()
 
 
@@ -106,13 +100,8 @@ async def side_turn(current, req):
 async def turn(req: Turn):
     text = req.msgs[-1].text if req.msgs else req.stage_step.get("text", "")
     async with stage_routes.locked(req.sid) as current:
-        if req.recent:
-            current.feed = dialogue.heard(req.recent)
-        if req.dark is not None:
-            current.dark = req.dark
         if req.kind in ("crowd", "callback"):
-            current.activity = req.activity
-            current.paper = req.paper
+            req.apply(current)
             return await side_turn(current, req)
         target = req.to if req.to in script().actors and req.to != "寞寞" else ""
         if current.session.state.node in ("stay1", "stay2", "stay3"):
@@ -120,10 +109,7 @@ async def turn(req: Turn):
         step = Step(
             sid=req.sid,
             text=text,
-            dates=req.dates,
-            visitor=req.visitor,
-            paper=req.paper,
-            activity=req.activity,
+            **req.model_dump(include=set(RoomView.model_fields)),
             player_name=req.name,
             message_id=req.message_id,
             seen=req.seen,

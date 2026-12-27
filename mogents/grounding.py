@@ -44,19 +44,21 @@ def asks_access(text):
     return bool(re.search(r"(?:天|412|655|868).{0,6}(?:找不到|翻不到|看不到|看不了|不见了|收起来)", text))
 
 
-def reference(text):
+def reference(text, *, default_day=""):
     text = unicodedata.normalize("NFKC", text)
     m = DAY.search(text)
-    if not m:
-        return "", None
-    day = m[1] or m[2] or "0"
-    stamp = CLOCK.search(text, m.end()) or CLOCK.search(text, 0, m.start())
+    if m:
+        day = m[1] or m[2] or "0"
+        stamp = CLOCK.search(text, m.end()) or CLOCK.search(text, 0, m.start())
+    else:
+        day = default_day
+        stamp = CLOCK.search(text) if day else None
     return NUMBERS.get(day, day), knowledge.seconds(stamp[0]) if stamp else None
 
 
 def plan(session, actor, channel, text, evidence, decision):
     key = (evidence or {}).get("key", "")
-    day, at = reference(text)
+    day, at = reference(text, default_day="868" if key.startswith("868:") else "")
     # “被隐藏了，怎么解锁？”只承接本窗口刚聊的场次。不能拿别人的私聊补全。
     access = asks_access(text)
     if access and not day and channel.startswith("dm:"):

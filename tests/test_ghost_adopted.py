@@ -20,11 +20,11 @@ def test_adopted_dm_cannot_spend_a_real_piece_of_evidence(room):
             break
         s.apply(cmd)
     trust = s.state.values["trust27"]
-    out = submit(client, "去看868回放最后", "dm:27", ghost_adopted=True)
+    out = submit(client, "去看868回放中间小林告别那段", "dm:27", ghost_adopted=True)
     assert out["decision"] == "chat" and out["reply"]
     assert s.state.values["trust27"] == trust and not s.state.counts.get("last_27")
     assert not r.pending
-    assert submit(client, "去看868回放最后", "dm:27", ghost_adopted=False)["decision"] == "last_27"
+    assert submit(client, "去看868回放中间小林告别那段", "dm:27", ghost_adopted=False)["decision"] == "last_27"
     assert s.state.values["trust27"] == trust + 20
 
 

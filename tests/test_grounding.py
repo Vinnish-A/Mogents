@@ -37,19 +37,19 @@ def test_timeline_and_deleted_dm_are_different_sources(room, monkeypatch):
     from experiments.recog3 import offline
 
     r = unlocked()
-    text = "第868天3:47:25你说小林别关页面。帮我核实。小林还私聊我说三楼314能躲。"
+    text = "第868天1:53:44你说小林别关页面。帮我核实。小林还私聊我说三楼314能躲。"
     monkeypatch.setitem(offline.ANSWERS, text, "868:end")
     model = room[1]
     model.chat.side_effect = AssertionError("literal replies must not ask a model")
     out = send(r, text, "dm:27")
     assert out["reply"] == [
-        "3:47:21 那句“小林别关页面”是我发的。",
+        "1:53:40 那句“小林别关页面”是我发的。",
         "他私下回你的话，我这边看不到。",
     ]
     model.chat.assert_not_called()
     plan = dialogue.prepare(r, "27", "dm:27", message=text)["data"]["本轮依据"]
-    assert ["3:47:21", "弹幕", "27", "小林别关页面"] in plan["回放原文"]
-    assert ["3:47:25", "评论", "小满", "小林后来真的没再来过"] in plan["回放原文"]
+    assert ["1:53:40", "弹幕", "27", "小林别关页面"] in plan["回放原文"]
+    assert ["1:53:44", "评论", "小满", "小林后来真的没再来过"] in plan["回放原文"]
     assert "314" not in str(plan)
     assert r.session.state.counts["last_27"] == 1
 
@@ -62,7 +62,7 @@ def test_xiaoman_timeline_without_scoring(room):
         speech("那条评论是我留的，我还以为他会回来。"),
     ]
     old = r.session.state.values["trust小满"]
-    out = send(r, "第868天3:47:25你评论了什么？", "dm:小满")
+    out = send(r, "第868天1:53:44你评论了什么？", "dm:小满")
     assert out["reply"][0].startswith("那条评论")
     assert r.session.state.values["trust小满"] == old
 
@@ -101,7 +101,9 @@ def test_refusal_to_check_is_not_saved_as_fact(room):
 @pytest.mark.parametrize(
     "text",
     [
-        "第868天0:01:00，你核实一下最后一帧",
+        "第868天0:01:00，你核实一下椅子后面",
+        "第868天3:47:25暂停时椅后人影在动，帮我核实一下",
+        "小林那次回放3：47：25暂停时身后的影子在动",
         "第868天小林私聊我314亮着，这是不是证据？",
     ],
 )
@@ -117,13 +119,25 @@ def test_classifier_cannot_turn_a_wrong_time_or_private_claim_into_proof(
     assert not r.session.state.counts.get("last_27")
 
 
+def test_recording_time_without_explicit_day(room, monkeypatch):
+    from experiments.recog3 import offline
+
+    r = unlocked()
+    text = "小林那次回放1：53：50暂停时身后的影子在动"
+    monkeypatch.setitem(offline.ANSWERS, text, "868:end")
+    assert send(r, text, "dm:27")["decision"] == "last_27"
+
+
 def test_locked_timeline_and_no_cross_channel_history(room):
     r = before("ask_868")
-    text = "去看第868天3:47:25的评论"
+    text = "去看第868天1:53:44的评论"
     for actor, channel in (("小满", "dm:小满"), ("27", "public"), ("提问箱", "qbox")):
         data = dialogue.prepare(r, actor, channel, message=text)["data"]
         assert "小林后来真的没再来过" not in str(data)
         assert "小林别关页面" not in str(data)
+        assert "小林告别那段在回放中间" not in str(data)
+    old = dialogue.prepare(unlocked(), "27", "dm:27", message="第868天3:47:25是怎么回事")["data"]["本轮依据"]
+    assert "不在小林告别那段" in old["回放"] and not old["回放原文"]
     assert "回放原文" not in dialogue.prepare(unlocked(), "27", "public", message=text)[
         "data"
     ].get("本轮依据", {})
@@ -132,7 +146,7 @@ def test_locked_timeline_and_no_cross_channel_history(room):
 def test_accepted_evidence_follows_branch_without_extra_state(room):
     r = unlocked()
     r.save(1)
-    text = "第868天3:47:25你说小林别关页面，帮我看看。"
+    text = "第868天1:53:44你说小林别关页面，帮我看看。"
     assert send(r, text, "dm:27")["decision"] == "last_27"
     r.save(2)
 
@@ -216,7 +230,7 @@ def test_classification_failure_cannot_award_evidence(room, monkeypatch):
     r = unlocked()
     monkeypatch.setattr(critical, "classify", AsyncMock(side_effect=TimeoutError()))
     old = r.session.export()
-    out = send(r, "第868天3:47:25你说小林别关页面", "dm:27")
+    out = send(r, "第868天1:53:44你说小林别关页面", "dm:27")
     assert out["failure"] == "TimeoutError" and out["decision"] == "unavailable"
     assert not out["reply"] and r.session.export() == old
 
@@ -234,9 +248,9 @@ def test_attendance_does_not_imply_access(room, loaded):
 @pytest.mark.parametrize(
     "query",
     [
-        "我翻到第868天了，3:47:25 的评论是你留的吗？你写了什么？",
-        "3:47:25那条留言是你发的吧？第868天的。",
-        "第868天3:47:25你评论了什么？",
+        "我翻到第868天了，1:53:44 的评论是你留的吗？你写了什么？",
+        "1:53:44那条留言是你发的吧？第868天的。",
+        "第868天1:53:44你评论了什么？",
     ],
 )
 def test_authenticated_comment_in_either_word_order(room, query):

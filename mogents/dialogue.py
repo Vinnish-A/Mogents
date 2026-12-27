@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 import json
 import logging
 import os
@@ -428,7 +429,7 @@ def history_for(session, actor, channel):
     ]
 
 
-def heard(rows):
+def heard(rows, *, limit=12):
     """The public feed as the page showed it, oldest first: scripted lines, crowd
     chatter and replies included. The page sends it with every turn and tick."""
     out = []
@@ -437,7 +438,7 @@ def heard(rows):
         if text:
             who = "玩家" if r.get("self") else "寞寞" if r.get("her") else str(r.get("user") or "路人")
             out.append(dict(发言人=who, 内容=text[:200]))
-    return out[-12:]
+    return out[-limit:]
 
 
 def daypart(dark):
@@ -484,11 +485,12 @@ def repeated(line, prior):
         chars = "".join(c for c in v if c.isalnum()).lower()
         return chars[:1] if len(set(chars)) == 1 else chars
 
-    a = clean(line)
+    # One model turn can appear as several separate bubbles. Compare like with like.
+    old_lines = [clean(part) for old in prior for part in old.splitlines()]
     return any(
         a == b or (len(a) > 4 and SequenceMatcher(None, a, b).ratio() >= 0.84)
-        for old in prior
-        if (b := clean(old))
+        for part in line.splitlines() if (a := clean(part))
+        for b in old_lines if b and (len(a) > 4 or "\n" not in line)
     )
 
 
@@ -518,6 +520,38 @@ def study_fact(text, paper, stopped):
     if stopped:
         text = text.replace("此刻正写到", "停笔前写到")
     return text.replace("{写到}", "第%d套第%d题" % paper)
+
+
+def visible_now(current, actor, channel):
+    """Use the same observations for reading, speaking and checking a reply."""
+    codes = world(current.session.seed)
+    data = {}
+    if current.feed:
+        data["公屏最近"] = [dict(x, 内容=hide_solution(x["内容"], *codes)) for x in current.feed]
+    view = current.view_now
+    if view and view.public_posts and actor in (*rules.RESIDENTS, "寞寞", "提问箱"):
+        data["公开匿名问答"] = [
+            {"匿名提问": hide_solution(p.q, *codes), "寞寞回复": hide_solution(p.a, *codes)}
+            for p in view.public_posts
+        ]
+    if view and view.timer:
+        data["直播计时"] = view.timer
+    if view and actor == "小满" and view.study:
+        data["你自己的自习进度"] = view.study
+    if actor == "寞寞" and channel == "public":
+        if doing := own_activity(current, actor, channel):
+            data["收到消息时你在做什么"] = doing
+            now = time.monotonic()
+            previous = [ACTIVITY[key] for at, key in list(current.activities)[:-1] if now - at < 90]
+            if previous:
+                data["最近动作变化"] = {"此前从早到晚": previous, "刚才": previous[-1], "现在": doing}
+        if current.public_moves:
+            data["刚才做过的动作"] = [PUBLIC_MOVES[m][0] for m in current.public_moves]
+        if current.steam:
+            data["杯子"] = "可可还冒着热气。"
+        if view and view.games:
+            data["刚才和玩家玩的游戏"] = [hide_solution(g, *codes) for g in view.games[-4:]]
+    return data
 
 
 def prepare(
@@ -557,7 +591,7 @@ def prepare(
         r["line"]["text"]
         for r in session.dialogue
         if r["line"].get("actor") == actor
-        and (channel != "public" or r["line"]["channel"] == "public")
+        and r["line"]["channel"] == channel
     ]
     index = next(
         (i for i, x in enumerate(ctx["examples"]) if intent and x["intent"] == intent),
@@ -627,10 +661,14 @@ def prepare(
             if row["at"] > start and row["line"]["channel"] == "public" and not row["line"].get("actor")
         ][-12:]
         system += "\n你在跟玩家私聊。他问自己说过什么，就看他在这儿和公屏上写过的话。要是他在追问你为什么拦他，挑当时那一句说就够了。没见过就说没见过。别把旁人的话算到他头上，也别猜匿名帖是谁写的。"
-    if doing:
-        data["收到消息时你在做什么"] = doing
     if actor in rules.RESIDENTS:
         system += "\n" + RESIDENT
+        if channel.startswith("dm:") and not task:
+            data["此刻"] = (
+                "先看你自己眼前最要紧的事。平常能闲聊，自己正在遇险时别回答无关的闲话，"
+                "哪怕对方故意岔开，也只顾眼前怎么脱险。跟处境有关的追问、办法和提醒要听进去。"
+                "让他这句话影响你下一句，别把已经说过的求助或疑问照样抛给他。"
+            )
         if grounding.PROSPECT.search(text):
             system += "\n他问的是尚未发生的事。别预测，拿不准就直说。可以只说你自己的顾虑，不替他做决定。"
     else:
@@ -650,8 +688,9 @@ def prepare(
         system += "\n以本轮依据为准。玩家可能说反了，不能附和。"
         if "经历" in basis:
             system += basis["经历"]
-    if current.feed and "主播公屏原话" not in basis:
-        data["公屏最近"] = [dict(x, 内容=hide_solution(x["内容"], *codes)) for x in current.feed]
+    data.update(visible_now(current, actor, channel))
+    if "主播公屏原话" in basis and "公屏最近" in data:
+        data["公屏最近"] = [x for x in data["公屏最近"] if x["发言人"] != "寞寞"]
     if private:
         data["私下"] = "你跟他私下也说过话。那些话公屏上的人看不到，你在公屏不提、不暗示，也不否认有过。"
     if current.dates and actor in ("寞寞", "提问箱"):
@@ -661,6 +700,8 @@ def prepare(
     data["玩家这句是什么"] = understood or dict(
         意图=meaning.get(decision or intent, decision or intent or "交谈")
     )
+    if anchor := data["玩家这句是什么"].get("这句接的是"):
+        anchor["原话"] = hide_solution(anchor["原话"], *codes)
     data["判定"] = meaning.get(decision, data["判定"])
     data.update(rules.speech_context(session, actor, channel))
     if "你来提醒他的缘由" in data:
@@ -842,16 +883,21 @@ REVIEW = (DATA / "fact_review.md").read_text()
 
 
 async def review(data, line, timeout):
-    # No draft, player memory, client feed, or other speakers' private channels.
+    # Visible records give the wording and attribution, never proof of what happened off screen.
     material = {k: data[k] for k in (
-        "玩家刚说的", "人物底细", "收到消息时你在做什么",
+        "最近动作变化", "直播计时", "你自己的自习进度", "刚才做过的动作", "杯子", "刚才和玩家玩的游戏",
+        "你跟他对过的画面", "公屏最近", "公开匿名问答", "玩家刚说的", "人物底细", "收到消息时你在做什么",
         "玩家刚才在公屏说过的话", "你来提醒他的缘由", "你和小满", "谁能截图", "你存的图", "小满在公屏打过的字", "小满自己留着的截图",
         "角色", "频道", "那个游客", "你管理的回放", "回放列表", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
         "原话是谁说的", "证据含义", "聊天方式", "要表达的意思", "此刻", "掉笔那会儿", "今晚的事", "原文引用",
         "你心里过不去的", "今晚人人看见的", "椅子空着那几分钟你的画面", "今晚的实话",
         "你在回放底下留过的评论", "小林走的那晚", "你号上那句话", "旧笔的事", "身份", "你今晚主动做过的事", "你想办成的事",
     ) if k in data}
-    result = await ask(REVIEW, dict(material, 待发台词=line), timeout)
+    prompt = REVIEW
+    if goals := data.get("本轮要传达"):
+        material["本轮要传达"] = goals
+        prompt += "\n这一轮另核对说话人是否把关键消息和请求传到了。漏了会让对方无从回应的事情，指出漏了哪件。允许概括、合并和换口气。"
+    result = await ask(prompt, dict(material, 待发台词=line), timeout)
     issue = result["issue"]
     if not isinstance(issue, str):
         raise ValueError("invalid fact review")
@@ -875,6 +921,7 @@ async def speak(
     understood=None,
     split=False,
     fallback="",
+    goals=(),
     peer="",
 ):
     """fallback: signed wording to say when no checked line is available.
@@ -882,6 +929,10 @@ async def speak(
     session = current.session
     node = session.state.node
     keep = split and (channel == "public" or channel.startswith("dm:"))
+    if goals:
+        task = "先接他刚说的话。把本轮要传达的事按你自己的口气说清，尤其是你想让他做什么。可以分几条发。"
+        if channel in session.script.beats[node].required.get(actor, ()):
+            fallback = breaks("\n".join(goals), keep)
     if actor == "寞寞" and channel == "public" and node in timing.ABSENT:
         current.draft = None  # 她人在门外，公屏上一个字不打
         return dict(line="", react="none", action=action, memory="", silent=True)
@@ -894,6 +945,8 @@ async def speak(
         )
     system, data, ctx, text, prior = p["system"], p["data"], p["ctx"], p["text"], p["prior"]
     example, reference, key, task = p["example"], p["reference"], p["key"], p["task"]
+    if goals:
+        data["本轮要传达"] = list(goals)
     if channel == "qbox" and example:
         fallback = fallback or example["text"]  # 线索问到了就一定有回话：改写不成就念原句
     memory_key = actor if channel == "public" else f"{actor}/{channel}"
@@ -1048,7 +1101,7 @@ async def speak(
                 spare = (line, react, memory)
                 data["重写"] = dict(上次=line, 原因=style)
                 continue
-            reviewed = grounding.needs_review(data, line)
+            reviewed = bool(goals) or grounding.needs_review(data, line)
             if reviewed:
                 try:
                     check = dict(data, 人物底细=ctx["card"])
@@ -1122,20 +1175,16 @@ def prepare_peer(current, actor, peer, message):
     cast = session.script.tables["cast"]
     system = speech_prompt(f"你是{actor}。{cast['称呼']}{cast[actor]}\n{PEER}")
     codes = world(session.seed)
-    public = [dict(x, 内容=hide_solution(x["内容"], *codes)) for x in current.feed]
+    visible = visible_now(current, actor, "public")
+    public = visible.get("公屏最近", [])
     prior = [x["内容"] for x in public if x["发言人"] == actor]
     data = dict(
         频道="public", 幕=session.stage()["act"], 角色=actor, 收信人=peer,
-        公屏最近=public, 新消息=hide_solution(message, *codes),
+        新消息=hide_solution(message, *codes),
         此刻=at_desk(session), 可选反应=REACTS if actor == "寞寞" else ["none"],
     )
     data.update(rules.chat_context(session, actor, "public"))
-    if actor == "寞寞":
-        if doing := own_activity(current, actor, "public"):
-            data["收到消息时你在做什么"] = doing
-        if getattr(current, "steam", False):
-            data["杯子"] = "可可还冒着热气。"
-        data["刚才做过的动作"] = [PUBLIC_MOVES[m][0] for m in getattr(current, "public_moves", ())]
+    data.update(visible)
     return dict(system=system, data=data, ctx=ctx, text=message, prior=prior,
                 example=None, reference=None, key=None, task="", index=None)
 

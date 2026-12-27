@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from . import critical, dialogue
 from .monet_contract import timing
 from .stage_routes import locked
+from .turns import RoomView
 
 router = APIRouter(prefix="/api/regs")
 
@@ -44,9 +45,7 @@ async def tick(req: Request):
         snapshot = copy(current)
         script = current.session.script
         snapshot.session = deepcopy(current.session, {id(script): script})
-        snapshot.activity = req.card.get("activity")
-        snapshot.steam = req.card.get("steam") is True
-        snapshot.public_moves = [a for a in req.card.get("completed", []) if a in dialogue.PUBLIC_MOVES]
+        RoomView.model_validate(req.card).apply(snapshot)
     said = await dialogue.volunteer(snapshot, alive, req.card.get("lines", []))
     if not said or current.ticket != ticket or current.held_at is not None:
         return dict(ok=True, lines=[])

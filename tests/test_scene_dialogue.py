@@ -194,3 +194,130 @@ def test_anonymous_forward_then_authorship_question(room):
 
     public = dialogue.prepare(current(SID), "芝士焗饭", "public", message="芝士你拿到外卖了吗")
     assert first not in str(public["data"]) and qa["q"] not in str(public["data"])
+
+
+def test_switch_topics_during_comparison(room):
+    client, model = room
+    r = current(SID)
+    prepare(r, "screenshot")
+    posts = [{"q": "刚才那个人死了吗", "a": "没有呀，他留下来了"}]
+    feed = [{"user": "晚风吹过", "text": "那刚才外面敲门的是谁"}]
+    feed += [{"user": "路人", "text": "晚安"}] * 15
+    for text, reply in [
+        ("我没留意", "嗯，我也拿不准"),
+        ("刚才那个人呢", "他后来又说自己看岔了"),
+        ("你吃夜宵吗", "偶尔吃"),
+    ]:
+        model.chat.return_value = speech(reply)
+        out = submit(client, text, "dm:27", recent=feed, public_posts=posts, visitor="晚风吹过")
+        assert out["reply"] and out["decision"] == "chat"
+        calls = [json.loads(c.kwargs["user_prompt"]) for c in model.chat.call_args_list]
+        data = next(d for d in reversed(calls) if d.get("新消息") == text)
+        assert "要表达的意思" not in data
+        assert data["公屏最近"][0] == {"发言人": "晚风吹过", "内容": feed[0]["text"]}
+        assert data["公开匿名问答"] == [{"匿名提问": posts[0]["q"], "寞寞回复": posts[0]["a"]}]
+        assert "证据原文" not in data
+        assert r.session.state.node == "screenshot"
+    assert any(x["内容"] == "刚才那个人呢" for x in data["对话"])
+
+
+def test_recent_updates_are_shared_but_personal_state_is_not(room, monkeypatch):
+    from unittest.mock import AsyncMock
+    from mogents import critical, dialogue
+
+    reader = AsyncMock(wraps=critical.classify)
+    monkeypatch.setattr(critical, "classify", reader)
+
+    client, model = room
+    r = current(SID)
+    prepare(r, "archive")
+    feed = [{"user": "小满", "text": "笔漏墨了"}, {"user": "小满", "text": "换了蓝的"}]
+    post = {"q": "今天用什么笔呀", "a": "黑色中性笔"}
+    model.chat.return_value = speech("蓝的")
+    response = client.post(BASE + "turn", json={
+        "sid": SID, "msgs": [{"text": "她换了哪种颜色的"}], "to": "夜航",
+        "recent": feed, "public_posts": [post], "activity": "phone", "study": "第四套刚开始",
+        "completed": ["sip"], "games": ["刚赢了找不同"], "timer": "还剩八分钟",
+    })
+    assert response.status_code == 200
+    calls = [json.loads(c.kwargs["user_prompt"]) for c in model.chat.call_args_list]
+    public = next(d for d in calls if "新消息" in d)
+    model.chat.reset_mock()
+    submit(client, "她换了哪种颜色的", "dm:夜航", recent=feed, public_posts=[post],
+           activity="phone", study="第四套刚开始", completed=["sip"], games=["刚赢了找不同"], timer="还剩八分钟")
+    calls = [json.loads(c.kwargs["user_prompt"]) for c in model.chat.call_args_list]
+    for data in [public, reader.call_args.args[0], next(d for d in calls if "新消息" in d)]:
+        assert data["公屏最近"][-1] == {"发言人": "小满", "内容": "换了蓝的"}
+        assert data["公开匿名问答"][0]["寞寞回复"] == post["a"]
+        assert data["直播计时"] == "还剩八分钟"
+        assert not {"你自己的自习进度", "收到消息时你在做什么", "刚才做过的动作", "刚才和玩家玩的游戏"} & data.keys()
+    assert dialogue.visible_now(r, "小满", "dm:小满")["你自己的自习进度"] == "第四套刚开始"
+    her = dialogue.visible_now(r, "寞寞", "public")
+    assert her["刚才做过的动作"] == ["喝可可"] and her["刚才和玩家玩的游戏"] == ["刚赢了找不同"]
+    assert "你自己的自习进度" not in her
+    submit(client, "在干嘛", activity="writing", recent=[], public_posts=[])
+    now = dialogue.visible_now(r, "寞寞", "public")
+    assert now["最近动作变化"]["刚才"] == "拿着手机在看"
+    assert now["最近动作变化"]["现在"] == "正在动笔写题"
+    assert not {"公屏最近", "公开匿名问答", "刚才做过的动作", "刚才和玩家玩的游戏"} & now.keys()
+
+
+def test_danger_remains_when_the_player_changes_topic(room):
+    client, model = room
+    r = current(SID)
+    prepare(r, "returned")
+    model.chat.return_value = speech("你听我说，外面还在敲")
+    out = submit(client, "要不聊点别的，你喜欢猫还是狗", "dm:芝士焗饭")
+    assert out["reply"] and r.session.state.node == "returned"
+    calls = [json.loads(c.kwargs["user_prompt"]) for c in model.chat.call_args_list]
+    data = next(d for d in calls if "新消息" in d)
+    assert "要表达的意思" not in data
+    assert "敲" in data["今晚的事"] and "遇险" in data["此刻"]
+
+
+def test_reply_link_uses_only_an_existing_message_from_this_thread(room, monkeypatch):
+    from unittest.mock import AsyncMock
+    from mogents import critical
+
+    client, model = room
+    r = current(SID)
+    prepare(r, "archive")
+    reader = AsyncMock(return_value=dict(choice="none", relation="new", reply_to=0))
+    monkeypatch.setattr(critical, "classify", reader)
+    model.chat.return_value = speech("我今天写了两页")
+    submit(client, "你今天写了多少", "dm:小满")
+    submit(client, "我私下问夜航的事", "dm:夜航")
+    reader.return_value = dict(choice="none", relation="follow", reply_to=2)
+    model.chat.return_value = speech("数学")
+    submit(client, "哪一科", "dm:小满")
+    data = json.loads(model.chat.call_args.kwargs["user_prompt"])
+    assert data["玩家这句是什么"]["这句接的是"] == {"谁": "小满", "原话": "我今天写了两页"}
+    assert "我私下问夜航的事" not in str(data)
+    reader.return_value = dict(choice="none", relation="follow", reply_to=1000)
+    model.chat.return_value = speech("我不太确定")
+    submit(client, "还记得吗", "dm:小满")
+    assert "这句接的是" not in model.chat.call_args.kwargs["user_prompt"]
+
+
+def test_settled_comparison_is_not_a_new_request_on_every_turn(room, monkeypatch):
+    from unittest.mock import AsyncMock
+    from mogents import critical
+
+    client, model = room
+    r = current(SID)
+    prepare(r, "screenshot")
+    reader = AsyncMock(return_value=dict(choice="honest", confidence="high"))
+    monkeypatch.setattr(critical, "classify", reader)
+    model.chat.return_value = speech("咱俩对不上，我找不到第868天的回放，你那边还有吗")
+    submit(client, "我这边她没喝", "dm:27")
+    assert r.session.state.values["truth"]
+    assert "honest" in reader.call_args.args[0]["选项"]
+    data = json.loads(model.chat.call_args.kwargs["user_prompt"])
+    assert any("868" in part for part in data["本轮要传达"])
+    reader.return_value = dict(choice="none", relation="new")
+    model.chat.return_value = speech("他最后说自己看岔了")
+    submit(client, "那个游客后来怎么说", "dm:27")
+    reading = reader.call_args.args[0]
+    assert "honest" not in reading["选项"] and "核对背景" not in reading
+    data = json.loads(model.chat.call_args.kwargs["user_prompt"])
+    assert "本轮要传达" not in data and "要表达的意思" not in data

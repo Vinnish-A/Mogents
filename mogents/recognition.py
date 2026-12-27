@@ -83,7 +83,8 @@ def evidence(session, req, events, ref=""):
             r"片尾|最后|结尾|弹幕|评论|口头禅|椅|影子|人影|暂停|小声|告别|考研|考试|旧笔|笔筒|请笔仙|\d[:：]\d", req.text
         ):
             return "", {}
-        mentioned, at = reference(req.text)
+        # 玩家说“小林那段”也能指向 868。没写天数时，仍须核对他给出的时间。
+        mentioned, at = reference(req.text, default_day=day)
         # 「小林私聊我说314亮着」只是他的一面之词；说得出画面的才是回放里的事。
         if PRIVATE.search(req.text) and not re.search(
             "回放|录像|片尾|最后|结尾|弹幕|评论|告别|别关页面|敲门|口头禅|椅|影子|人影|背后|身后|画面|暂停", req.text
