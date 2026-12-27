@@ -1,7 +1,7 @@
 from mogents.monet_contract import room as current
 
 
-def test_look_retains_one_receipt_across_welcome_timeout(room):
+def test_first_act_tab_switch_leaves_welcome_and_its_timeout_alone(room):
     client, _ = room
     sid = "switch-tabs"
     url = "/api/mogents/story/" + sid
@@ -13,18 +13,18 @@ def test_look_retains_one_receipt_across_welcome_timeout(room):
 
     hello = post("/choose/zaima", client.get(url).json()["ticket"])
     start = post("/settle", hello["ticket"], name="hello")
-    first = post("/screen", start["ticket"])
-    assert first["active"] == ["insert", "look"]
-    ticket = first["ticket"]
-    assert post("/screen", ticket)["ticket"] == ticket
+    ticket = start["ticket"]
+    count = len(current(sid).session.records)
+    assert not start["screen_available"] and not start["controls_available"]
+    for path in ("/screen", "/screen", "/controls", "/shots"):
+        result = post(path, ticket)
+        assert result["ticket"] == ticket and not result["active"]
+    assert len(current(sid).session.records) == count
     current(sid).since -= 60
     next_beat = post("/timeout", ticket)
     assert next_beat["node"] == "visiting"
-    assert next_beat["ticket"] == ticket
-    assert next_beat["active"] == first["active"]
-    result = post("/settle", ticket, name="look")
-    assert result["active"] == ["action", "visiting"]
-    assert result["ticket"] != ticket
+    assert next_beat["active"] == ["action", "visiting"]
+    assert next_beat["ticket"] != ticket
     assert client.post(url + "/settle", json=dict(ticket=ticket, name="look")).status_code == 409
 
 
@@ -49,7 +49,7 @@ def test_controls_kick_starts_clock_at_receipt_and_resumes(room):
     r = current(sid)
     prepare(r, "archive")
     view = r.view()
-    assert view["controls_available"]
+    assert view["controls_available"] and view["screen_available"]
     assert view["control_reactions"] == {
         "3": {"away": "stare", "mute": "ear", "pause": "look"},
         "5": {"away": "call", "mute": "whisper", "pause": "glass"},

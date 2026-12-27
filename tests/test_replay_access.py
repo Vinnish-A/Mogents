@@ -305,7 +305,7 @@ def test_previous_compare_dialogue_migrates_only_the_scripted_message(room):
         replay(session.script, migrate.upgrade(data))
 
 
-@pytest.mark.parametrize("version", ["IMAGE_CHAT", "TEXT_CHAT", "CONTROLS"])
+@pytest.mark.parametrize("version", ["IMAGE_CHAT", "TEXT_CHAT", "CONTROLS", "DESK_SLAM"])
 def test_previous_compare_in_manual_and_live_saves(room, version):
     from hashlib import sha256
     from monet.schema import digest

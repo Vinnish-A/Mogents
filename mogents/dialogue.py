@@ -832,6 +832,7 @@ async def review(data, line, timeout):
     # No draft, player memory, client feed, or other speakers' private channels.
     material = {k: data[k] for k in (
         "玩家刚说的", "人物底细", "收到消息时你在做什么",
+        "你和小满", "谁能截图", "你存的图", "小满在公屏打过的字", "小满自己留着的截图",
         "角色", "频道", "那个游客", "你管理的回放", "回放列表", "本轮依据", "本人状态", "视角", "本人见闻", "约定口令", "证据原文",
         "原话是谁说的", "证据含义", "聊天方式", "要表达的意思", "此刻", "掉笔那会儿", "今晚的事", "原文引用",
         "你心里过不去的", "今晚人人看见的", "椅子空着那几分钟你的画面", "今晚的实话",
@@ -1115,6 +1116,7 @@ def prepare_peer(current, actor, peer, message):
         公屏最近=public, 新消息=hide_solution(message, *codes),
         此刻=at_desk(session), 可选反应=REACTS if actor == "寞寞" else ["none"],
     )
+    data.update(rules.chat_context(session, actor, "public"))
     if actor == "寞寞":
         if doing := own_activity(current, actor, "public"):
             data["收到消息时你在做什么"] = doing

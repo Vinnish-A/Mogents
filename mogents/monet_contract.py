@@ -608,9 +608,11 @@ class Room:
             stage["wavering"] = rules.wavering(self.session)
             stage["quiet_residents"] = [a for a in rules.RESIDENTS if timing.closed(self.session, a)]
         tables = self.session.script.tables
-        stage["controls_available"] = not self.session.state.out and any(
-            event["type"] == "controls" for event in stage["events"]
-        )
+        if node in tables["famous_moments"]:
+            stage["famous_moment"] = tables["famous_moments"][node]
+        events = {event["type"] for event in stage["events"]}
+        stage["controls_available"] = not self.session.state.out and "controls" in events
+        stage["screen_available"] = not self.session.state.out and "away_screen" in events
         if node in tables["scene_notes"]:
             stage["scene_note"] = tables["scene_notes"][node]
         if stage["act"] in ("II", "III", "IV"):

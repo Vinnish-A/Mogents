@@ -187,3 +187,26 @@ def test_tick_does_not_hold_the_room_or_record_an_unsent_line(room, monkeypatch)
     ))
     assert out.json() == dict(ok=True, lines=[])
     assert len(game.session.dialogue) == before
+
+
+def test_momo_and_xiaoman_remember_the_same_joke_differently(room):
+    game = Room("moment")
+    prepare(game, "archive")
+    text = "小满刚才也截图了，你怎么不管她？"
+    for actor, channel in (("寞寞", "public"), ("提问箱", "qbox"), ("小满", "dm:小满"), ("夜航", "dm:夜航")):
+        data = dialogue.prepare(game, actor, channel, message=text)["data"]
+        assert data["小满在公屏打过的字"][0] == "主播名场面+1"
+        if actor in ("寞寞", "提问箱"):
+            assert "由着她" in data["你和小满"]
+            assert "替小满拍也不行" in data["谁能截图"]
+        else:
+            assert "你和小满" not in data and "谁能截图" not in data
+        if actor == "小满":
+            assert "自己手机" in data["你存的图"]
+        if channel != "qbox":
+            assert "发不了截图" in data["聊天方式"]
+
+    data = dialogue.prepare_peer(game, "寞寞", "小满", "我又截了一张")["data"]
+    assert "偷笑" in data["你和小满"] and "你存的图" not in data
+    data = dialogue.prepare_peer(game, "小满", "寞寞", "这回做了多久呀")["data"]
+    assert "你存的图" in data and "你和小满" not in data
