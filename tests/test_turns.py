@@ -296,7 +296,7 @@ def test_normal_ending_requires_time_and_a_bound_receipt(room):
     )
 
 
-def test_bright_room_rewinds_to_a_checkpoint_of_this_run(room):
+def test_fast_true_door_still_requires_ritual(room):
     client, model = room
     game = current(SID)
     game.store.enter()
@@ -328,22 +328,10 @@ def test_bright_room_rewinds_to_a_checkpoint_of_this_run(room):
     pin, door = world(session.seed)
     client.post(BASE + "verify-door", json=dict(sid=SID, code=pin)).raise_for_status()
     settle()
-    assert client.post(story + "/rewind", json=dict(at=0)).status_code == 409
     client.post(
         BASE + "verify-door", json=dict(sid=SID, entered_room=door)
     ).raise_for_status()
-    assert game.view()["node"] == "light"
-    settle()
-    assert game.view()["node"] == "Ω"
-    ring = client.get(story + "/ring").json()
-    assert ring["path"][-2:] == ["light", "Ω"]
-    stairs = next(c["at"] for c in ring["checkpoints"] if c["node"] == "stairs")
-    started = game.store.started
-    assert client.post(story + "/rewind", json=dict(at=10**6)).status_code == 400
-    view = client.post(story + "/rewind", json=dict(at=stairs)).json()
-    assert view["node"] == "stairs" and game.store.started == started
-    path = client.get(story + "/ring").json()["path"]
-    assert "Ω" not in path and path == ring["path"][: len(path)]
+    assert game.view()["node"] == "ritual"
     assert game.landed is not None
 
 
@@ -507,8 +495,7 @@ def test_drag_signal_changes_ticket_without_extending_clock(room):
     client.post(
         BASE + "verify-door", json=dict(sid=SID, entered_room=door)
     ).raise_for_status()
-    settle()
-    assert game.view()["node"] == "Ω"
+    assert game.view()["node"] == "ritual"
 
 
 def test_lookup_reads_current_box_and_respects_recipient(room, monkeypatch):

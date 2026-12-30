@@ -12,7 +12,6 @@ from .monet_contract import (
     Session,
     forget,
     jump_graph,
-    ring,
     room,
     rooms,
     script,
@@ -131,12 +130,6 @@ async def replay_clip(sid: str, day: str):
         return dict(lines=lines)
 
 
-@router.get("/story/{sid}/ring")
-async def graph(sid: str):
-    async with locked(sid) as current:
-        return ring(current.session)
-
-
 @router.post("/story/{sid}/choose/{choice}")
 async def choose(sid: str, choice: str, body: dict | None = None):
     async with locked(sid) as current:
@@ -159,7 +152,6 @@ async def choose(sid: str, choice: str, body: dict | None = None):
             "wrong",
             "safe",
             "trap",
-            "under_30",
             "true_door",
         ):
             raise HTTPException(400, "请通过兑换或验门接口提交")
@@ -207,19 +199,6 @@ async def settle(sid: str, receipt: Receipt):
         current.apply(dict(op=op, name=receipt.name))
         await current.finish_messages()
         return dict(current.view(), lines=stage_lines(current))
-
-
-class Rewind(BaseModel):
-    at: int
-
-
-@router.post("/story/{sid}/rewind")
-async def rewind(sid: str, body: Rewind):
-    async with locked(sid) as current:
-        if current.session.state.node != "Ω":
-            raise HTTPException(409, "只有在明亮的房间里才能回到断点")
-        current.rewind(body.at)
-        return current.view()
 
 
 @router.post("/story/{sid}/{op}")
@@ -420,7 +399,7 @@ async def verify(req: Door):
             )
         elif stage["node"] == "stairs" and req.entered_room:
             correct = room_number == door
-            rules.push_door(current.session, current.store, int(room_number))
+            rules.push_door(current.session, int(room_number))
             current.reset_clock()
         elif req.code == pin:
             correct = room_number == door

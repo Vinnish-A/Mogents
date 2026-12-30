@@ -14,7 +14,7 @@ from hashlib import sha256
 from pathlib import Path
 from random import Random
 
-from monet import Session, Store, replay, check, context, jump, load, ring, validate_line
+from monet import Session, Store, replay, check, context, jump, load, validate_line
 from monet.schema import unique
 from scripts.momo import knowledge, migrate, rules, timing
 from scripts.momo.rules import world
@@ -23,7 +23,6 @@ __all__ = [
     "Session",
     "Store",
     "context",
-    "ring",
     "knowledge",
     "rules",
     "timing",
@@ -80,7 +79,7 @@ def jump_graph():
 
 
 BUILDING = {"gate", "hall", "stairs", "room314", "trap",
-            "ritual", "slip1", "slip2", "unplug", "light", "Ω"}
+            "ritual", "slip1", "slip2", "unplug"}
 
 
 # 已经把 868 的真相跟 27 说过了
@@ -183,8 +182,6 @@ class Room:
                          ("clear", 2880)):
             if beat in w.visited:
                 seconds = at
-        if "light" in w.visited:
-            seconds = 1200
         fresh.rung = {n: 2880 if n == "clear" else 1080 for n in timing.BELLS if n in w.visited}
         fresh.talked = seconds
         fresh.store.write(fresh.store.meta, {"started": time.time_ns() - seconds * 10**9})
@@ -192,24 +189,6 @@ class Room:
         fresh.lock = self.lock
         fresh.reset_clock()
         fresh.jump_grace = session.script.beats[w.node].act == "IV"
-        self.__dict__.update(vars(fresh))
-
-    def rewind(self, at):
-        """Return to a checkpoint of this run; the entrance clock keeps running."""
-        session = self.session.restore_checkpoint(at)
-        fresh = Room(self.sid)
-        fresh.session = session
-        w = session.state
-        fresh.jests = [x for x in self.jests if x["at"] <= at]
-        fresh.signals = {a: s for a, s in self.signals.items() if a in w.bound}
-        if "called" in w.visited or "ready" in w.visited:
-            fresh.called = [a for a in self.called if a in w.bound]
-        if "landing" in w.visited:
-            fresh.landed = time.time()
-        if w.away:
-            fresh.left_at = time.monotonic()
-        fresh.ring()
-        fresh.lock = self.lock
         self.__dict__.update(vars(fresh))
 
     def screen_name(self, actor, node, at):
