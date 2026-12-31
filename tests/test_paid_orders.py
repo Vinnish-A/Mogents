@@ -10,6 +10,7 @@ from mogents.systems.orders import live_order
         ("喝口热可可", "sip"),
         ("站起来伸个懒腰", "self_stretch"),
         ("双手举起来伸个懒腰", "stretch"),
+        ("玩一会儿逗猫棒", "cat_wand"),
         ("比个心", "finger_heart"),
         ("靠近一点", "M51"),
         ("翻书", "page_turn"),

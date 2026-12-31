@@ -449,12 +449,12 @@ async def handle(current, req, *, target="", task="", post_events):
     if box and s.state.values.get("box") == "locked":
         return outcome(current, [], "locked", qbox_closed=True)
     if stage["node"] in timing.ABSENT and req.paid and req.channel in ("public", "perk"):
-        # 椅子上那个不是她。指令全屋都看得见，它就是不动；不报错，也不说没执行。
+        # 芝士回到屏幕前才能亲眼核对。第二单发道具，实际使用才救人。
+        action = next((k for k in ("paid_action", "use_wand") if k in stage["choices"]), None)
+        if not action:
+            return outcome(current, [], "closed")
         report(current, "", req.message_id, dict(channel="public", text="点播了 " + label(req)))
-        if stage["node"] == "knock":
-            current.apply(dict(op="choice", name="paid_action"))
-        else:
-            current.ordered = True
+        current.apply(dict(op="choice", name=action))
         return outcome(current, [], "unmoved")
 
     understood = None

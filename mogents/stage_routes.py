@@ -147,6 +147,7 @@ async def choose(sid: str, choice: str, body: dict | None = None):
         if choice.startswith(("bind_", "early_")) or choice in (
             "stall",
             "paid_action",
+            "use_wand",
             "recall",
             "code",
             "wrong",

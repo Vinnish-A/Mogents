@@ -277,6 +277,18 @@ def test_interprets_only_recent_box_history_as_this_character(room, monkeypatch)
     assert "三场都放回去了" in str(data["最近对话"]) and "私聊的事" not in str(data)
 
 
+def _before_wand(session):
+    """老版本的摘要还不包含四个新剧情变量。"""
+    from monet import Session
+    from scripts.momo import migrate
+
+    old = Session(migrate._pre_wand(session.script), session.seed)
+    lines = {row["at"]: row["line"] for row in session.dialogue}
+    for at, row in enumerate(session.records, 1):
+        assert old.apply(row["command"], lines.get(at))
+    return old.export()
+
+
 def test_previous_compare_dialogue_migrates_only_the_scripted_message(room):
     from copy import deepcopy
     from monet import replay
@@ -289,7 +301,7 @@ def test_previous_compare_dialogue_migrates_only_the_scripted_message(room):
     stage_lines(r, record=True)
     session = r.session
     session.apply(None, dict(channel="dm:27", text="我这边是这样的"))
-    data = session.export()
+    data = _before_wand(session)
     data["decisions"]["script"] = migrate.IMAGE_CHAT
     row = next(x for x in data["dialogue"] if x["line"]["text"] == "我这边她端着杯子，半天没放下")
     row["line"]["text"] = "我这边是这样的"
@@ -325,7 +337,11 @@ def test_previous_compare_in_manual_and_live_saves(room, version):
     meta = store.root / "memory-1.json"
     for path in (manual, live):
         data = json.loads(path.read_text())
-        story = data if path == manual else data["story"]
+        story = _before_wand(r.session)
+        if path == manual:
+            data = story
+        else:
+            data["story"] = story
         decisions = story["decisions"]
         decisions["script"] = getattr(migrate, version)
         if version == "IMAGE_CHAT":
@@ -353,7 +369,7 @@ def test_old_unprompted_warning_removed_without_losing_later_messages(room):
     s.apply(None, dict(actor="夜航", channel="dm:夜航", example=0, text="少在公屏问这些"))
     s.apply(None, dict(channel="dm:夜航", text="我说什么了？"))
     s.apply(None, dict(actor="夜航", channel="dm:夜航", text="少在公屏问这些"))
-    old = s.export()
+    old = _before_wand(s)
     old["decisions"]["script"] = migrate.XIAOMAN
     restored = replay(s.script, migrate.upgrade(old))
     assert [x["line"]["text"] for x in restored.dialogue] == ["我说什么了？", "少在公屏问这些"]

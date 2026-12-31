@@ -250,20 +250,20 @@ def test_the_double_ignores_every_order(room, monkeypatch, text, channel):
     out = send(r, text or "song", channel, paid=True)
     assert out["decision"] == "unmoved" and out["motions_v2_plan"] is None
     assert not out.get("notice") and not out["reply"]
-    assert r.session.state.node == "woken" and r.session.state.values["saved"]
+    assert r.session.state.node == "refund_wait" and not r.session.state.values["saved"]
     assert "点播了" in r.session.dialogue[-1]["line"]["text"]
     model.assert_not_awaited()
 
 
 @pytest.mark.parametrize("node", ["early_bell", "borrowed", "returned"])
-def test_an_order_before_he_is_back_still_counts(room, node):
+def test_wait_for_him_before_taking_an_order(room, node):
     from .test_reasoning_player import before
 
     r = before(node)
     send(r, "sip", "perk", paid=True)
     while r.session.state.node in ("early_bell", "borrowed", "returned"):
         r.apply(dict(op="action_settled", name=r.session.state.node))
-    assert r.session.state.node == "woken"
+    assert r.session.state.node == "knock" and not r.session.state.values["saved"]
 
 
 @pytest.mark.parametrize(

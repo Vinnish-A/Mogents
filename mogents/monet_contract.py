@@ -140,7 +140,7 @@ class Room:
         self.rung = {}  # 剧情提前敲的铃：节点 → 进房后第几秒
         self.talked = 0  # 芝士门外那段，玩家最后一次私聊他是第几秒
         self.still_at = 0
-        self.ordered = self.opened = False  # 他还没连回来，玩家就点了动作；他话没说完，玩家就叫他去开
+        self.opened = False  # 他话没说完，玩家就叫他去开
         self.convinced = False  # 第三幕之前就把芝士劝住了
         self.jump_grace = False  # 断点直接跳进第四幕 empty 以后的节点时，补上 empty 那 2 分钟宽限
         self.left_at = None
@@ -313,7 +313,7 @@ class Room:
                                  origin="clock", confidence=1))
 
     def at_the_door(self):
-        """芝士家门外那段：先前点过的动作、先前那句「去开吧」，轮到他看的时候一起算。"""
+        """芝士家门外那段：先前那句「去开吧」，轮到他看的时候一起算。"""
         s = self.session
         if s.state.away:
             return
@@ -322,9 +322,7 @@ class Room:
             s.report(dict(type="convince_芝士焗饭", source="dm:芝士焗饭", message_id="convinced",
                           origin="prior/convinced", confidence=1))
         elif node == "knock":
-            if self.ordered:
-                s.apply(dict(op="choice", name="paid_action"))
-            elif self.opened:
+            if self.opened:
                 s.report(dict(type="open_door", source="dm:芝士焗饭", message_id="opened",
                               origin="prior/opened", confidence=1))
             elif not s.state.active and self.elapsed() >= self.talked + timing.EXCUSE:
@@ -686,8 +684,16 @@ class Room:
         if self.can_pause():
             stage["player_paused"] = self.held_at is not None
         stage["absent"] = node in timing.ABSENT
+        if node == "rest":
+            stage["guard_old_pen"] = bool(self.session.state.values["kept"])
         w = self.session.state
         # 第几次、因为什么，只有这一份账，跟着这一局的记录存档读档
+        if node in ("visitor", "visitor_return"):
+            stage["visitor_dm"] = tables["visitor_whisper"]
+        if node == "clear" and w.values["penTable"]:
+            stage["pen_taunt"] = tables["pen_taunt"]
+        if node == "empty":
+            stage["pen_tease"] = bool(w.values["penTease"])
         stage["kick"] = dict(counts=dict(w.kicks), times=sum(w.kicks.values()), cause=w.out)
         if self.outside:
             stage["kick"]["remaining"] = max(0, stage["grace"] - (time.monotonic() - self.left_at))
@@ -762,7 +768,7 @@ class Room:
             self.since += gone
             if self.stall_at is not None:
                 self.stall_at += gone
-            if self.session.state.node == "knock":
+            if self.session.state.node in ("knock", "refund_wait", "wand_check"):
                 # 犯忌讳把她招了回来，芝士门外也就停了
                 self.session.apply(dict(op="choice", name="recall"))
         if self.session.state.node != previous:
@@ -832,7 +838,6 @@ class Room:
             rung=self.rung,
             talked=self.talked,
             still_at=self.still_at,
-            ordered=self.ordered,
             opened=self.opened,
             convinced=self.convinced,
             live_ns=self.live_ns(),
@@ -914,7 +919,7 @@ class Room:
         self.playing_game = False
         self.stall_at = meta["stall_at"]
         self.rung, self.talked, self.still_at = meta["rung"], meta["talked"], meta["still_at"]
-        self.ordered, self.opened, self.convinced = meta["ordered"], meta["opened"], meta["convinced"]
+        self.opened, self.convinced = meta["opened"], meta["convinced"]
         self.progress_key = None
         self.comforted27 = meta["comforted27"]
         self.results = meta["results"]
