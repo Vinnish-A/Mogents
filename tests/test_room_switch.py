@@ -18,7 +18,7 @@ def test_browsing_before_greeting_is_free(room):
     for node in monet_contract.timing.GREETING:
         initial = api.get(STORY).json()
         assert initial["node"] == node
-        assert initial["room"] == dict(joined=False, can_leave=True, remaining=None)
+        assert initial["room"] == dict(joined=False, can_leave=True, remaining=None, moli=None)
         for body in (SWITCH, None):
             back = api.post(STORY + "/leave", json=body).json()
             assert back["ticket"] == initial["ticket"] and not back["away"]
@@ -28,16 +28,20 @@ def test_browsing_before_greeting_is_free(room):
     assert api.post(STORY + "/leave", json=SWITCH).status_code == 409
     removed = api.post(STORY + "/leave").json()
     assert removed["away"] and removed["kick"]["cause"] == "zaima"
+    assert removed["room"]["moli"] is None
     assert not removed["room"]["can_leave"] and removed["room"]["remaining"] is None
 
 
 def test_switching_tracks_one_deadline_and_one_return(room):
     api, _ = room
     hello = api.post(STORY + "/choose/zaima").json()
-    assert hello["room"] == dict(joined=True, can_leave=True, remaining=None)
+    badge = hello["room"]["moli"]
+    assert badge["level"] == 1 and badge["trigger"] == "speak"
+    assert hello["room"] == dict(joined=True, can_leave=True, remaining=None, moli=badge)
     r = monet_contract.room("desktop")
     first = api.post(STORY + "/leave", json={**SWITCH, "ticket": hello["ticket"]}).json()
     assert first["away"] and not first["room"]["can_leave"]
+    assert first["room"]["moli"] == badge
     assert 59 < first["room"]["remaining"] <= 60
     assert not first["kick"]["cause"] and first["kick"]["times"] == 0
     r.left_at -= 19
@@ -47,6 +51,7 @@ def test_switching_tracks_one_deadline_and_one_return(room):
         assert 40 < duplicate["room"]["remaining"] <= 41
     back = api.post(STORY + "/return", json={"ticket": first["ticket"]}).json()
     assert not back["away"] and back["active"] == ["action", "hello"]
+    assert back["room"]["moli"] == badge
     assert r.session.state.counts["reconnected"] == 1
     assert api.post(STORY + "/return").status_code == 409
     assert api.post(STORY + "/leave", json={**SWITCH, "ticket": hello["ticket"]}).status_code == 409
@@ -57,6 +62,7 @@ def test_switching_tracks_one_deadline_and_one_return(room):
     dead = api.post(STORY + "/return", json={"ticket": second["ticket"]}).json()
     assert dead["node"] == "dead" and dead["ending"] and not dead["away"]
     assert dead["room"]["remaining"] is None and dead["kick"]["times"] == 0
+    assert dead["room"]["moli"] is None
     assert api.get(STORY).json()["revision"] == dead["revision"]
 
 
@@ -71,6 +77,7 @@ def test_restart_during_switch_or_close_still_costs_wall_time(room, monkeypatch)
     monet_contract.rooms.clear()
     away = api.get(STORY).json()
     assert away["away"] and 22 < away["room"]["remaining"] <= 23
+    assert away["room"]["moli"]["trigger"] == "linger"
     api.post(STORY + "/leave").raise_for_status()
     now += 24
     monet_contract.rooms.clear()
@@ -102,6 +109,8 @@ def test_special_beats_do_not_become_room_switches(room, node):
     prepare(r, node)
     view = api.get(STORY).json()
     assert view["room"]["joined"] and not view["room"]["can_leave"]
+    if node == "stay1":
+        assert view["room"]["moli"] is None
     assert api.post(STORY + "/leave", json=SWITCH).status_code == 409
     assert r.left_at is None and r.ticket == view["ticket"]
 
@@ -112,11 +121,15 @@ def test_switch_cannot_reclassify_a_kick(room):
     prepare(r, "archive")
     active = api.post(STORY + "/controls").json()
     assert not active["room"]["can_leave"]
+    assert active["room"]["moli"] is None
     assert api.post(STORY + "/leave", json=SWITCH).status_code == 409
     outside = api.post(STORY + "/settle", json=dict(ticket=active["ticket"], name="kick")).json()
     r.left_at -= 12
     after = api.post(STORY + "/leave", json=SWITCH).json()
     assert after["ticket"] == outside["ticket"] and after["room"]["remaining"] is None
+    assert after["room"]["moli"] is None
     assert 17 < after["kick"]["remaining"] <= 18
-    assert api.post(STORY + "/return").json()["kick"]["times"] == 1
+    back = api.post(STORY + "/return").json()
+    assert back["kick"]["times"] == 1
+    assert back["room"]["moli"]["trigger"] == "linger"
     assert "reconnected" not in r.session.state.counts

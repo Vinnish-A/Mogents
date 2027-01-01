@@ -486,6 +486,7 @@ class Room:
         w = self.session.state
         return dict(
             joined="hello" in w.visited,
+            moli=rules.moli(self.session),
             can_leave=not (
                 w.away or w.out or stage["ending"] or stage["critical"]
                 or stage["act"] == "V" or w.node == "desync"
