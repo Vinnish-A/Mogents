@@ -366,7 +366,7 @@ class Room:
         from . import wish
 
         s = self.session
-        if s.state.node != "negotiate":
+        if s.state.away or s.state.node != "negotiate":
             return None
         if self.back_at is None:
             self.back_at = self.elapsed()
@@ -449,14 +449,18 @@ class Room:
         return deadline
 
     def stay_out(self):
-        """被踢出去，到点没回来。网页还开着就等它演完报上来，多给三秒；关掉了也一样算。"""
+        """超出当前这拍的宽限，由 Monet 执行来不及回房的后果。"""
         grace = self.session.stage()["grace"]
         self.apply(dict(op="return", elapsed=grace + 1))
 
     def advance(self):
         s = self.session
-        if self.outside and time.monotonic() - self.left_at > s.stage()["grace"] + 3:
-            return self.stay_out()
+        if s.state.away:
+            # 只有被踢才等扑脸演完的回执。换房或关窗按同一段现实时间计时。
+            allowance = s.stage()["grace"] + (3 if self.outside else 0)
+            if time.monotonic() - self.left_at > allowance:
+                self.stay_out()
+            return
         old = (s.state.node, s.state.active)
         stall = self.fourth_clock()
         if self.deadline(stall) is not None:
@@ -476,6 +480,19 @@ class Room:
         """被踢出去了，还没回来。"""
         w = self.session.state
         return w.away and w.out
+
+    def room_status(self, stage):
+        """离开寞寞的房间。小窗、换机位、切屏都由客户端保留原来那条连接。"""
+        w = self.session.state
+        return dict(
+            joined="hello" in w.visited,
+            can_leave=not (
+                w.away or w.out or stage["ending"] or stage["critical"]
+                or stage["act"] == "V" or w.node == "desync"
+            ),
+            remaining=max(0, stage["grace"] - (time.monotonic() - self.left_at))
+            if w.away and not w.out else None,
+        )
 
     def arrived(self):
         self.ring()
@@ -694,6 +711,7 @@ class Room:
             stage["pen_taunt"] = tables["pen_taunt"]
         if node == "empty":
             stage["pen_tease"] = bool(w.values["penTease"])
+        stage["room"] = self.room_status(stage)
         stage["kick"] = dict(counts=dict(w.kicks), times=sum(w.kicks.values()), cause=w.out)
         if self.outside:
             stage["kick"]["remaining"] = max(0, stage["grace"] - (time.monotonic() - self.left_at))
@@ -780,6 +798,10 @@ class Room:
             self.reaction = (self.session.state.node, [])
         if command["op"] == "return" and not outside:
             self.left_at = None
+            # 离场已经撤下原演出。超时只收掉它的尾声，不用 action_settled 推进旧剧情。
+            tail = self.session.state.active
+            if tail and tail[0] == "draining":
+                self.session.apply(dict(op="finish", name=tail[1]))
             if previous == self.session.state.node:
                 self.catch_up()
         self.reconcile()

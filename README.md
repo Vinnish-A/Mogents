@@ -35,4 +35,10 @@ Mogents 读取同级 Monet 的剧本，解释玩家在公屏、私聊和提问�
 | POST story/{sid}/save/{slot} 或 restore/{slot} | 保存与恢复，slot 取 1 至 6 |
 | POST forget | 清除 sid 对应的内存会话及私有存档 |
 
+### 能猫换房
+
+剧情视图的 `room.joined` 表示这一局已经发过「在吗」，`room.can_leave` 表示此时能主动切出寞寞房间。旁观和催促阶段可以自由进出。入局后返回首页、换台或在其他房间关掉最后一个寞寞小窗，提交 `POST story/{sid}/leave`，正文为 `{"reason":"switch","ticket":"当前票据"}`。小窗还在、只换机位或切到后台时无需离场。真正关窗的离场回执仍然用空正文。
+
+普通离场时 `away` 为真，`room.remaining` 给出宽限剩余秒数。切到第三间房、再次关窗和重启都不会重置这段时间。回寞寞房时用离场后的票据提交 `POST story/{sid}/return`，再取现场。时间到后请求剧情即按 Monet 结果结算，客户端无需传入秒数。被踢单独使用 `kick.cause` 和 `kick.remaining`。模拟断网由演出自行恢复。
+
 主仓的 `tools/test/monet_mainline_test.py` 会启动临时 HTTP 服务，使用真实模型。它模拟渲染完成回执，第一幕等进房满三分钟才回传鸡叫演出完成。测试与浏览器导演的演出验收相互独立。

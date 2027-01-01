@@ -205,6 +205,17 @@ async def settle(sid: str, receipt: Receipt):
 @router.post("/story/{sid}/{op}")
 async def timer(sid: str, op: str, body: dict | None = None):
     async with locked(sid) as current:
+        if op in ("leave", "return"):
+            stage = current.session.stage()
+            # advance 已经结算超时，旧窗口的回房请求也要拿到同一份结局。
+            if stage["ending"] or (op == "leave" and stage["away"]):
+                return current.view()
+            if op == "leave":
+                room = current.room_status(stage)
+                if body and body.get("reason") == "switch" and not room["can_leave"]:
+                    raise HTTPException(409, "当前不能切换直播间")
+                if stage["node"] in timing.GREETING:
+                    return current.view()
         if op in ("pause", "resume"):
             current.hold_player(op == "pause")
             return current.view()
