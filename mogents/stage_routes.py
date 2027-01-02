@@ -103,8 +103,9 @@ async def story(sid: str):
         # 会话在打开网页时就建了，玩家发出「在吗」才算进房
         if current.session.state.node not in (*timing.GREETING, "removed"):
             current.store.enter()
-        await current.finish_messages()
-        wish.stir(current)
+        if not current.minimized:
+            await current.finish_messages()
+            wish.stir(current)
         return dict(current.view(), scene=current.scene(), lines=stage_lines(current))
 
 
@@ -141,7 +142,7 @@ async def choose(sid: str, choice: str, body: dict | None = None):
             await current.finish_messages()
             return current.view()
         if choice == "cross" and (
-            current.drag_started is None or time.monotonic() - current.drag_started < 3
+            current.drag_started is None or current.play_now() - current.drag_started < 3
         ):
             raise HTTPException(409, "拖动还没满三秒")
         if choice.startswith(("bind_", "early_")) or choice in (
@@ -205,6 +206,12 @@ async def settle(sid: str, receipt: Receipt):
 @router.post("/story/{sid}/{op}")
 async def timer(sid: str, op: str, body: dict | None = None):
     async with locked(sid) as current:
+        if op in ("minimize", "restore"):
+            current.minimize(op == "minimize")
+            return current.view()
+        if op == "leave" and not (body and body.get("reason") == "switch"):
+            # 从托盘真正退出时，已在别房的玩家也要从原有的离场余量接着倒数。
+            current.minimize(False)
         if op in ("leave", "return"):
             stage = current.session.stage()
             # advance 已经结算超时，旧窗口的回房请求也要拿到同一份结局。
@@ -262,7 +269,7 @@ async def timer(sid: str, op: str, body: dict | None = None):
                 await current.finish_messages()
                 return current.view()
             if current.drag_started is None:
-                current.drag_started = time.monotonic()
+                current.drag_started = current.play_now()
             return current.view()
         if op == "timeout" and current.drag_started is not None:
             raise HTTPException(409, "已经碰到笔了")
@@ -289,7 +296,7 @@ async def timer(sid: str, op: str, body: dict | None = None):
                     await current.finish_messages()
                     return current.view()
                 start = current.left_at
-            current.apply(dict(op=op, elapsed=int(time.monotonic()-start)))
+            current.apply(dict(op=op, elapsed=int(current.play_now()-start)))
             await current.finish_messages()
             return current.view()
         raise HTTPException(400)

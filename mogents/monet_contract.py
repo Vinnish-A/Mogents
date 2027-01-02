@@ -154,6 +154,7 @@ class Room:
         clock = self.store.meta
         self.paused_ns = json.loads(clock.read_text()).get("paused_ns", 0) if clock.exists() else 0
         self.held_at = None
+        self.player_paused = self.minimized = False
         self.reset_clock()
 
     def jump(self, node, report):
@@ -284,17 +285,37 @@ class Room:
                 and self.session.script.beats[w.node].act != "V")
 
     def hold_player(self, on):
-        if on:
-            if self.held_at is None and self.can_pause():
-                self.store.enter()
+        self.player_paused = on and self.can_pause()
+        if self.player_paused:
+            self.store.enter()
+        self._sync_hold()
+
+    def minimize(self, on):
+        # 托盘和播放器可交叠。第一把锁停表，最后一把松开才把同一段时间扣一次。
+        self.minimized = on
+        self._sync_hold()
+
+    def _sync_hold(self):
+        if self.player_paused or self.minimized:
+            if self.held_at is None:
                 self.held_at = (time.time_ns(), time.monotonic())
         elif self.held_at is not None:
             at, tick = self.held_at
             self.held_at = None
-            self.since += time.monotonic() - tick
-            self.paused_ns += max(0, time.time_ns() - at)
+            span = time.monotonic() - tick
+            wall_ns = max(0, time.time_ns() - at)
+            self.since += span
+            if self.left_at is not None:
+                self.left_at += span
+            if self.drag_started is not None:
+                self.drag_started += span
+            if self.landed is not None:
+                self.landed += wall_ns / 1e9
             store = self.store
-            store.write(store.meta, dict(started=store.started, paused_ns=self.paused_ns))
+            # 打招呼前收进托盘，不应提前建立首次进房时刻。
+            if store.meta.exists():
+                self.paused_ns += wall_ns
+                store.write(store.meta, dict(started=store.started, paused_ns=self.paused_ns))
 
     @property
     def bell(self):
@@ -454,6 +475,8 @@ class Room:
         self.apply(dict(op="return", elapsed=grace + 1))
 
     def advance(self):
+        if self.minimized:
+            return
         s = self.session
         if s.state.away:
             # 只有被踢才等扑脸演完的回执。换房或关窗按同一段现实时间计时。
@@ -491,7 +514,7 @@ class Room:
                 w.away or w.out or stage["ending"] or stage["critical"]
                 or stage["act"] == "V" or w.node == "desync"
             ),
-            remaining=max(0, stage["grace"] - (time.monotonic() - self.left_at))
+            remaining=max(0, stage["grace"] - (self.play_now() - self.left_at))
             if w.away and not w.out else None,
         )
 
@@ -699,8 +722,9 @@ class Room:
             None if node in (*timing.GREETING, "hello", "removed") or stage["act"] == "V" and node != "clear"
             else timing.pomodoro(self.elapsed(), self.bell)
         )
+        stage["minimized"] = self.minimized
         if self.can_pause():
-            stage["player_paused"] = self.held_at is not None
+            stage["player_paused"] = self.player_paused
         stage["absent"] = node in timing.ABSENT
         if node == "rest":
             stage["guard_old_pen"] = bool(self.session.state.values["kept"])
@@ -715,7 +739,7 @@ class Room:
         stage["room"] = self.room_status(stage)
         stage["kick"] = dict(counts=dict(w.kicks), times=sum(w.kicks.values()), cause=w.out)
         if self.outside:
-            stage["kick"]["remaining"] = max(0, stage["grace"] - (time.monotonic() - self.left_at))
+            stage["kick"]["remaining"] = max(0, stage["grace"] - (self.play_now() - self.left_at))
         stage["qbox_closed"] = w.values.get("box") == "locked"
         stage["qbox_quota"] = w.values.get("quota", 0)
         stage["qbox_reveal"] = rules.qbox_reveal(self.session)
@@ -749,7 +773,7 @@ class Room:
     def catch_up(self):
         """Count only real time spent away, retaining the remainder of a round."""
         s = self.session
-        now = time.monotonic()
+        now = self.play_now()
         while not s.state.away and not s.state.active and self.drag_started is None:
             node = s.state.node
             if self.deadline() is not None and node != "shadow_reply":
@@ -775,15 +799,15 @@ class Room:
         if command["op"] == "choice" and command["name"] == "zaima":
             if not self.store.enter():
                 self.set_live_time(0)
-        if self.held_at and not self.can_pause():
+        if self.player_paused and not self.can_pause():
             self.hold_player(False)
         away = self.session.state.away
         if away and self.left_at is None:
             self.playing_game = False
-            self.left_at = time.monotonic()
+            self.left_at = self.play_now()
         elif outside and not away:
             # 在外面的那段时间不算进这一拍
-            gone, self.left_at = time.monotonic() - self.left_at, None
+            gone, self.left_at = self.play_now() - self.left_at, None
             self.since += gone
             if self.stall_at is not None:
                 self.stall_at += gone
@@ -866,7 +890,7 @@ class Room:
             live_ns=self.live_ns(),
             paid_move=self.paid_move if self.session.state.node == "paid_action" else None,
             elapsed=self.beat_elapsed(),
-            away_elapsed=time.monotonic() - self.left_at
+            away_elapsed=self.play_now() - self.left_at
             if self.left_at is not None
             else None,
             pending=list(self.pending.values()),
@@ -897,12 +921,13 @@ class Room:
         # 正在玩的一局独立保存。手动档只在点击保存时才动。
         if not self.session.records and not hasattr(self, "_persisted"):
             return
-        state = (self.ticket, len(self.session.records), self.held_at, self.session.seed)
+        state = (self.ticket, len(self.session.records), self.player_paused, self.minimized, self.session.seed)
         if state == getattr(self, "_persisted", None) and time.monotonic() - self._saved_at < 30:
             return
         self.store.write(self.store.root / "live.json", dict(
             story=self.session.export(), memory=self.snapshot(), saved_at=time.time(),
-            paused=self.held_at is not None, ticket=self.ticket,
+            paused=self.player_paused, ticket=self.ticket,
+            minimized_at=self.held_at[0] / 1e9 if self.minimized else None,
         ))
         self._persisted = state
         self._saved_at = time.monotonic()
@@ -914,8 +939,11 @@ class Room:
         live = json.loads(path.read_text(encoding="utf-8"))
         session = replay(script(), migrate.upgrade(live["story"]))
         meta = live["memory"]
-        # 门外的时限仍按现实时间过。剧情时钟在服务不在的时间内不走。
-        if meta["away_elapsed"] is not None:
+        # 进程重启不继承托盘状态，也不把托盘里的时间追算成离场或上门。
+        if live.get("minimized_at") is not None:
+            if meta["landed"] is not None:
+                meta["landed"] += max(0, time.time() - live["minimized_at"])
+        elif meta["away_elapsed"] is not None:
             meta["away_elapsed"] += max(0, time.time() - live["saved_at"])
         self._restore(session, meta, loading=live["paused"], ticket=live["ticket"])
 
@@ -934,6 +962,7 @@ class Room:
         self._persisted = None
         self.session = session
         self.held_at = None
+        self.player_paused = self.minimized = False
         self.paid_move = meta.get("paid_move")
         if session.state.node not in (*timing.GREETING, "removed"):
             if loading:
