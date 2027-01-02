@@ -661,6 +661,8 @@ def prepare(
             if row["at"] > start and row["line"]["channel"] == "public" and not row["line"].get("actor")
         ][-12:]
         system += "\n你在跟玩家私聊。他问自己说过什么，就看他在这儿和公屏上写过的话。要是他在追问你为什么拦他，挑当时那一句说就够了。没见过就说没见过。别把旁人的话算到他头上，也别猜匿名帖是谁写的。"
+        if actor == "27" and data["幕"] == "IV":
+            system += "\n对照画面时，把对方已经说清的时间和动作记在一起。对方没看到的部分就留着，别换个说法再问一遍。只说自己那边看见的事，别替他补上没看见的经过。"
     if actor in rules.RESIDENTS:
         system += "\n" + RESIDENT
         if channel.startswith("dm:") and not task:

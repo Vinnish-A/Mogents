@@ -330,8 +330,9 @@ class Room:
         return timing.deadline(self.session, stall, bell=self.bell or 0, quiet=self.talked)
 
     def clock_event(self, kind):
-        self.session.report(dict(type=kind, source="clock", message_id=secrets.token_hex(6),
-                                 origin="clock", confidence=1))
+        # 私聊也能触发插话。让页面收到新的演出票据，播完后才能交回执。
+        self.report(dict(type=kind, source="clock", message_id=secrets.token_hex(6),
+                         origin="clock", confidence=1), None)
 
     def at_the_door(self):
         """芝士家门外那段：先前那句「去开吧」，轮到他看的时候一起算。"""

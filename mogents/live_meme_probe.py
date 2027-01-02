@@ -8,10 +8,11 @@ Uses Bilibili Search Suggest + Baidu Suggest (zero API key, zero embedding model
 from __future__ import annotations
 
 from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 import http.client
 import json
+import logging
 from pathlib import Path
 import re
 import ssl
@@ -20,6 +21,8 @@ import time
 import urllib.parse
 
 from .corpus_hook import normalize_compact
+
+_lookups = ThreadPoolExecutor(max_workers=8, thread_name_prefix="suggest")
 
 USER_AGENT = (
     "Mozilla/5.0 (compatible; Google-Agent; "
@@ -149,15 +152,17 @@ class LiveMemeSuggestProbe:
                 )
 
         t0 = time.perf_counter()
+        # 套接字超时不包括 DNS。两家联想查询共用一个时限，给正式昵称审核留出时间。
+        jobs = [_lookups.submit(self._fetch_bilibili, raw)]
         if include_baidu:
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                f_bili = pool.submit(self._fetch_bilibili, raw)
-                f_baidu = pool.submit(self._fetch_baidu, raw)
-                bili_tags = f_bili.result()
-                baidu_tags = f_baidu.result()
-        else:
-            bili_tags = self._fetch_bilibili(raw)
-            baidu_tags = []
+            jobs.append(_lookups.submit(self._fetch_baidu, raw))
+        done, pending = wait(jobs, timeout=self.timeout_sec)
+        if pending:
+            logging.getLogger(__name__).warning("昵称联想查询超时，未完成 %d 项", len(pending))
+            for job in pending:
+                job.cancel()
+        bili_tags = jobs[0].result() if jobs[0] in done else []
+        baidu_tags = jobs[1].result() if include_baidu and jobs[1] in done else []
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         all_tags = [*bili_tags, *baidu_tags]
@@ -208,6 +213,8 @@ class LiveMemeSuggestProbe:
         if signal.is_likely_live_meme:
             self.record_learned_meme(raw, " / ".join(evidence[:3]))
 
+        if pending:
+            return signal
         with self._lock:
             self._cache[key] = signal
             if len(self._cache) > self.cache_size:

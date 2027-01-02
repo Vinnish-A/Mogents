@@ -510,3 +510,23 @@ def test_closing_the_page_runs_out_the_time_outside(room, monkeypatch):
     clock[0] += 2
     r.advance()
     assert r.session.state.node == "dead" and r.view()["kick"]["cause"] == "shots"
+
+
+def test_warning_keeps_one_interruption_through_the_refund(room, monkeypatch):
+    r, _ = at_the_door(monkeypatch)
+    before = r.ticket
+    assert r.excuse()
+    assert r.ticket != before
+    interrupted = r.ticket
+    r.apply(dict(op="choice", name="paid_action"))
+    assert r.ticket == interrupted
+    assert r.session.state.active == ("insert", "excuse")
+    assert r.view()["node"] == "refund_wait"
+    r.apply(dict(op="finish", name="excuse"))
+    assert r.ticket != interrupted and not r.session.state.active
+    assert r.session.state.node == "refund_wait"
+    r.apply(dict(op="timeout", elapsed=10))
+    assert r.session.state.node == "knock"
+    assert not r.excuse()
+    assert "use_wand" in r.view()["choices"]
+    assert not r.view()["saved"]
